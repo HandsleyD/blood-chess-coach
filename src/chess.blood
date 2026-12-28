@@ -110,6 +110,15 @@ priv fn lines(knights: bool) -> [u64; 64] {
     out
 }
 priv const RAYS: [u64; 512] = rays()
+priv fn near() -> [u64; 64] {
+    let out: [u64; 64] = [0; 64]
+    for d in 0..8u64 { for sq in 0..64u64 {
+        let at = step(sq, STEP_F[d], STEP_R[d])
+        if at != NONE { out[sq] |= 1 << at }
+    } }
+    out
+}
+priv const NEAR: [u64; 64] = near()
 priv const LINES: [u64; 64] = lines(false)
 priv const REACH: [u64; 64] = lines(true)
 priv const JUMPS: [u64; 64] = jumps()
@@ -197,6 +206,12 @@ pub fn attacks(pos: Pos, from: u64, to: u64) -> bool {
 }
 
 /// Whether any piece of one side attacks `sq`.
+/// The first of some squares that lie in direction `d`. Even directions lead to higher squares.
+@inline
+priv fn nearest(squares: u64, d: u64) -> u64 {
+    if d & 1 == 0 { squares.trailing_zeros() } else { 63 - squares.leading_zeros() }
+}
+
 pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
     let theirs = men(pos, by_white)
     let near_knights = JUMPS[sq] & theirs
@@ -209,19 +224,14 @@ pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
     let right = stepped(sq, if by_white { 5 } else { 4 })
     if left != NONE && pos.board[left] == piece(PAWN, by_white) { return true }
     if right != NONE && pos.board[right] == piece(PAWN, by_white) { return true }
+    let king = king_square(pos, by_white)
+    if king != NONE && NEAR[sq] >> king & 1 != 0 { return true }
+    let all = pos.men[0] | pos.men[1]
     for d in 0..8u64 {
-        if RAYS[d * 64 + sq] & theirs == 0 { continue }
-        let at = stepped(sq, d)
-        let near = true
-        while at != NONE {
-            let p = pos.board[at]
-            if p != 0 {
-                if is_side(p, by_white) && (slides(kind(p), d) || (near && kind(p) == KING)) { return true }
-                break
-            }
-            near = false
-            at = stepped(at, d)
-        }
+        let ray = RAYS[d * 64 + sq]
+        if ray & theirs == 0 { continue }
+        let at = nearest(ray & all, d)
+        if theirs >> at & 1 != 0 && slides(kind(pos.board[at]), d) { return true }
     }
     false
 }
@@ -271,77 +281,89 @@ pub fn apply(pos: Pos, m: Move) -> Pos {
     next
 }
 
-priv fn push_pawn(mut out: Vec<Move>, from: u64, to: u64) {
+/// Moves are listed as single numbers, which the engine sorts by adding a rank above the lowest 16 bits.
+@inline
+pub fn pack(m: Move) -> u64 { m.from | m.to << 6 | m.promo.to_u64() << 12 }
+@inline
+pub fn unpack(x: u64) -> Move { Move { from: x & 63, to: x >> 6 & 63, promo: (x >> 12 & 7).to_u8() } }
+
+priv fn push_pawn(mut out: Vec<u64>, from: u64, to: u64) {
+    let m = from | to << 6
     if rank_of(to) == 0 || rank_of(to) == 7 {
-        out.push(Move { from, to, promo: QUEEN })
-        out.push(Move { from, to, promo: KNIGHT })
-        out.push(Move { from, to, promo: ROOK })
-        out.push(Move { from, to, promo: BISHOP })
+        out.push(m | QUEEN.to_u64() << 12)
+        out.push(m | KNIGHT.to_u64() << 12)
+        out.push(m | ROOK.to_u64() << 12)
+        out.push(m | BISHOP.to_u64() << 12)
     } else {
-        out.push(Move { from, to })
+        out.push(m)
     }
 }
 
-priv fn pawn_moves(pos: Pos, from: u64, captures: bool, mut out: Vec<Move>) {
+priv fn pawn_moves(pos: Pos, from: u64, captures: bool, quiets: bool, mut out: Vec<u64>) {
     let home: u64 = if pos.white { 1 } else { 6 }
     let one = stepped(from, if pos.white { 2 } else { 3 })
     if one != NONE && pos.board[one] == 0 {
-        if !captures || rank_of(one) == 0 || rank_of(one) == 7 { push_pawn(mut out, from, one) }
-        if !captures && rank_of(from) == home {
+        if (if rank_of(one) == 0 || rank_of(one) == 7 { captures } else { quiets }) { push_pawn(mut out, from, one) }
+        if quiets && rank_of(from) == home {
             let two = stepped(one, if pos.white { 2 } else { 3 })
-            if pos.board[two] == 0 { out.push(Move { from, to: two }) }
+            if pos.board[two] == 0 { out.push(from | two << 6) }
         }
     }
+    if !captures { return }
     for i in 0..2u64 {
         let to = stepped(from, (if pos.white { 6 } else { 7 }) - i * 2)
         if to != NONE && (is_side(pos.board[to], !pos.white) || to == pos.ep) { push_pawn(mut out, from, to) }
     }
 }
 
-priv fn castle_moves(pos: Pos, from: u64, mut out: Vec<Move>) {
+priv fn castle_moves(pos: Pos, from: u64, mut out: Vec<u64>) {
     let short: u8 = if pos.white { 1 } else { 4 }
     let long: u8 = if pos.white { 2 } else { 8 }
     if pos.castle & (short | long) == 0 || attacked(pos, from, !pos.white) { return }
     if pos.castle & short != 0 && pos.board[from + 1] == 0 && pos.board[from + 2] == 0 {
-        if !attacked(pos, from + 1, !pos.white) { out.push(Move { from, to: from + 2 }) }
+        if !attacked(pos, from + 1, !pos.white) { out.push(from | (from + 2) << 6) }
     }
     if pos.castle & long != 0 && pos.board[from - 1] == 0 && pos.board[from - 2] == 0 && pos.board[from - 3] == 0 {
-        if !attacked(pos, from - 1, !pos.white) { out.push(Move { from, to: from - 2 }) }
+        if !attacked(pos, from - 1, !pos.white) { out.push(from | (from - 2) << 6) }
     }
 }
 
 /// Moves that follow how the pieces move, but may leave the king in check.
-/// With `captures`, only captures and promotions.
-pub fn pseudo_moves(pos: Pos, captures: bool, mut out: Vec<Move>) {
+/// Promotions count as captures.
+pub fn pseudo_moves(pos: Pos, captures: bool, quiets: bool, mut out: Vec<u64>) {
     let left = men(pos, pos.white)
     let theirs = men(pos, !pos.white)
+    let all = left | theirs
+    // The squares that a piece may go to.
+    let wanted = (if captures { theirs } else { 0 }) | (if quiets { ~all } else { 0 })
     while left != 0 {
         let from = left.trailing_zeros()
         left &= left - 1
         let k = kind(pos.board[from])
         if k == PAWN {
-            pawn_moves(pos, from, captures, mut out)
-        } else if k == KNIGHT {
-            if captures && JUMPS[from] & theirs == 0 { continue }
-            for i in 0..8u64 {
-                let to = jumped(from, i)
-                if to == NONE { continue }
-                let q = pos.board[to]
-                if is_side(q, !pos.white) || (q == 0 && !captures) { out.push(Move { from, to }) }
-            }
+            pawn_moves(pos, from, captures, quiets, mut out)
+            continue
+        }
+        let open: u64 = 0
+        if k == KNIGHT { open = JUMPS[from] }
+        else if k == KING {
+            open = NEAR[from]
+            if quiets { castle_moves(pos, from, mut out) }
         } else {
-            for d in 0..8u64 {
-                if k != KING && !slides(k, d) { continue }
-                if captures && RAYS[d * 64 + from] & theirs == 0 { continue }
-                let to = stepped(from, d)
-                while to != NONE {
-                    let q = pos.board[to]
-                    if is_side(q, !pos.white) || (q == 0 && !captures) { out.push(Move { from, to }) }
-                    if q != 0 || k == KING { break }
-                    to = stepped(to, d)
-                }
+            let start: u64 = if k == BISHOP { 4 } else { 0 }
+            let stop: u64 = if k == ROOK { 4 } else { 8 }
+            for d in start..stop {
+                let ray = RAYS[d * 64 + from]
+                let blocked = ray & all
+                if !quiets && ray & theirs == 0 { continue }
+                if blocked != 0 { ray ^= RAYS[d * 64 + nearest(blocked, d)] }
+                open |= ray
             }
-            if k == KING && !captures { castle_moves(pos, from, mut out) }
+        }
+        open &= wanted
+        while open != 0 {
+            out.push(from | open.trailing_zeros() << 6)
+            open &= open - 1
         }
     }
 }
@@ -367,10 +389,13 @@ pub fn gives_check(pos: Pos, m: Move, next: Pos) -> bool {
 
 pub fn legal_moves(pos: Pos) -> Vec<Move> {
     let check = in_check(pos, pos.white)
-    let all: Vec<Move> = []
-    pseudo_moves(pos, false, mut all)
+    let all: Vec<u64> = []
+    pseudo_moves(pos, true, true, mut all)
     let out: Vec<Move> = []
-    for m in all { if !risky(pos, m, check) || !in_check(apply(pos, m), pos.white) { out.push(m) } }
+    for x in all {
+        let m = unpack(x)
+        if !risky(pos, m, check) || !in_check(apply(pos, m), pos.white) { out.push(m) }
+    }
     out
 }
 

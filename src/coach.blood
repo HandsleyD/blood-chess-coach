@@ -7,7 +7,8 @@ pub const DEPTH: u64 = 6
 /// In simple positions it goes on, up to `MOST`, until it has seen `BUDGET` positions.
 const MOST: u64 = 12
 const BUDGET: u64 = 20_000
-const REPLY_BUDGET: u64 = 100_000
+const REPLY_BUDGET: u64 = 60_000
+const REPLY_LIMIT: u64 = 400_000
 /// The engine scores pieces a little higher than the plain values that the verdicts are worded in. This evens it out.
 const SCALE: i64 = 110
 
@@ -308,7 +309,7 @@ priv fn unsettled(pos: chess.Pos) -> bool {
 
 /// Follows best play for both sides after a move. `brain` should have searched the position already,
 /// which makes this quick.
-priv fn follow(mut brain: engine.Brain, pos: chess.Pos, first: chess.Move) -> Line {
+priv fn follow(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, first: chess.Move) -> Line {
     let moves: Vec<str> = []
     // After each move: the balance so far, the kind taken and whether the first mover took it.
     let nets: Vec<i64> = []
@@ -334,7 +335,7 @@ priv fn follow(mut brain: engine.Brain, pos: chess.Pos, first: chess.Move) -> Li
         if !ours && chess.in_check(at, at.white) { checks += 1 }
         if i + 1 >= DEPTH && !unsettled(at) { break }
         let left: u64 = if i + 5 < DEPTH { DEPTH - 1 - i } else { 4 }
-        let .Some(n) = engine.think(mut brain, at, left).best else { break }
+        let .Some(n) = engine.think(mut brain, mut memory, at, left).best else { break }
         m = n
     }
     // The line ends where the balance reaches its final value and stays there for a move.
@@ -394,13 +395,13 @@ priv fn telling(foe: str, moves: Vec<str>) -> str {
 
 /// Explains a slip by where it leads, when nothing about the first answer explains it.
 /// `loss` is how much the engine says the move gives away: a line that tells another story is not used.
-priv fn consequence(mut brain: engine.Brain, pos: chess.Pos, m: chess.Move, best: chess.Move, loss: i64) -> str {
+priv fn consequence(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m: chess.Move, best: chess.Move, loss: i64) -> str {
     // A small loss is within what the engine can get wrong, so it is not stated as a fact.
     let sure = loss >= 150
     let lose = if sure { "lose" } else { "may lose" }
     let wins = if sure { "wins" } else { "could win" }
-    let mine = follow(mut brain, pos, m)
-    let ideal = follow(mut brain, pos, best)
+    let mine = follow(mut brain, mut memory, pos, m)
+    let ideal = follow(mut brain, mut memory, pos, best)
     let foe = side(!pos.white)
     let gap = ideal.net - mine.net
     if gap >= 80 && gap - loss <= 250 && loss - gap <= 250 {
@@ -421,7 +422,7 @@ priv fn consequence(mut brain: engine.Brain, pos: chess.Pos, m: chess.Move, best
         }
     }
     let next = chess.apply(pos, m)
-    let .Some(answer) = engine.think(mut brain, next, DEPTH - 1).best else { return "" }
+    let .Some(answer) = engine.think(mut brain, mut memory, next, DEPTH - 1).best else { return "" }
     let reply = chess.san(next, answer)
     if mine.stuck && !ideal.stuck { return "$foe can answer $reply, and your king has to move, so it can no longer castle." }
     if mine.checks >= 2 && ideal.checks < mine.checks { return "$foe can answer $reply and keep giving check, which leaves your king exposed." }
@@ -458,19 +459,22 @@ priv fn capped(score: i64) -> i64 { std.num.clamp(score * SCALE / 100, -1000, 10
 /// Judges a legal move. `next` is the position after it.
 pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     let brain = engine.Brain.new()
-    judge_with(mut brain, pos, m, .None)
+    let memory = engine.blank()
+    judge_with(mut brain, mut memory, pos, m, engine.NOTHING)
 }
 
 /// Judges a move in a position that may have been `studied` already, which saves finding the best move again.
-pub fn judge_with(mut brain: engine.Brain, pos: chess.Pos, m: chess.Move, studied: Option<engine.Found>) -> Advice {
+pub fn judge_with(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m: chess.Move, studied: engine.Found) -> Advice {
     let next = chess.apply(pos, m)
-    let ideal = studied ?? engine.think_on(mut brain, pos, DEPTH, MOST, BUDGET)
+    let ideal = if enough(studied, DEPTH) { studied } else { engine.deepen(mut brain, mut memory, pos, studied, DEPTH, MOST, BUDGET) }
     if chess.legal_moves(next).is_empty() && chess.in_check(next, next.white) {
         return Advice { rating: .Best, loss: 0, text: "Checkmate! Well played.", before: ideal.score, after: engine.MATE, best: .Some(m) }
     }
-    // The answer gets as deep as it can in a fair time. A checkmate has to be followed to its end, though.
+    // The answer gets as deep as it can in a fair time. A checkmate should be followed to its end, though.
     let mates = ideal.score > engine.MATE_ZONE
-    let answer = engine.think_on(mut brain, next, if mates { ideal.depth - 1 } else { DEPTH - 1 }, ideal.depth - 1, REPLY_BUDGET)
+    brain.allow(REPLY_LIMIT)
+    let answer = engine.deepen(mut brain, mut memory, next, engine.NOTHING, if mates { ideal.depth - 1 } else { DEPTH - 1 }, ideal.depth - 1, if ideal.best == Option<chess.Move>.Some(m) { 0 } else { REPLY_BUDGET })
+    brain.allow(REPLY_LIMIT)
     let got = engine.before_move(answer.score)
     // Both sides of the comparison come from the same depth, which may be less than the best move was studied to.
     let depth = std.num.min(31, answer.depth + 1)
@@ -527,7 +531,7 @@ pub fn judge_with(mut brain: engine.Brain, pos: chess.Pos, m: chess.Move, studie
                 before: hoped_before, after: got_before, best: ideal.best, answer: answer.best
             }
         }
-        reason = consequence(mut brain, pos, m, b, loss)
+        reason = consequence(mut brain, mut memory, pos, m, b, loss)
     }
     if reason == "" {
         reason = "I can't point to one clear reason, but looking ahead it costs you ${amount(loss)}."
@@ -545,14 +549,18 @@ pub fn suggest(pos: chess.Pos, m: chess.Move) -> str { "${chess.san(pos, m)} is 
 /// The score for the side to move.
 pub fn weigh(pos: chess.Pos) -> i64 {
     let brain = engine.Brain.new()
-    engine.think(mut brain, pos, DEPTH).score
+    let memory = engine.blank()
+    engine.think(mut brain, mut memory, pos, DEPTH).score
 }
 
 /// The move to suggest. It has no verdict to compare with, so it can afford to look one further.
-pub fn best(mut brain: engine.Brain, pos: chess.Pos, studied: Option<engine.Found>) -> Option<chess.Move> {
-    if studied is .Some(found) { if found.depth >= DEPTH + 2 || found.score > engine.MATE_ZONE { return found.best } }
-    engine.think_on(mut brain, pos, DEPTH + 1, MOST, BUDGET * 5).best
+pub fn best(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, studied: engine.Found) -> Option<chess.Move> {
+    if enough(studied, DEPTH + 2) { return studied.best }
+    engine.deepen(mut brain, mut memory, pos, studied, DEPTH + 1, MOST, BUDGET * 5).best
 }
+
+/// Whether a position has been studied to this depth, or to its end.
+priv fn enough(studied: engine.Found, depth: u64) -> bool { studied.depth >= depth || studied.score > engine.MATE_ZONE }
 
 /// A first hint names only the piece, so that the player can still find the move.
 pub fn nudge(pos: chess.Pos, m: chess.Move) -> str {

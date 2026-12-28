@@ -9,7 +9,7 @@
 ///   explain  a move                            -> a nudge towards it, and what it achieves
 ///   lesson  a move                             -> what it does in a simple ending, or how it goes wrong
 ///   reply  a level, then a seed                -> the computer's move
-///   study                                      -> nothing new, but looks one step further ahead each time
+///   study                                      -> nothing new, but thinks a little longer about the position each time
 ///
 /// The one question without a position is `table`, then q, r or p: a whole ending (see `endgame.table`).
 namespace web
@@ -60,6 +60,9 @@ priv fn choice(pos: chess.Pos, m: chess.Move) -> Choice {
 
 priv fn code(m: Option<chess.Move>) -> str { if m is .Some(x) { chess.coordinates(x) } else { "" } }
 
+/// How many positions one step of studying looks at: a few milliseconds' worth.
+const STEP: u64 = 12_000
+
 priv fn refuse(why: str) -> str { std.json.encode(Failed { error: why.clone() }) }
 
 pub fn answer(question: str) -> str {
@@ -67,7 +70,7 @@ pub fn answer(question: str) -> str {
     answer_with(question, mut none)
 }
 
-/// Answers with the help of `memory`, which the page keeps from one question to the next. It may be empty.
+/// Answers with the help of `memory`, which the page keeps from one question to the next. If it's empty, there is no memory.
 pub fn answer_with(question: str, mut memory: [u64]) -> str {
     let lines = question.split("\n")
     if lines.len() < 2 { return refuse("incomplete question") }
@@ -91,17 +94,20 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
         return std.json.encode(View { check: chess.in_check(pos, pos.white), status: state, moves })
     }
     if word == "weigh" { return std.json.encode(Weighed { score: coach.weigh(pos) }) }
+    if word == "study" || word == "hint" || word == "reply" || word == "judge" {
+        if memory.len() < engine.MEMORY {
+            let own = engine.blank()
+            return answer_with(question, mut own)
+        }
+    }
     if word == "study" {
-        let brain = engine.Brain.recall(memory)
-        let found = engine.study(mut brain, pos, coach.DEPTH, mut memory)
-        brain.keep(mut memory)
+        let found = engine.study(pos, STEP, mut memory)
         return std.json.encode(Studied { depth: found.depth, score: found.score })
     }
     if word == "hint" {
         let brain = engine.Brain.recall(memory)
-        let found = coach.best(mut brain, pos, engine.studied(pos, memory))
-        brain.keep(mut memory)
-        let .Some(m) = found else { return refuse("the game is over") }
+        let known = engine.studied(pos, memory)
+        let .Some(m) = coach.best(mut brain, mut memory, pos, known) else { return refuse("the game is over") }
         return std.json.encode(Hinted {
             squares: chess.coordinates(m), nudge: coach.nudge(pos, m), answer: coach.reveal(pos, m)
         })
@@ -109,10 +115,9 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
     if word == "reply" && lines.len() >= 4 {
         let level = std.num.parse_u64(lines[2]) ?? 2
         let seed = std.num.parse_u64(lines[3]) ?? 0
-        // Only the top level plays its best, so only that one should remember what was found.
-        let brain = if level >= 4 { engine.Brain.recall(memory) } else { engine.Brain.new() }
-        let found = engine.reply(mut brain, pos, level, seed)
-        if level >= 4 { brain.keep(mut memory) }
+        // Only the top level plays its best, so the others don't get to use what was found before.
+        let own: Vec<u64> = if level >= 4 { [] } else { engine.blank() }
+        let found = if level >= 4 { engine.reply(pos, level, seed, mut memory) } else { engine.reply(pos, level, seed, mut own) }
         let .Some(m) = found else { return refuse("the game is over") }
         return std.json.encode(choice(pos, m))
     }
@@ -129,8 +134,8 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
     if word == "lesson" { return std.json.encode(Taught { idea: endgame.idea(pos, m), fault: endgame.fault(pos, m) }) }
     if word == "judge" {
         let brain = engine.Brain.recall(memory)
-        let a = coach.judge_with(mut brain, pos, m, engine.studied(pos, memory))
-        brain.keep(mut memory)
+        let known = engine.studied(pos, memory)
+        let a = coach.judge_with(mut brain, mut memory, pos, m, known)
         let rating = match a.rating {
             .Best => "best", .Good => "good", .Inaccuracy => "inaccuracy", .Mistake => "mistake", .Blunder => "blunder"
         }

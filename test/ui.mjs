@@ -81,8 +81,14 @@ const parts = {
   async motion() {
     const p = await open()
     const sliding = page => page.evaluate(() => document.getElementById('board').getAnimations({subtree: true}).length)
-    await p.click('[data-s=e2]'); await p.click('[data-s=e4]')
-    ok('a piece slides to its square', await sliding(p) === 1)
+    await p.click('[data-s=e2]')
+    // Watched from inside the page, as a slide can be over before a busy computer gets to ask about it.
+    ok('a piece slides to its square', await p.evaluate(async () => {
+      document.querySelector('[data-s=e4]').click()
+      for (const end = performance.now() + 2000; performance.now() < end; await new Promise(requestAnimationFrame))
+        if (document.getElementById('board').getAnimations({subtree: true}).length === 1) return true
+      return false
+    }))
     await says(p, 'Black played')
     await set_up(p, '4k3/p7/8/8/8/8/8/4K2R w K - 0 1')
     await move(p, 'e1g1')

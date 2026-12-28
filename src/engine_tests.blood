@@ -3,7 +3,8 @@ namespace engine
 priv fn best(fen: str, depth: u64) -> str fails { chess.BadFen } {
     let pos = chess.parse_fen(fen)?
     let b = Brain.new()
-    match think(mut b, pos, depth).best { .Some(m) => chess.san(pos, m), .None => "none" }
+    let memory = blank()
+    match think(mut b, mut memory, pos, depth).best { .Some(m) => chess.san(pos, m), .None => "none" }
 }
 
 test "the start is about level, and scores mirror" {
@@ -17,7 +18,8 @@ test "finds checkmate" {
     assert best("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", 2)? == "Ra8#"
     let pos = chess.parse_fen("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4")?
     let b = Brain.new()
-    let found = think(mut b, pos, 3)
+    let memory = blank()
+    let found = think(mut b, mut memory, pos, 3)
     assert mate_in(found.score) == 1
 }
 
@@ -35,26 +37,40 @@ test "exchange values" {
 
 test "the computer always has a legal reply" (seed: u64) {
     let pos = chess.parse_fen(chess.START)?
-    let b = Brain.new()
+    let memory = blank()
     for i in 0..12u64 {
-        let .Some(m) = reply(mut b, pos, 1, seed * 7 + i) else { return }
+        let .Some(m) = reply(pos, 1, seed * 7 + i, mut memory) else { return }
         assert chess.legal_moves(pos).contains(m)
         pos = chess.apply(pos, m)
     }
 }
 
-test "studying goes one step further each time, and only remembers the position it studied" {
+test "a study cut into short steps goes on where it stopped, and only remembers the position it studied" {
     let pos = chess.parse_fen("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3")?
-    let memory: Vec<u64> = Vec.filled(MEMORY, 0)
-    assert studied(pos, memory).is_none()
-    for depth in 3..7u64 {
-        let b = Brain.recall(memory)
-        assert study(mut b, pos, 3, mut memory).depth == depth
-        b.keep(mut memory)
+    let memory = blank()
+    assert studied(pos, memory).depth == 0
+    let depth: u64 = 0
+    for i in 0..60u64 {
+        let found = study(pos, 2_000, mut memory)
+        assert found.depth >= depth
+        depth = found.depth
     }
-    let .Some(found) = studied(pos, memory) else { fail chess.BadFen { why: "nothing was remembered" } }
-    assert found.depth == 6 && found.scores[6] == found.score
+    assert depth >= 6
+    let found = studied(pos, memory)
+    assert found.depth == depth && found.scores[depth] == found.score
     let .Some(m) = found.best else { fail chess.BadFen { why: "no move was remembered" } }
     assert chess.legal_moves(pos).contains(m)
-    assert studied(chess.apply(pos, m), memory).is_none()
+    assert studied(chess.apply(pos, m), memory).depth == 0
+}
+
+test "a search that runs out of time keeps the last depth it finished" {
+    let pos = chess.parse_fen("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3")?
+    let b = Brain.new()
+    let memory = blank()
+    b.allow(3_000)
+    let cut = deepen(mut b, mut memory, pos, NOTHING, 9, 9, 0)
+    assert cut.depth >= 1 && cut.depth < 9 && b.seen < 3_500
+    let c = Brain.new()
+    let fresh = blank()
+    assert think(mut c, mut fresh, pos, cut.depth).score == cut.score
 }

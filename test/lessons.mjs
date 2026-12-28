@@ -44,7 +44,8 @@ for (const l of ENDGAMES) {
   for (let n = 0; !why && n < 80 && status === 'playing'; n++) {
     const moves = ask('view', fen).moves, own = n % 2 === 0
     if (win && own) {
-      if (moves.some(queen)) { if (n + 1 !== start) why = `took ${n + 1} half-moves, not ${start}`; break }
+      // A new queen only counts if it's safe.
+      if (moves.some(queen) && ENDING.value(table, fen) === 1) { if (n + 1 !== start) why = `took ${n + 1} half-moves, not ${start}`; break }
       play(moves.filter(m => !m.squares[4] && worth(m)).sort((a, b) => worth(a) - worth(b))[0])
       if (l.kind !== 'p' && status === 'checkmate' && n + 2 !== start) why = `took ${n + 1} half-moves, not ${start - 1}`
     } else if (win) play(ENDING.stubborn(table, fen, moves)[0])

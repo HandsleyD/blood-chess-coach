@@ -262,19 +262,17 @@ const forget = only_early => {
 }
 const SLOW = ['table', 'judge', 'hint', 'reply', 'study']
 const ask = (...lines) => SLOW.includes(lines[0]) ? think(lines.join('\n')) : quick(lines.join('\n'))
-/** Thinks about the position while the player does, one step further ahead at a time. What it finds stays in the
-    worker's memory and makes the next verdict or hint better and quicker. It stops once a step takes a while, so that
-    a move never has to wait long. */
-const study = async () => {
-  const fen = now(), t = turn, text = `study\n${fen}`
+/** Thinks about the position on the board for `time` ms, in steps of a few milliseconds so that nothing more urgent
+    has to wait. What it finds stays in the worker's memory and makes the next verdict, hint or reply better and quicker. */
+const study = async time => {
+  const fen = now(), t = turn, text = `study\n${fen}`, start = performance.now()
   if (studying === fen) return
   studying = fen
-  for (let depth = 0; ;) {
-    const start = performance.now(), a = await think(text, true)
+  while (performance.now() - start < time) {
+    const a = await think(text, true)
     jobs.delete(text)
     if (!a || t !== turn || fen !== now()) { if (studying === fen) studying = ''; return }
-    if (a.error || a.depth === depth || a.depth >= 16 || performance.now() - start > 40) return
-    depth = a.depth
+    if (a.error || a.depth >= 24 || Math.abs(a.score) > 90000) return
   }
 }
 let studying = ''
@@ -512,7 +510,7 @@ const draw = () => {
     $('moves').scrollTop = review ? (row?.offsetTop || 0) - 80 : 1e6
   }
   $('none').hidden = rows.length > 0
-  if (mine() && (!puzzle || puzzle.theme === 'mine')) study()
+  if (mine() && (!puzzle || puzzle.theme === 'mine')) study(2500)
 }
 
 /** Asks what is possible now. Answers whether this is still the current game. */
@@ -559,7 +557,11 @@ const reply = async () => {
   busy = true; draw()
   const t = turn
   const taught = lesson() && book_move(), book = taught && squares_of(taught[0])
-  const [m] = await Promise.all([book ? {squares: book, san: taught[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), new Promise(r => setTimeout(r, book ? 450 : 250))])
+  // The computer never moves at once, as that would be hard to follow. On Expert it uses the time to think.
+  const pause = new Promise(r => setTimeout(r, book ? 450 : 250))
+  if (!book && g.level >= 4) await study(230)
+  if (t !== turn) return
+  const [m] = await Promise.all([book ? {squares: book, san: taught[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), pause])
   if (t !== turn) return
   if (!m || m.error) return trouble()
   if (!await step(m.squares)) return

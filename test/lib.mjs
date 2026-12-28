@@ -22,7 +22,7 @@ export const coach = async lend => {
     return answer
   }
   /** Studies a position afresh until it has looked `depth` ahead, as the page does while the player thinks. */
-  ask.study = (fen, depth) => { wipe(); for (let seen = 0, a; ; seen = a.depth) { a = ask('study', fen); if (a.depth >= depth || a.depth === seen) return a } }
+  ask.study = (fen, depth) => { wipe(); for (let i = 0, a; ; i++) { a = ask('study', fen); if (a.error || a.depth >= depth || Math.abs(a.score) > 90000 || i > 500) return a } }
   ask.memory = () => e.memory.buffer.byteLength
   return ask
 }

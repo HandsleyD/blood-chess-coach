@@ -58,7 +58,7 @@ test "an even trade is not called leaving a piece in danger" {
 
 test "a loss a few moves later is explained by the line that leads to it" {
     let a = judged("r1b1k2r/1p2ppbp/1qp3p1/p2pN3/P2PnB1P/4Q1P1/1PP1PPB1/2KR3R b k - 8 18", "Rb8")?
-    assert a.text.contains("White can answer Nxf7. If play goes on Kxf7, Bxb8, you may lose a rook and a pawn for a knight.")
+    assert a.text.contains("White can answer Nxf7. If play goes on Kxf7, Bxb8, you lose a rook and a pawn for a knight.")
 }
 
 test "quiet ideas are recognised" {
