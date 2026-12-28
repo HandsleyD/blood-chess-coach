@@ -149,6 +149,30 @@ const parts = {
     ok('a blunder in the guide still gets advice', await p.isHidden('#guide'))
     ok(`no errors ${p.errors}`, !p.errors.length)
   },
+  async mistakes() {
+    const p = await open()
+    const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('chess-coach-mistakes')))
+    const later = async () => { await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); m.forEach(x => x.due -= 5 * 864e5); localStorage.setItem('chess-coach-mistakes', JSON.stringify(m)) }); await p.reload(); await says(p, 'better move') }
+    ok('nothing to practise at first', await p.isHidden('#practise') && await p.evaluate(() => document.querySelector('#theme [value=mine]').disabled))
+    await set_up(p, FOOLS)
+    await move(p, 'g2g4'); await says(p, 'take your move back'); await p.click('#retract'); await says(p, 'Your move again')
+    ok('a mistake is remembered even when taken back', (await stored()).length === 1)
+    await p.click('#practise'); await says(p, 'You played g4 here, a blunder')
+    await move(p, 'g2g4'); await says(p, 'Your move is back')
+    ok('the same mistake is wrong again, with the reason', /checkmate/.test(await p.innerText('#say')))
+    await move(p, 'e2e4'); await says(p, 'more than one try')
+    ok('it stays due after a wrong try', (await stored())[0].box === 0)
+    await p.click('#again'); await says(p, 'Find a better move'); await move(p, 'b1c3'); await says(p, 'comes back tomorrow')
+    ok('any good move is right, and puts it off', (await stored())[0].due > Date.now() + 8e7 && /0 to practise now, 1 later/.test(await p.innerText('#tally')))
+    await p.click('#again'); await says(p, 'Find a better move'); await move(p, 'b1c3'); await says(p, 'extra practice')
+    ok('extra practice does not count twice', (await stored())[0].box === 1)
+    await later(); await move(p, 'b1c3'); await says(p, 'in 3 days')
+    await later(); await move(p, 'b1c3'); await says(p, 'learned this one')
+    ok('right three times over the days means learned', /1 learned/.test(await p.innerText('#tally')))
+    await p.click('#remove'); await says(p, 'checkmate in one')
+    ok('one can be removed, and an empty list is no problem', (await stored()).length === 0)
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
   async review() {
     const p = await open()
     ok('no review before the first move', await p.isHidden('#review'))

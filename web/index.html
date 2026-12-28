@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Blood Chess</title>
-<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. After a game, a review shows a graph of who was ahead, the key moments and better moves. Openings can be learned move by move, with the reason for each, and played again from memory. Near-black page, blood red board and drop motifs, cream and black pieces, hints, three levels and a move list. Also: chess coach, opening trainer, chess trainer, chess tutor, learn chess, blunder checker.">
+<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. Your own mistakes come back as puzzles until you get them right. After a game, a review shows a graph of who was ahead, the key moments and better moves. Openings can be learned move by move, with the reason for each, and played again from memory. Near-black page, blood red board and drop motifs, cream and black pieces, hints, three levels and a move list. Also: chess coach, opening trainer, chess trainer, chess tutor, learn chess, blunder checker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
@@ -113,7 +113,7 @@ aside{display:grid;gap:16px;align-content:start}
     <button id="new">New game</button>
   </form>
   <form id="pick" hidden>
-    <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="win">Win material</option></select></label>
+    <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="win">Win material</option><option value="mine">My mistakes</option></select></label>
   </form>
 </header>
 <div class="frame"><div id="wrap">
@@ -134,8 +134,8 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="keep">Play on</button>
       <button id="better">Show a better move</button>
     </div>
-    <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button id="again">Try it again</button></div>
-    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
+    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
   </section>
   <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button><button id="review">Review game</button><button id="whole">Back to the full game</button></div>
@@ -307,11 +307,33 @@ const show_guide = () => {
   }
   $('learn').hidden = !(fresh && !choosing)
   $('recall').hidden = !end
+  $('practise').hidden = busy || !!puzzle || !!g.paused || choosing || !(fresh || review?.points || ['checkmate', 'stalemate', 'fifty', 'repetition', 'material'].includes(view.status)) || !due().length
+  $('practise').textContent = `Practise my mistakes (${due().length})`
   $('recap').hidden = busy || !!puzzle || !!review || !!g.paused || view.status === 'playing' || view.status === 'error' || !g.log.length
   $('show').hidden = !(next && g.guide.quiet && !g.paused)
   $('stop').hidden = !(next && !g.paused)
   $('lesson').hidden = [...$('lesson').children].every(b => b.hidden)
   $('book').hidden = !(fresh && choosing)
+}
+
+// The player's own mistakes, to practise as puzzles: {id, fen, best, san, rating, box, due}. Each right answer
+// moves one up a box and puts it off for longer. Anything else puts it back to the start.
+let mistakes = []
+const WAITS = [1, 3], DAY = 864e5, KEEP = 200
+const learned = m => m.box > WAITS.length
+const is_due = m => !learned(m) && m.due <= Date.now()
+const due = () => mistakes.filter(is_due)
+const save_mistakes = () => { try { localStorage.setItem('chess-coach-mistakes', JSON.stringify(mistakes)) } catch {} }
+/** Remembers a bad move. Making the same one again (`anew`) starts it over. */
+const collect = (fen, san, a, anew) => {
+  const id = fen.split(' ').slice(0, 4).join(' '), old = mistakes.find(m => m.id === id)
+  if (old && !anew) return
+  if (old) Object.assign(old, {san, rating: a.rating, box: 0, due: Date.now()})
+  else {
+    if (mistakes.length >= KEEP) mistakes.splice(Math.max(0, mistakes.findIndex(learned)), 1)
+    mistakes.push({id, fen, best: a.best, san, rating: a.rating, box: 0, due: Date.now()})
+  }
+  save_mistakes()
 }
 
 const save = () => {
@@ -413,6 +435,8 @@ const draw = () => {
   $('solve').hidden = !puzzle
   $('solve').disabled = !mine()
   $('solved').hidden = !puzzle?.over
+  $('remove').hidden = puzzle?.theme !== 'mine'
+  $('next').hidden = puzzle?.theme === 'mine' && !due().some(m => m.id !== puzzle.id)
   if (puzzle) progress()
   show_guide()
   $('coach').classList.toggle('bad', !!g.paused && !g.paused.off)
@@ -508,6 +532,7 @@ const play = async squares => {
   if (t !== turn) return
   if (!a || a.error) return trouble()
   g.log.at(-1).rating = a.rating; g.log.at(-1).seen = seen(a)
+  if (a.bad) collect(before, g.log.at(-1).san, a, true)
   if (view.status !== 'playing') return finish()
   const cut = a.text.indexOf('. ')
   g.note = cut < 0 ? [a.text, ''] : [a.text.slice(0, cut), a.text.slice(cut + 2)]
@@ -581,6 +606,7 @@ const start_review = async () => {
       m.seen = seen(a)
       if (m.rating !== 'book') m.rating = a.rating
     }
+    if (['mistake', 'blunder'].includes(m.rating)) collect(g.fens[i], m.san, {...m.seen, rating: m.rating}, false)
   }
   const points = Array(n + 1).fill(null)
   for (const i of mine) { points[i] = g.log[i].seen.before; points[i + 1] = g.log[i].seen.after }
@@ -667,22 +693,31 @@ addEventListener('keydown', e => {
   if (to !== undefined) { e.preventDefault(); go(to) }
 })
 
-const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', win: 'Find the move that wins material'}
-const listed = () => PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
+const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', win: 'Find the move that wins material', mine: 'Find a better move'}
+const listed = () => done.theme === 'mine' ? mistakes.map(m => ({...m, theme: 'mine', line: [m.best]})) : PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
+/** Whether a puzzle needs no more work for now. */
+const settled = p => p.theme === 'mine' ? !is_due(p) : !!done.won[p.id]
+const task = () => puzzle.theme === 'mine' ? `You played ${puzzle.san} here, ${puzzle.rating === 'blunder' ? 'a blunder' : 'a mistake'}. You are ${colour()}.` : `You are ${colour()}, and it's your move.`
+const show_mine = () => {
+  const o = $('theme').querySelector('[value=mine]')
+  o.disabled = !mistakes.length; o.textContent = mistakes.length ? 'My mistakes' : 'My mistakes (none yet)'
+}
 const colour = () => g.side === 'w' ? 'White' : 'Black'
 
 const progress = () => {
-  const all = listed(), won = all.filter(p => done.won[p.id]).length
-  $('tally').textContent = `${won} of ${all.length} solved`
-  fill('dots', all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${done.won[p.id] ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${done.won[p.id] ? ', solved' : ''}">${i + 1}</button></li>`).join(''))
+  const all = listed(), won = all.filter(settled).length, known = all.filter(learned).length
+  $('tally').textContent = puzzle.theme === 'mine' ? `${all.length - won} to practise now, ${won - known} later, ${known} learned` : `${won} of ${all.length} solved`
+  fill('dots', all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${settled(p) ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${settled(p) ? p.theme === 'mine' ? ', nothing to do now' : ', solved' : ''}">${i + 1}</button></li>`).join(''))
 }
 
 /** Opens a puzzle by id, or the first unsolved one of the chosen kind. */
 const open_puzzle = async id => {
   forget()
   review = null
+  show_mine()
+  if (done.theme === 'mine' && !mistakes.length) $('theme').value = done.theme = 'all'
   const all = listed()
-  const p = all.find(p => p.id === id) || all.find(p => !done.won[p.id]) || all[0]
+  const p = all.find(p => p.id === id) || all.find(p => !settled(p)) || all[0]
   const side = p.fen.split(' ')[1]
   if (!puzzle) kept = g
   puzzle = {...p, at: 0, helped: false, over: false}
@@ -694,7 +729,7 @@ const open_puzzle = async id => {
   tell(TASKS[p.theme]); draw()
   if (!await look()) return
   busy = false
-  tell(TASKS[p.theme], `You are ${colour()}, and it's your move.`)
+  tell(TASKS[p.theme], task())
   save(); draw()
 }
 const win_puzzle = async (before, squares) => {
@@ -702,12 +737,27 @@ const win_puzzle = async (before, squares) => {
   if (t !== turn) return
   if (!e || e.error) return trouble()
   busy = false; puzzle.over = true
+  if (puzzle.theme === 'mine') return win_mine(e.answer)
   if (!puzzle.helped) done.won[puzzle.id] = 1
   const left = listed().filter(p => !done.won[p.id]).length
   tell(puzzle.helped ? 'That\'s the answer' : 'Solved!', e.answer,
     puzzle.helped ? 'It doesn\'t count as solved yet. Try it again without help, or move on.' : left ? '' : 'That was the last one of this kind. Well done!')
   save(); draw()
   $('next').focus({preventScroll: true})
+}
+const win_mine = answer => {
+  const m = mistakes.find(m => m.id === puzzle.id), clean = !puzzle.helped && !puzzle.missed
+  let after = 'This will come back soon, since you needed more than one try.'
+  if (!clean) { m.box = 0; m.due = Date.now(); if (puzzle.helped) after = 'This will come back soon, so you can find it without help.' }
+  else if (is_due(m)) {
+    m.box++; m.due = Date.now() + (WAITS[m.box - 1] || 0) * DAY
+    after = learned(m) ? 'That\'s three times right. You\'ve learned this one.' : m.box === 1 ? 'It comes back tomorrow, to make sure it sticks.' : `It comes back in ${WAITS[m.box - 1]} days.`
+  } else after = 'That was extra practice, so it still comes back when planned.'
+  save_mistakes()
+  const more = due().some(x => x !== m)
+  tell(puzzle.helped ? 'That\'s the answer' : 'Right!', answer, after + (more ? '' : ' Nothing else to practise now.'))
+  save(); draw()
+  $(more ? 'next' : 'again').focus({preventScroll: true})
 }
 /** Plays the puzzle's own next move, then the opponent's answer if there is one. */
 const advance = async squares => {
@@ -735,11 +785,14 @@ const attempt_puzzle = async squares => {
   const [a] = await Promise.all([ask('judge', before, squares), new Promise(r => setTimeout(r, 450))])
   if (t !== turn) return
   if (!a || a.error) return trouble()
+  // Your own mistakes have no single answer: any good move will do.
+  if (puzzle.theme === 'mine' && ['best', 'good'].includes(a.rating)) return win_puzzle(before, squares)
+  puzzle.missed = true
   g.fens.pop(); g.log.pop()
   if (!await look()) return
   busy = false
   const cut = a.text.indexOf('. ')
-  tell(`Not ${san}`, a.bad && puzzle.theme === 'win' && !a.text.includes('missed') ? a.text.slice(cut + 2) : puzzle.theme === 'win' ? 'There is something much stronger here.' : 'It doesn\'t lead to checkmate in time.', 'Your move is back. Try another.')
+  tell(`Not ${san}`, puzzle.theme === 'mine' ? a.text.slice(cut + 2) : a.bad && puzzle.theme === 'win' && !a.text.includes('missed') ? a.text.slice(cut + 2) : puzzle.theme === 'win' ? 'There is something much stronger here.' : 'It doesn\'t lead to checkmate in time.', 'Your move is back. Try another.')
   draw()
 }
 const leave_puzzles = () => {
@@ -761,8 +814,13 @@ $('dots').onclick = e => { const id = e.target.closest('button')?.dataset.id; if
 $('next').onclick = () => {
   const all = listed(), i = all.findIndex(p => p.id === puzzle.id)
   const after = [...all.slice(i + 1), ...all.slice(0, i)]
-  open_puzzle((after.find(p => !done.won[p.id]) || after[0] || all[0]).id); to_board()
+  open_puzzle((after.find(p => !settled(p)) || after[0] || all[0]).id); to_board()
 }
+$('remove').onclick = () => {
+  mistakes = mistakes.filter(m => m.id !== puzzle.id); save_mistakes()
+  open_puzzle(); to_board()
+}
+$('practise').onclick = () => { $('theme').value = done.theme = 'mine'; open_puzzle(due()[0].id); show_mode(); to_board() }
 $('again').onclick = () => { open_puzzle(puzzle.id); to_board() }
 $('solve').onclick = async () => {
   if (!mine()) return
@@ -951,6 +1009,8 @@ const start = kept => {
   }
   try { done = {...done, ...JSON.parse(localStorage.getItem('chess-coach-puzzles'))} } catch {}
   if (!done.won || typeof done.won !== 'object') done.won = {}
+  try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
+  show_mine()
   $('theme').value = done.theme
   if (!$('theme').value) $('theme').value = done.theme = 'all'
   if (done.open) { open_puzzle(done.at); show_mode() } else open()
