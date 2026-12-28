@@ -1,0 +1,57 @@
+namespace coach
+
+priv fn judged(fen: str, typed: str) -> Advice fails { chess.BadFen, NotFound } {
+    let pos = chess.parse_fen(fen)?
+    let .Some(m) = chess.find_move(pos, typed) else { fail NotFound {} }
+    judge(pos, m)
+}
+
+test "good opening moves are praised" {
+    let a = judged(chess.START, "e4")?
+    assert !a.is_bad()
+    assert a.text.contains("centre")
+    assert judged(chess.START, "Nf3")?.text.contains("brings your knight into the game")
+}
+
+test "walking into checkmate is a blunder" {
+    let a = judged("rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2", "g4")?
+    assert a.rating == .Blunder
+    assert a.text.contains("checkmate next move with Qh4#")
+}
+
+test "leaving a piece undefended is explained" {
+    let a = judged("rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3", "Ng5")?
+    let b = judged("rnbqkbnr/ppp1pppp/8/3p4/8/2N5/PPPPPPPP/R1BQKBNR w KQkq - 0 2", "Ne4")?
+    assert !a.text.contains("can take the knight")
+    assert b.is_bad()
+    assert b.text.contains("can take the knight on e4 you just moved, with dxe4. Nothing is protecting it.")
+}
+
+test "a missed checkmate is pointed out" {
+    let a = judged("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", "Ra2")?
+    assert a.text.contains("You had checkmate in one move.")
+}
+
+test "forks, pins and castling are recognised" {
+    let fork_pos = chess.parse_fen("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 20")?
+    let .Some(f) = chess.find_move(fork_pos, "Nc7+") else { fail NotFound {} }
+    assert merits(fork_pos, f)[0].contains("the rook and king")
+    let pin_pos = chess.parse_fen("4k3/8/2n5/8/8/8/8/4KB2 w - - 0 20")?
+    let .Some(p) = chess.find_move(pin_pos, "Bb5") else { fail NotFound {} }
+    assert merits(pin_pos, p)[0] == "pins the knight on c6 to its king"
+    let castle = chess.parse_fen("4k3/8/8/8/8/8/8/4K2R w K - 0 20")?
+    let .Some(c) = chess.find_move(castle, "O-O") else { fail NotFound {} }
+    assert merits(castle, c)[0].starts_with("castles")
+}
+
+test "general opening advice is never the reason for a big loss" {
+    let a = judged("r1bqkbnr/ppp1pppp/2n5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3", "Qh5")?
+    assert a.is_bad()
+    assert !a.text.contains("early queen")
+    assert a.text.contains("in danger") || a.text.contains("can now take")
+}
+
+test "an even trade is not called leaving a piece in danger" {
+    let a = judged("4k3/3r4/8/8/8/8/8/3RK2R w - - 0 30", "Rxd7")?
+    assert !a.text.contains("you just moved")
+}

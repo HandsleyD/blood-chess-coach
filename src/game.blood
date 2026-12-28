@@ -1,0 +1,151 @@
+/// One game against the computer, as text in and text out. It does no input or output itself, so
+/// tests can play it, and another front end can reuse it.
+namespace game
+
+pub struct Game {
+    pub pos: chess.Pos
+    /// Every earlier position, oldest first.
+    pub before: Vec<chess.Pos>
+    pub human_white: bool
+    pub level: u64
+    pub seed: u64
+    /// Set while the game waits for the player to keep or take back a bad move.
+    pub paused: bool = false
+    pub better: Option<chess.Move> = .None
+    pub hints: u64 = 0
+    pub quit: bool = false
+}
+
+pub const HELP: str = """
+    Type a move like e4, Nf3, O-O or g1f3. Other commands:
+      hint    a nudge first, then the move itself
+      back    take back your last move
+      moves   list every legal move
+      board   show the board again
+      quit    leave the game
+    """
+
+pub fn Game.new(pos: chess.Pos, human_white: bool, level: u64, seed: u64) -> Game {
+    Game { pos, before: [], human_white, level, seed }
+}
+
+/// The board from the player's side. White pieces are capitals.
+pub fn draw(pos: chess.Pos, white_below: bool) -> str {
+    let out = "\n"
+    for row in 0..8u64 {
+        let r = if white_below { 7 - row } else { row }
+        out.push(" ${r + 1} ")
+        for col in 0..8u64 {
+            let f = if white_below { col } else { 7 - col }
+            let p = pos.board[r * 8 + f]
+            out.push(" ")
+            out.push(if p == 0 { "." } else { chess.letter(p) })
+        }
+        out.push("\n")
+    }
+    out.push(if white_below { "\n    a b c d e f g h\n" } else { "\n    h g f e d c b a\n" })
+    out
+}
+
+priv fn ending(g: Game) -> str {
+    match chess.status(g.pos, g.before) {
+        .Playing => ""
+        .Checkmate => if g.pos.white == g.human_white {
+            "\nCheckmate. The computer wins this one. Type back to try that again, or quit.\n"
+        } else { "\nCheckmate. You win! Type quit to leave.\n" }
+        .Stalemate => "\nStalemate: no legal moves, but no check, so it's a draw.\n"
+        .FiftyMoves => "\nA draw: fifty moves without a capture or pawn move.\n"
+        .Repetition => "\nA draw: the same position came up three times.\n"
+        .TooFewPieces => "\nA draw: neither side has enough pieces left to give checkmate.\n"
+    }
+}
+
+priv fn over(g: Game) -> bool { chess.status(g.pos, g.before) != .Playing }
+
+priv fn play(mut g: Game, m: chess.Move) {
+    g.before.push(g.pos)
+    g.pos = chess.apply(g.pos, m)
+}
+
+priv fn computer(mut g: Game) -> str {
+    let out = ending(g)
+    if out == "" {
+        let .Some(m) = engine.reply(g.pos, g.level, g.seed + g.before.len()) else { return "" }
+        out = "\nComputer plays ${chess.san(g.pos, m)}.\n"
+        play(mut g, m)
+        out.push(draw(g.pos, g.human_white))
+        if chess.in_check(g.pos, g.pos.white) && !over(g) { out.push("\nYou are in check.\n") }
+        out.push(ending(g))
+    }
+    out
+}
+
+pub fn Game.start(mut g: Game) -> str {
+    if g.pos.white == g.human_white { draw(g.pos, g.human_white) } else { computer(mut g) }
+}
+
+/// Goes back to the player's previous turn.
+priv fn take_back(mut g: Game) -> str {
+    let old = g.before.clone()
+    while (try old.pop()).ok() is .Some(p) {
+        if p.white == g.human_white {
+            g.pos = p
+            g.before = move old
+            g.paused = false
+            g.hints = 0
+            return "Taken back. Your move again.\n${draw(g.pos, g.human_white)}"
+        }
+    }
+    "There is nothing to take back yet.\n"
+}
+
+priv fn answer_pause(mut g: Game, word: str) -> str {
+    if word == "y" || word == "yes" || word == "back" { return take_back(mut g) }
+    if word == "n" || word == "no" {
+        g.paused = false
+        return computer(mut g)
+    }
+    if word == "h" || word == "hint" {
+        let was = g.before[g.before.len() - 1]
+        if g.better is .Some(b) { return "${coach.suggest(was, b)}\nTake your move back? (y/n)\n" }
+    }
+    "Take your move back? Type y to try again, n to play on, or hint to see a better move.\n"
+}
+
+/// Handles one line that the player typed and returns what to show.
+pub fn Game.handle(mut g: Game, line: str) -> str {
+    let word = line.trim()
+    if word == "quit" || word == "exit" {
+        g.quit = true
+        return "Thanks for playing.\n"
+    }
+    if word == "help" { return "$HELP\n" }
+    if word == "board" { return draw(g.pos, g.human_white) }
+    if g.paused { return answer_pause(mut g, word) }
+    if word == "back" { return take_back(mut g) }
+    if word == "" { return "" }
+    if over(g) { return "The game is over. Type back to try again, or quit.\n" }
+    if word == "hint" {
+        g.hints += 1
+        return "${coach.hint(g.pos, g.hints == 1)}\n"
+    }
+    if word == "moves" {
+        let names = [chess.san(g.pos, m) for m in chess.legal_moves(g.pos)]
+        return "${std.text.join(names, " ")}\n"
+    }
+    let .Some(m) = chess.find_move(g.pos, word) else {
+        return "I can't play \"$word\" here. Type moves to see the legal moves, or help.\n"
+    }
+    let advice = coach.judge(g.pos, m)
+    let out = "\n${advice.text}\n"
+    play(mut g, m)
+    g.hints = 0
+    g.better = advice.best
+    if advice.is_bad() && !over(g) {
+        g.paused = true
+        out.push("\nYou might want to take that back. Type y to try again, n to play on, or hint to see a better move.\n")
+        return out
+    }
+    out.push(computer(mut g))
+    out
+}

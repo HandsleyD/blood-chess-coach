@@ -1,0 +1,66 @@
+namespace app
+
+priv const USAGE: str = """
+    Chess Coach: play a game and get advice on every move.
+
+    chess-coach [--black] [--level 1|2|3] [--fen "POSITION"]
+    """
+
+/// Reads the next line, or none at the end of the input. `kept` holds what was read past it.
+priv fn next_line(mut kept: std.bytes.Bytes) -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError } {
+    loop {
+        let data = kept.view_of()
+        for i in 0..data.len() {
+            if data[i] == '\n' {
+                let line = std.text.from_utf8_slice(data[..i]) ?? "?"
+                let rest = data[i + 1..].to_vec()
+                kept.clear()
+                kept.push_bytes(rest)
+                return .Some(line)
+            }
+        }
+        if std.sys.Stdio.read_in(mut kept)? == 0 { return .None }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Clock } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let white = true
+    let level: u64 = 2
+    let fen = chess.START.clone()
+    let i: u64 = 0
+    while i < args.len() {
+        let arg = args[i].clone()
+        let value: str = if i + 1 < args.len() { args[i + 1].clone() } else { "" }
+        if arg == "--black" {
+            white = false
+        } else if arg == "--level" && (value == "1" || value == "2" || value == "3") {
+            level = std.num.parse_u64(value) ?? 2
+            i += 1
+        } else if arg == "--fen" && value != "" {
+            fen = value
+            i += 1
+        } else {
+            std.sys.Stdio.write_out("$USAGE\n")?
+            return if arg == "--help" { 0 } else { 2 }
+        }
+        i += 1
+    }
+    let pos = try { chess.parse_fen(fen)? } catch {
+        chess.BadFen { why } => {
+            std.sys.Stdio.eprintln("That position can't be used: $why.")
+            return 2
+        }
+    }
+    let seed = std.sys.Clock.now() / 1_000_000
+    let g = game.Game.new(pos, white, level, seed)
+    std.sys.Stdio.write_out("Chess Coach. You are ${coach.side(white)}. Type help for commands.\n")?
+    std.sys.Stdio.write_out(g.start())?
+    let kept = std.bytes.Bytes.new()
+    while !g.quit {
+        std.sys.Stdio.write_out("\n> ")?
+        let .Some(line) = next_line(mut kept)? else { break }
+        std.sys.Stdio.write_out(g.handle(line))?
+    }
+    0
+}

@@ -1,0 +1,41 @@
+namespace engine
+
+priv fn best(fen: str, depth: u64) -> str fails { chess.BadFen } {
+    let pos = chess.parse_fen(fen)?
+    match think(pos, depth).best { .Some(m) => chess.san(pos, m), .None => "none" }
+}
+
+test "the start is about level, and scores mirror" {
+    assert evaluate(chess.parse_fen(chess.START)?) == 0
+    let white = chess.parse_fen("4k3/8/8/3N4/8/8/8/4K3 w - - 0 1")?
+    let black = chess.parse_fen("4k3/8/8/8/3n4/8/8/4K3 b - - 0 1")?
+    assert evaluate(white) == evaluate(black)
+}
+
+test "finds checkmate" {
+    assert best("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", 2)? == "Ra8#"
+    let pos = chess.parse_fen("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4")?
+    let found = think(pos, 3)
+    assert mate_in(found.score) == 1
+}
+
+test "takes a free piece, but not a protected one" {
+    assert best("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", 3)? == "Rxd5"
+    assert best("4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1", 3)? != "Rxd5"
+}
+
+test "exchange values" {
+    let free = chess.parse_fen("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1")?
+    assert exchange(free, 35) == 320
+    let guarded = chess.parse_fen("4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1")?
+    assert exchange(guarded, 35) == 0
+}
+
+test "the computer always has a legal reply" (seed: u64) {
+    let pos = chess.parse_fen(chess.START)?
+    for i in 0..12u64 {
+        let .Some(m) = reply(pos, 1, seed * 7 + i) else { return }
+        assert chess.legal_moves(pos).contains(m)
+        pos = chess.apply(pos, m)
+    }
+}

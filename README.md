@@ -1,1 +1,59 @@
 # blood-chess-coach
+
+A chess game for learning, written in [Blood](https://github.com/anomalyco/blood). It comments on every move
+you make. After a bad one it stops, explains the problem and offers to take the move back.
+
+```text
+> Ne4
+
+Blunder: Ne4. Black can take the knight on e4 you just moved, with dxe4. Nothing is protecting it.
+Overall it costs you about a knight or bishop.
+
+You might want to take that back. Type y to try again, n to play on, or hint to see a better move.
+```
+
+## Play
+
+You need Blood 0.0.25 and Clang 16 or newer. On macOS or Linux, see
+[Blood's install steps](https://github.com/anomalyco/blood#get-started).
+
+```sh
+blood build app.main -o ./chess-coach
+./chess-coach
+```
+
+| Option | Meaning |
+|---|---|
+| `--black` | Play Black |
+| `--level 1`, `2` or `3` | How strong the computer is (default 2) |
+| `--fen "POSITION"` | Start from a position in FEN |
+
+Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back`, `moves`, `board`, `help` and `quit`.
+
+## How it judges a move
+
+The engine looks 5 half-moves ahead, further where there are captures and checks. It compares your move with the
+best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both pause the game.
+
+Reasons are checked on the board: pieces that can be won, forks, pins, missed checkmates and checkmate threats.
+When none fits, the coach says it has no simple reason.
+
+It isn't always right. On 172 test positions, compared with Stockfish 16, it paused on 45 of 49 moves that
+lost 2 pawns or more, and on 2 of 86 moves that were fine. Quiet long-term plans are beyond it.
+
+## Code
+
+| File | Purpose |
+|---|---|
+| `src/chess.blood` | Rules, legal moves, FEN and move notation |
+| `src/engine.blood` | Scores positions and picks the computer's moves |
+| `src/coach.blood` | Rates and explains moves |
+| `src/game.blood` | A game as text in, text out |
+| `src/main.blood` | The terminal program |
+
+Run `blood test --release`. The move generator is tested against
+[published move counts](https://www.chessprogramming.org/Perft_Results).
+
+## Next
+
+A board in the browser, using the same coach through WebAssembly.

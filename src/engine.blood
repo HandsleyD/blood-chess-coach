@@ -1,0 +1,193 @@
+/// A small chess engine: it scores positions in centipawns (100 is one pawn).
+namespace engine
+
+/// Scores beyond this mean a forced checkmate.
+pub const MATE_ZONE: i64 = 90_000
+const MATE: i64 = 100_000
+const INFINITE: i64 = 1_000_000
+
+pub fn worth(kind: u8) -> i64 {
+    match kind { 1 => 100, 2 => 320, 3 => 330, 4 => 500, 5 => 900, _ => 0 }
+}
+
+/// How far a square is from the edges: 0 in the corners, 6 in the middle.
+priv fn centre(sq: u64) -> i64 {
+    let f = chess.file_of(sq)
+    let r = chess.rank_of(sq)
+    (std.num.min(f, 7 - f) + std.num.min(r, 7 - r)).to_i64()
+}
+
+priv fn piece_score(p: u8, sq: u64, endgame: bool) -> i64 {
+    let k = chess.kind(p)
+    let f = chess.file_of(sq)
+    let r = if chess.is_white(p) { chess.rank_of(sq) } else { 7 - chess.rank_of(sq) }
+    let middle = f == 3 || f == 4
+    let place: i64 = match k {
+        1 => {
+            let up = r.to_i64() - 1
+            if endgame { up * 12 } else { up * 4 + (if middle && r >= 3 { 18 } else if middle && r == 1 { -8 } else { 0 }) }
+        }
+        2 => centre(sq) * 8 - 20
+        3 => centre(sq) * 5 - 10
+        4 => (if r == 6 { 20 } else { 0 }) + std.num.min(f, 7 - f).to_i64() * 2
+        5 => centre(sq)
+        _ => if endgame { centre(sq) * 8 } else { (if r == 0 && (f <= 2 || f == 6) { 30 } else { 0 }) - r.to_i64() * 20 }
+    }
+    worth(k) + place
+}
+
+/// The position's score for the side to move, without looking ahead.
+pub fn evaluate(pos: chess.Pos) -> i64 {
+    let heavy: i64 = 0
+    for p in pos.board { if chess.kind(p) != chess.PAWN { heavy += worth(chess.kind(p)) } }
+    let endgame = heavy <= 2600
+    let score: i64 = 0
+    for sq in 0..64u64 {
+        let p = pos.board[sq]
+        if p == 0 { continue }
+        let s = piece_score(p, sq, endgame)
+        if chess.is_white(p) { score += s } else { score -= s }
+    }
+    if !endgame {
+        if pos.castle & 3 != 0 { score += 15 }
+        if pos.castle & 12 != 0 { score -= 15 }
+    }
+    if pos.white { score } else { -score }
+}
+
+/// Likely good moves first: captures of big pieces by small ones, then promotions.
+priv fn sort_key(pos: chess.Pos, m: chess.Move) -> i64 {
+    let taken = pos.board[m.to]
+    let gain: i64 = if taken != 0 {
+        10_000 + worth(chess.kind(taken)) * 10 - worth(chess.kind(pos.board[m.from]))
+    } else { 0 }
+    gain + worth(m.promo)
+}
+
+priv fn ordered(pos: chess.Pos, captures: bool, first: Option<chess.Move>) -> Vec<chess.Move> {
+    let moves: Vec<chess.Move> = []
+    chess.pseudo_moves(pos, captures, mut moves)
+    let keyed: Vec<(i64, chess.Move)> = []
+    for m in moves {
+        keyed.push((if first == Option<chess.Move>.Some(m) { INFINITE } else { sort_key(pos, m) }, m))
+    }
+    keyed.sort_by { a, b => b.0.cmp(a.0) }
+    [k.1 for k in keyed]
+}
+
+/// Plays captures out until the position is calm, so that a trade is not scored halfway through.
+priv fn settle(pos: chess.Pos, low: i64, high: i64) -> i64 {
+    let best = evaluate(pos)
+    if best >= high { return best }
+    let alpha = std.num.max(low, best)
+    for m in ordered(pos, true, .None) {
+        let next = chess.apply(pos, m)
+        if chess.in_check(next, pos.white) { continue }
+        let s = -settle(next, -high, -alpha)
+        if s > best { best = s }
+        if s > alpha { alpha = s }
+        if alpha >= high { break }
+    }
+    best
+}
+
+priv fn search(pos: chess.Pos, depth: u64, ply: i64, low: i64, high: i64) -> i64 {
+    if pos.quiet >= 100 { return 0 }
+    let check = chess.in_check(pos, pos.white)
+    if depth == 0 && !check { return settle(pos, low, high) }
+    // Checks are followed one move further, up to a limit.
+    let left: u64 = if check && ply < 12 { depth } else if depth == 0 { return settle(pos, low, high) } else { depth - 1 }
+    let best = -INFINITE
+    let alpha = low
+    for m in ordered(pos, false, .None) {
+        let next = chess.apply(pos, m)
+        if chess.in_check(next, pos.white) { continue }
+        let s = -search(next, left, ply + 1, -high, -alpha)
+        if s > best { best = s }
+        if s > alpha { alpha = s }
+        if alpha >= high { break }
+    }
+    if best == -INFINITE { return if check { ply - MATE } else { 0 } }
+    best
+}
+
+@derive(Copy)
+pub struct Found {
+    /// The best move, or none if the game is over.
+    pub best: Option<chess.Move>
+    pub score: i64
+}
+
+/// Looks `depth` half-moves ahead for the best move.
+pub fn think(pos: chess.Pos, depth: u64) -> Found {
+    let best: Option<chess.Move> = .None
+    let score: i64 = 0
+    for d in 1..=depth {
+        let alpha = -INFINITE
+        let choice: Option<chess.Move> = .None
+        for m in ordered(pos, false, best) {
+            let next = chess.apply(pos, m)
+            if chess.in_check(next, pos.white) { continue }
+            let s = -search(next, d - 1, 1, -INFINITE, -alpha)
+            if s > alpha {
+                alpha = s
+                choice = .Some(m)
+            }
+        }
+        if choice.is_none() { return Found { best: .None, score: if chess.in_check(pos, pos.white) { -MATE } else { 0 } } }
+        best = choice
+        score = alpha
+        if score > MATE_ZONE { break }
+    }
+    Found { best, score }
+}
+
+/// Turns the opponent's score after a move into the mover's score before it.
+pub fn before_move(after: i64) -> i64 {
+    if after > MATE_ZONE { 1 - after } else if after < -MATE_ZONE { -after - 1 } else { -after }
+}
+
+/// Moves until checkmate, or 0 when none is forced.
+pub fn mate_in(score: i64) -> u64 {
+    let size = if score < 0 { -score } else { score }
+    if size > MATE_ZONE { ((MATE - size + 1) / 2).to_u64() } else { 0 }
+}
+
+/// What the side to move wins by capturing on `sq`, if both sides trade sensibly there.
+pub fn exchange(pos: chess.Pos, sq: u64) -> i64 {
+    let victim = pos.board[sq]
+    if victim == 0 || chess.is_side(victim, pos.white) { return 0 }
+    let cheapest = INFINITE
+    let pick: Option<chess.Move> = .None
+    for from in 0..64u64 {
+        let p = pos.board[from]
+        if !chess.is_side(p, pos.white) || !chess.attacks(pos, from, sq) { continue }
+        let cost = if chess.kind(p) == chess.KING { 10_000 } else { worth(chess.kind(p)) }
+        let m = chess.Move { from, to: sq }
+        if cost < cheapest && !chess.in_check(chess.apply(pos, m), pos.white) {
+            cheapest = cost
+            pick = .Some(m)
+        }
+    }
+    let .Some(m) = pick else { return 0 }
+    std.num.max(0, worth(chess.kind(victim)) - exchange(chess.apply(pos, m), sq))
+}
+
+/// Picks the computer's move. Lower levels look less far ahead and settle for weaker moves.
+/// `seed` varies the choice between moves that are about as good.
+pub fn reply(pos: chess.Pos, level: u64, seed: u64) -> Option<chess.Move> {
+    let depth: u64 = if level <= 1 { 1 } else if level == 2 { 2 } else { 3 }
+    let slack: i64 = if level <= 1 { 90 } else if level == 2 { 35 } else { 12 }
+    let scored: Vec<(i64, chess.Move)> = []
+    let top = -INFINITE
+    for m in chess.legal_moves(pos) {
+        let s = -search(chess.apply(pos, m), depth - 1, 1, -INFINITE, INFINITE)
+        scored.push((s, m))
+        if s > top { top = s }
+    }
+    let close: Vec<chess.Move> = []
+    let wanted = if top > MATE_ZONE { top } else { top - slack }
+    for (s, m) in scored { if s >= wanted { close.push(m) } }
+    if close.is_empty() { return .None }
+    .Some(close[seed % close.len()])
+}

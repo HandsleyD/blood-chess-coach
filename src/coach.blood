@@ -1,0 +1,264 @@
+/// Judges a move and explains it. Every explanation is checked on the board first: when no known
+/// reason fits, the coach says so instead of guessing.
+namespace coach
+
+/// How many half-moves ahead the coach looks.
+pub const DEPTH: u64 = 5
+
+@derive(Copy, Eq, Show)
+pub enum Rating { Best, Good, Inaccuracy, Mistake, Blunder }
+
+pub struct Advice {
+    pub rating: Rating
+    /// Centipawns given away compared with the best move.
+    pub loss: i64
+    pub text: str
+    pub best: Option<chess.Move>
+}
+
+/// Whether the game should pause and offer to take the move back.
+pub fn Advice.is_bad(a: Advice) -> bool { a.rating == .Mistake || a.rating == .Blunder }
+
+pub fn name(p: u8) -> str {
+    match chess.kind(p) { 1 => "pawn", 2 => "knight", 3 => "bishop", 4 => "rook", 5 => "queen", _ => "king" }
+}
+
+pub fn side(white: bool) -> str { if white { "White" } else { "Black" } }
+
+/// The same position with the other side to move.
+priv fn pass(pos: chess.Pos) -> chess.Pos { chess.Pos { white: !pos.white, ep: chess.NONE, ..pos } }
+
+/// Lists words as "a", "a and b" or "a, b and c".
+priv fn listed(words: Vec<str>) -> str {
+    let out = ""
+    for i in 0..words.len() {
+        if i > 0 { out.push(if i + 1 == words.len() { " and " } else { ", " }) }
+        out.push(words[i])
+    }
+    out
+}
+
+/// The pieces that the piece on `sq` attacks together, if that is a real fork: at least two targets
+/// that are the king or can be won, by a piece that cannot simply be taken.
+/// The side to move is the side being forked.
+priv fn fork(pos: chess.Pos, sq: u64) -> Vec<str> {
+    if engine.exchange(pos, sq) > 0 { return [] }
+    let hits: Vec<str> = []
+    // Passing leaves a checked king in check, so targets are compared by value instead.
+    let mine = engine.worth(chess.kind(pos.board[sq]))
+    for to in 0..64u64 {
+        let p = pos.board[to]
+        if !chess.is_side(p, pos.white) || !chess.attacks(pos, sq, to) { continue }
+        let k = chess.kind(p)
+        let guarded = chess.attacked(pos, to, pos.white)
+        if k == chess.KING || engine.worth(k) > mine + 50 || (!guarded && k != chess.PAWN) { hits.push(name(p)) }
+    }
+    if hits.len() >= 2 { hits } else { [] }
+}
+
+/// The piece that the piece on `sq` pins to its king.
+priv fn pin(pos: chess.Pos, sq: u64) -> Option<u64> {
+    let p = pos.board[sq]
+    let k = chess.kind(p)
+    for d in 0..8u64 {
+        if !chess.slides(k, d) { continue }
+        let front = chess.NONE
+        let at = chess.step(sq, chess.step_f(d), chess.step_r(d))
+        while at != chess.NONE {
+            let q = pos.board[at]
+            if q != 0 {
+                if chess.is_white(q) == chess.is_white(p) { break }
+                if front != chess.NONE {
+                    if chess.kind(q) == chess.KING { return .Some(front) }
+                    break
+                }
+                front = at
+            }
+            at = chess.step(at, chess.step_f(d), chess.step_r(d))
+        }
+    }
+    .None
+}
+
+/// What is good about a move, as phrases that follow "It".
+pub fn merits(pos: chess.Pos, m: chess.Move) -> Vec<str> {
+    let p = pos.board[m.from]
+    let k = chess.kind(p)
+    let next = chess.apply(pos, m)
+    let out: Vec<str> = []
+    if chess.legal_moves(next).is_empty() {
+        out.push(if chess.in_check(next, next.white) { "is checkmate" } else { "ends the game in stalemate, a draw" })
+        return out
+    }
+    let taken = pos.board[m.to]
+    let risk = engine.exchange(next, m.to)
+    if taken != 0 {
+        let gain = engine.worth(chess.kind(taken)) - risk
+        if gain >= 250 { out.push("wins material by taking the ${name(taken)}") }
+        else if gain >= 80 { out.push("wins a pawn's worth of material or more") }
+        else if gain >= -40 { out.push("trades your ${name(p)} for a ${name(taken)}") }
+    }
+    if m.promo != 0 && risk == 0 { out.push("turns the pawn into a ${name(m.promo)}") }
+    if k == chess.KING && (m.to == m.from + 2 || m.from == m.to + 2) {
+        out.push("castles, which tucks your king away and brings a rook into play")
+    }
+    let targets = fork(next, m.to)
+    if !targets.is_empty() { out.push("attacks two or more things at once: the ${listed(targets)}") }
+    if pin(next, m.to) is .Some(at) {
+        if risk == 0 && pin(pos, m.from) != Option<u64>.Some(at) {
+            out.push("pins the ${name(pos.board[at])} on ${chess.square_name(at)} to its king")
+        }
+    }
+    if targets.is_empty() && chess.in_check(next, next.white) { out.push("gives check") }
+    if k != chess.PAWN && k != chess.KING && risk == 0 && !chess.in_check(pos, pos.white) {
+        if engine.exchange(pass(pos), m.from) >= 100 { out.push("moves your ${name(p)} out of danger") }
+    }
+    if out.is_empty() && pos.number <= 12 {
+        let home: u64 = if pos.white { 0 } else { 7 }
+        let f = chess.file_of(m.to)
+        let r = chess.rank_of(m.to)
+        if (k == chess.KNIGHT || k == chess.BISHOP) && chess.rank_of(m.from) == home && r != home {
+            out.push("brings your ${name(p)} into the game")
+        } else if k == chess.PAWN && (f == 3 || f == 4) && (r == 3 || r == 4) {
+            out.push("claims space in the centre")
+        }
+    }
+    out
+}
+
+priv fn because(pos: chess.Pos, m: chess.Move) -> str {
+    let why = merits(pos, m)
+    if why.is_empty() { "" } else { " It ${listed(why)}." }
+}
+
+/// Why the opponent's best answer hurts, or "" when no known reason fits.
+priv fn harm(pos: chess.Pos, m: chess.Move, next: chess.Pos, answer: chess.Move) -> str {
+    let foe = side(next.white)
+    let move_text = chess.san(next, answer)
+    let hit = next.board[answer.to]
+    // Being recaptured after a fair trade is not a problem in itself.
+    let gained = if answer.to == m.to { engine.worth(chess.kind(pos.board[m.to])) } else { 0 }
+    if hit != 0 && engine.exchange(next, answer.to) - gained >= 100 {
+        let what = "${name(hit)} on ${chess.square_name(answer.to)}"
+        let out = if answer.to == m.to { "$foe can take the $what you just moved, with $move_text." }
+            else { "$foe can now take your $what with $move_text." }
+        if !chess.attacked(next, answer.to, pos.white) { out.push(" Nothing is protecting it.") }
+        else { out.push(" It is protected, but you would still lose more than you get back.") }
+        if answer.to != m.to && engine.exchange(pass(pos), answer.to) >= 100 && !chess.in_check(pos, pos.white) {
+            out.push(" It was already in danger before your move.")
+        }
+        return out
+    }
+    let after = chess.apply(next, answer)
+    let targets = fork(after, answer.to)
+    if !targets.is_empty() {
+        return "$foe can play $move_text, which attacks your ${listed(targets)} at the same time."
+    }
+    if pin(after, answer.to) is .Some(at) {
+        if pin(next, answer.from) != Option<u64>.Some(at) {
+            return "$foe can play $move_text, which pins your ${name(after.board[at])} to your king."
+        }
+    }
+    // The best answer may be a quiet move, while something of yours is still newly in danger.
+    for sq in 0..64u64 {
+        if !chess.is_side(next.board[sq], pos.white) || engine.exchange(next, sq) < 100 { continue }
+        if sq == m.to && engine.exchange(next, sq) - gained < 100 { continue }
+        if sq != m.to && engine.exchange(pass(pos), sq) >= 100 { continue }
+        return "It leaves your ${name(next.board[sq])} on ${chess.square_name(sq)} in danger."
+    }
+    ""
+}
+
+/// Common opening advice that applies to this move, or "".
+priv fn opening_tip(pos: chess.Pos, m: chess.Move) -> str {
+    if pos.number > 10 { return "" }
+    let k = chess.kind(pos.board[m.from])
+    let rights: u8 = if pos.white { 3 } else { 12 }
+    let f = chess.file_of(m.to)
+    if k == chess.KING && pos.castle & rights != 0 && m.to != m.from + 2 && m.from != m.to + 2 {
+        return "Moving the king now means you can no longer castle."
+    }
+    if k == chess.QUEEN && pos.number <= 5 { return "An early queen often gets chased around while your opponent develops." }
+    if k == chess.PAWN && (f == 0 || f == 7) { return "Pawns on the edge rarely help early on. The centre and your knights and bishops matter more." }
+    if k == chess.KNIGHT && (f == 0 || f == 7) { return "A knight on the edge reaches fewer squares than one nearer the middle." }
+    ""
+}
+
+/// A centipawn amount in plain words.
+priv fn amount(loss: i64) -> str {
+    if loss < 150 { "about a pawn" } else if loss < 250 { "about two pawns" }
+    else if loss < 420 { "about a knight or bishop" } else if loss < 700 { "about a rook" } else { "about a queen or more" }
+}
+
+/// Differences between two crushing scores do not matter to a learner, so scores are capped.
+priv fn capped(score: i64) -> i64 { std.num.clamp(score, -1000, 1000) }
+
+/// Judges a legal move. `next` is the position after it.
+pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
+    let next = chess.apply(pos, m)
+    let ideal = engine.think(pos, DEPTH)
+    if chess.legal_moves(next).is_empty() && chess.in_check(next, next.white) {
+        return Advice { rating: .Best, loss: 0, text: "Checkmate! Well played.", best: .Some(m) }
+    }
+    let answer = engine.think(next, DEPTH - 1)
+    let got = engine.before_move(answer.score)
+    let same = ideal.best == Option<chess.Move>.Some(m)
+    let loss: i64 = if same { 0 } else { std.num.max(0, capped(ideal.score) - capped(got)) }
+    let missed_mate = ideal.score > engine.MATE_ZONE && got < engine.MATE_ZONE
+    let walks_into_mate = got < -engine.MATE_ZONE && ideal.score > -engine.MATE_ZONE
+    let rating: Rating = if walks_into_mate { .Blunder }
+        else if missed_mate { if got >= 300 { .Inaccuracy } else { .Blunder } }
+        else if loss <= 15 { .Best } else if loss < 60 { .Good } else if loss < 150 { .Inaccuracy }
+        else if loss < 250 { .Mistake } else { .Blunder }
+    let label = match rating {
+        .Best => "Excellent", .Good => "Good", .Inaccuracy => "Not the most accurate"
+        .Mistake => "Mistake", .Blunder => "Blunder"
+    }
+    let text = "$label: ${chess.san(pos, m)}."
+    if rating == .Best || rating == .Good {
+        let why = because(pos, m)
+        text.push(if why == "" { " A sound move." } else { why })
+        return Advice { rating, loss, text, best: ideal.best }
+    }
+    let reason = ""
+    if walks_into_mate {
+        if answer.best is .Some(a) {
+            let n = engine.mate_in(answer.score)
+            let how = chess.san(next, a)
+            reason = if n <= 1 { "It allows checkmate next move with $how." } else { "It allows checkmate in $n moves, starting with $how." }
+        }
+    } else if missed_mate {
+        let n = engine.mate_in(ideal.score)
+        reason = if n <= 1 { "You had checkmate in one move." } else { "You had a forced checkmate in $n moves." }
+    } else if answer.best is .Some(a) {
+        reason = harm(pos, m, next, a)
+        if reason == "" && ideal.best is .Some(b) {
+            if chess.is_capture(pos, b) && engine.exchange(pos, b.to) >= 100 {
+                reason = "You missed a chance to win material: the ${name(pos.board[b.to])} on ${chess.square_name(b.to)} can be taken."
+            }
+        }
+    }
+    // General advice explains a small slip, never a big loss.
+    if reason == "" && rating == .Inaccuracy { reason = opening_tip(pos, m) }
+    if reason == "" {
+        reason = "I can't name one simple reason, but looking ahead it costs you ${amount(loss)}."
+    } else if !walks_into_mate && !missed_mate && rating != .Inaccuracy {
+        reason.push(" Overall it costs you ${amount(loss)}.")
+    }
+    text.push(" ")
+    text.push(reason)
+    Advice { rating, loss, text, best: ideal.best }
+}
+
+/// Names a better move and says why.
+pub fn suggest(pos: chess.Pos, m: chess.Move) -> str { "${chess.san(pos, m)} is stronger.${because(pos, m)}" }
+
+/// A first hint names only the piece, so that the player can still find the move.
+pub fn hint(pos: chess.Pos, first: bool) -> str {
+    let .Some(m) = engine.think(pos, DEPTH).best else { return "There are no moves left." }
+    if first {
+        "Look at your ${name(pos.board[m.from])} on ${chess.square_name(m.from)}. Type hint again to see the move."
+    } else {
+        "Try ${chess.san(pos, m)}.${because(pos, m)}"
+    }
+}

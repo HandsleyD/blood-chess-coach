@@ -1,0 +1,56 @@
+namespace game
+
+priv fn from(fen: str) -> Game fails { chess.BadFen } { Game.new(chess.parse_fen(fen)?, true, 1, 0) }
+
+const BEFORE_BLUNDER: str = "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2"
+
+test "a good move gets a reply at once" {
+    let g = from(chess.START)?
+    let shown = g.handle("e4")
+    assert shown.contains("Computer plays")
+    assert !g.paused
+    assert g.before.len() == 2
+}
+
+test "a blunder pauses the game, and can be taken back" {
+    let g = from(BEFORE_BLUNDER)?
+    let start = g.pos
+    let shown = g.handle("g4")
+    assert g.paused
+    assert !shown.contains("Computer plays")
+    assert g.handle("e4").contains("Take your move back?")
+    assert g.handle("hint").contains("is stronger")
+    assert g.paused
+    let _ = g.handle("y")
+    assert !g.paused
+    assert g.pos == start
+    assert g.before.is_empty()
+}
+
+test "the player can insist on a blunder" {
+    let g = from(BEFORE_BLUNDER)?
+    let _ = g.handle("g4")
+    assert g.handle("n").contains("Computer plays Qh4#")
+    assert g.handle("a3").contains("game is over")
+}
+
+test "back undoes the computer's move too" {
+    let g = from(chess.START)?
+    let _ = g.handle("e4")
+    let _ = g.handle("back")
+    assert g.pos == chess.parse_fen(chess.START)?
+    assert g.handle("back").contains("nothing to take back")
+}
+
+test "odd input never changes the game" {
+    let g = from(chess.START)?
+    for text in ["e5", "", "zz", "Ke2", "é4", "e2e9", "hint", "hint", "moves", "help"] { let _ = g.handle(text) }
+    assert g.pos == chess.parse_fen(chess.START)?
+}
+
+test "playing Black, the computer starts" {
+    let g = Game.new(chess.parse_fen(chess.START)?, false, 1, 3)
+    assert g.start().contains("Computer plays")
+    assert !g.pos.white
+    assert g.handle("back").contains("nothing to take back")
+}
