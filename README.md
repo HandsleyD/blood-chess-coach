@@ -1,4 +1,4 @@
-# blood-chess-coach
+# Blood Chess
 
 A chess game for learning, written in [Blood](https://github.com/anomalyco/blood). It comments on every move
 you make. After a bad one it stops, explains the problem and offers to take the move back.
@@ -33,8 +33,8 @@ You need Blood 0.0.25 and Clang 16 or newer. On macOS or Linux, see
 [Blood's install steps](https://github.com/anomalyco/blood#get-started).
 
 ```sh
-blood build app.main -o ./chess-coach
-./chess-coach
+blood build app.main -o ./blood-chess
+./blood-chess
 ```
 
 | Option | Meaning |

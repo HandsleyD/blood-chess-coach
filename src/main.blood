@@ -1,9 +1,9 @@
 namespace app
 
 priv const USAGE: str = """
-    Chess Coach: play a game and get advice on every move.
+    Blood Chess: play a game and get advice on every move.
 
-    chess-coach [--black] [--level 1|2|3] [--fen "POSITION"]
+    blood-chess [--black] [--level 1|2|3] [--fen "POSITION"]
     """
 
 /// Reads the next line, or none at the end of the input. `kept` holds what was read past it.
@@ -54,7 +54,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Clock } fails { 
     }
     let seed = std.sys.Clock.now() / 1_000_000
     let g = game.Game.new(pos, white, level, seed)
-    std.sys.Stdio.write_out("Chess Coach. You are ${coach.side(white)}. Type help for commands.\n")?
+    std.sys.Stdio.write_out("Blood Chess. You are ${coach.side(white)}. Type help for commands.\n")?
     std.sys.Stdio.write_out(g.start())?
     let kept = std.bytes.Bytes.new()
     while !g.quit {
