@@ -198,11 +198,12 @@ priv fn capped(score: i64) -> i64 { std.num.clamp(score, -1000, 1000) }
 /// Judges a legal move. `next` is the position after it.
 pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     let next = chess.apply(pos, m)
-    let ideal = engine.think(pos, DEPTH)
+    let brain = engine.Brain.new()
+    let ideal = engine.think(mut brain, pos, DEPTH)
     if chess.legal_moves(next).is_empty() && chess.in_check(next, next.white) {
         return Advice { rating: .Best, loss: 0, text: "Checkmate! Well played.", best: .Some(m) }
     }
-    let answer = engine.think(next, DEPTH - 1)
+    let answer = engine.think(mut brain, next, DEPTH - 1)
     let got = engine.before_move(answer.score)
     let same = ideal.best == Option<chess.Move>.Some(m)
     let loss: i64 = if same { 0 } else { std.num.max(0, capped(ideal.score) - capped(got)) }
@@ -255,7 +256,11 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
 /// Names a better move and says why.
 pub fn suggest(pos: chess.Pos, m: chess.Move) -> str { "${chess.san(pos, m)} is stronger.${because(pos, m)}" }
 
-pub fn best(pos: chess.Pos) -> Option<chess.Move> { engine.think(pos, DEPTH).best }
+/// The move to suggest. It has no verdict to compare with, so it can afford to look one further.
+pub fn best(pos: chess.Pos) -> Option<chess.Move> {
+    let brain = engine.Brain.new()
+    engine.think(mut brain, pos, DEPTH + 1).best
+}
 
 /// A first hint names only the piece, so that the player can still find the move.
 pub fn nudge(pos: chess.Pos, m: chess.Move) -> str {

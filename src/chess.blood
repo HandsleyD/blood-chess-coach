@@ -40,6 +40,10 @@ pub struct Pos {
     /// Half-moves since a capture or pawn move.
     pub quiet: u64
     pub number: u64
+    /// Where each king stands: White's, then Black's.
+    pub kings: [u64; 2] = [NONE, NONE]
+    /// Identifies the pieces and their squares. `hash` adds the rest of the position.
+    pub key: u64 = 0
 }
 
 pub struct BadFen { pub why: str }
@@ -56,6 +60,50 @@ pub fn step(sq: u64, df: i64, dr: i64) -> u64 {
     let f = file_of(sq).to_i64() + df
     let r = rank_of(sq).to_i64() + dr
     if f < 0 || f > 7 || r < 0 || r > 7 { NONE } else { (r * 8 + f).to_u64() }
+}
+
+/// Tables worked out while compiling: entry `d * 64 + sq` is where one step or knight's jump leads.
+priv fn reach(f: [i64; 8], r: [i64; 8]) -> [u8; 512] {
+    let out: [u8; 512] = [64; 512]
+    for d in 0..8u64 { for sq in 0..64u64 { out[d * 64 + sq] = step(sq, f[d], r[d]).to_u8() } }
+    out
+}
+priv const STEP_TO: [u8; 512] = reach(STEP_F, STEP_R)
+priv const JUMP_TO: [u8; 512] = reach(JUMP_F, JUMP_R)
+@inline
+priv fn stepped(sq: u64, d: u64) -> u64 { STEP_TO[d * 64 + sq].to_u64() }
+@inline
+priv fn jumped(sq: u64, d: u64) -> u64 { JUMP_TO[d * 64 + sq].to_u64() }
+
+/// One random-looking number for each piece on each square, then for the side, rights and en passant.
+@overflow(wrap)
+priv fn random_numbers() -> [u64; 1106] {
+    let out: [u64; 1106] = [0; 1106]
+    let state: u64 = 0x9E3779B97F4A7C15
+    for i in 0..1106u64 {
+        state += 0x9E3779B97F4A7C15
+        let z = state
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EB
+        out[i] = z ^ (z >> 31)
+    }
+    out
+}
+priv const RANDOM: [u64; 1106] = random_numbers()
+
+/// A number that stands for the position, equal for equal positions.
+pub fn hash(pos: Pos) -> u64 {
+    pos.key ^ RANDOM[1024 + pos.castle.to_u64()] ^ RANDOM[1040 + pos.ep] ^ (if pos.white { RANDOM[1105] } else { 0 })
+}
+
+/// Puts a piece, or 0 for none, on a square.
+@inline
+priv fn put(mut pos: Pos, sq: u64, p: u8) {
+    let old = pos.board[sq]
+    if old != 0 { pos.key ^= RANDOM[old.to_u64() * 64 + sq] }
+    if p != 0 { pos.key ^= RANDOM[p.to_u64() * 64 + sq] }
+    pos.board[sq] = p
+    if kind(p) == KING { pos.kings[(p >> 3).to_u64()] = sq }
 }
 
 pub fn step_f(d: u64) -> i64 { STEP_F[d] }
@@ -96,7 +144,7 @@ pub fn attacks(pos: Pos, from: u64, to: u64) -> bool {
 /// Whether any piece of one side attacks `sq`.
 pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
     for i in 0..8u64 {
-        let n = step(sq, JUMP_F[i], JUMP_R[i])
+        let n = jumped(sq, i)
         if n != NONE && pos.board[n] == piece(KNIGHT, by_white) { return true }
     }
     let back: i64 = if by_white { -1 } else { 1 }
@@ -105,7 +153,7 @@ pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
     if left != NONE && pos.board[left] == piece(PAWN, by_white) { return true }
     if right != NONE && pos.board[right] == piece(PAWN, by_white) { return true }
     for d in 0..8u64 {
-        let at = step(sq, STEP_F[d], STEP_R[d])
+        let at = stepped(sq, d)
         let near = true
         while at != NONE {
             let p = pos.board[at]
@@ -114,17 +162,13 @@ pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
                 break
             }
             near = false
-            at = step(at, STEP_F[d], STEP_R[d])
+            at = stepped(at, d)
         }
     }
     false
 }
 
-pub fn king_square(pos: Pos, white: bool) -> u64 {
-    let k = piece(KING, white)
-    for sq in 0..64u64 { if pos.board[sq] == k { return sq } }
-    NONE
-}
+pub fn king_square(pos: Pos, white: bool) -> u64 { if white { pos.kings[0] } else { pos.kings[1] } }
 
 pub fn in_check(pos: Pos, white: bool) -> bool {
     let k = king_square(pos, white)
@@ -141,24 +185,24 @@ pub fn apply(pos: Pos, m: Move) -> Pos {
     let next = pos
     let p = pos.board[m.from]
     let taken = pos.board[m.to]
-    next.board[m.from] = 0
-    next.board[m.to] = if m.promo != 0 { piece(m.promo, pos.white) } else { p }
+    put(mut next, m.from, 0)
+    put(mut next, m.to, if m.promo != 0 { piece(m.promo, pos.white) } else { p })
     next.ep = NONE
     if kind(p) == PAWN {
         if m.to == pos.ep {
-            next.board[if pos.white { m.to - 8 } else { m.to + 8 }] = 0
+            put(mut next, if pos.white { m.to - 8 } else { m.to + 8 }, 0)
         }
         if m.to == m.from + 16 { next.ep = m.from + 8 }
         if m.from == m.to + 16 { next.ep = m.to + 8 }
     }
     if kind(p) == KING {
         if m.to == m.from + 2 {
-            next.board[m.from + 1] = next.board[m.from + 3]
-            next.board[m.from + 3] = 0
+            put(mut next, m.from + 1, next.board[m.from + 3])
+            put(mut next, m.from + 3, 0)
         }
         if m.from == m.to + 2 {
-            next.board[m.from - 1] = next.board[m.from - 4]
-            next.board[m.from - 4] = 0
+            put(mut next, m.from - 1, next.board[m.from - 4])
+            put(mut next, m.from - 4, 0)
         }
     }
     let lost = rights_at(m.from) | rights_at(m.to)
@@ -220,7 +264,7 @@ pub fn pseudo_moves(pos: Pos, captures: bool, mut out: Vec<Move>) {
             pawn_moves(pos, from, captures, mut out)
         } else if k == KNIGHT {
             for i in 0..8u64 {
-                let to = step(from, JUMP_F[i], JUMP_R[i])
+                let to = jumped(from, i)
                 if to == NONE { continue }
                 let q = pos.board[to]
                 if is_side(q, !pos.white) || (q == 0 && !captures) { out.push(Move { from, to }) }
@@ -228,12 +272,12 @@ pub fn pseudo_moves(pos: Pos, captures: bool, mut out: Vec<Move>) {
         } else {
             for d in 0..8u64 {
                 if k != KING && !slides(k, d) { continue }
-                let to = step(from, STEP_F[d], STEP_R[d])
+                let to = stepped(from, d)
                 while to != NONE {
                     let q = pos.board[to]
                     if is_side(q, !pos.white) || (q == 0 && !captures) { out.push(Move { from, to }) }
                     if q != 0 || k == KING { break }
-                    to = step(to, STEP_F[d], STEP_R[d])
+                    to = stepped(to, d)
                 }
             }
             if k == KING && !captures { castle_moves(pos, from, mut out) }
@@ -322,7 +366,7 @@ pub fn parse_fen(text: str) -> Pos fails { BadFen } {
             let found: u8 = 0
             for i in 1..15u64 { if LETTERS.byte(i).to_u32() == c && c != '?' { found = i.to_u8() } }
             if found == 0 || file > 7 { fail BadFen { why: "unknown piece or too many squares" } }
-            pos.board[rank * 8 + file] = found
+            put(mut pos, rank * 8 + file, found)
             file += 1
         }
     }

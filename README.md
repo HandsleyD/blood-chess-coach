@@ -53,8 +53,8 @@ best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more 
 Reasons are checked on the board: pieces that can be won, forks, pins, missed checkmates and checkmate threats.
 When none fits, the coach says it has no simple reason.
 
-It isn't always right. On 172 test positions, compared with Stockfish 16, it paused on 45 of 49 moves that
-lost 2 pawns or more, and on 2 of 86 moves that were fine. Quiet long-term plans are beyond it.
+It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 55 of 58 moves that lost 2.5
+pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond it.
 
 ## Code
 
@@ -69,10 +69,23 @@ lost 2 pawns or more, and on 2 of 86 moves that were fine. Quiet long-term plans
 | `web/index.html` | The browser board |
 | `web/puzzles.js` | The puzzles |
 | `web/openings.js` | The openings and their explanations |
-| `check-lessons.mjs` | Plays every puzzle and opening through the Blood rules |
+| `test.sh`, `test/` | All the tests, described below |
 
-Run `blood test --release`, and `node check-lessons.mjs` after changing puzzles or openings. The move generator is tested against
-[published move counts](https://www.chessprogramming.org/Perft_Results).
+## Tests
+
+`./test.sh` runs everything in under a minute. It needs Blood, Node, and Playwright with Chromium.
+
+| Test | What it checks |
+|---|---|
+| `blood test --release` | The rules, against [published move counts](https://www.chessprogramming.org/Perft_Results), and the advice |
+| `node test/lessons.mjs` | Every puzzle and opening is legal and complete |
+| `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
+| `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, puzzles and saved games |
+| `node test/speed.mjs` | How long the engine takes. Run it with nothing else running |
+| `node test/fluid.mjs` | How fast the page responds and how smoothly it moves. Run it on its own too |
+
+The time limits suit an ordinary computer, so a slow one may miss them. `test/make-positions.py` makes a new set of
+graded positions, and needs Stockfish.
 
 ## Look
 

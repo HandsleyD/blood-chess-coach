@@ -36,78 +36,214 @@ priv fn piece_score(p: u8, sq: u64, endgame: bool) -> i64 {
     worth(k) + place
 }
 
+/// Tables worked out while compiling: what each piece on each square adds to White's score.
+priv fn all_scores(endgame: bool) -> [i64; 1024] {
+    let out: [i64; 1024] = [0; 1024]
+    for p in 1..15u64 {
+        let k = chess.kind(p.to_u8())
+        if k == 0 || k == 7 { continue }
+        for sq in 0..64u64 {
+            let s = piece_score(p.to_u8(), sq, endgame)
+            out[p * 64 + sq] = if p < 8 { s } else { -s }
+        }
+    }
+    out
+}
+priv const MIDDLE: [i64; 1024] = all_scores(false)
+priv const ENDING: [i64; 1024] = all_scores(true)
+priv const HEAVY: [i64; 16] = [0, 0, 320, 330, 500, 900, 0, 0, 0, 0, 320, 330, 500, 900, 0, 0]
+
 /// The position's score for the side to move, without looking ahead.
 pub fn evaluate(pos: chess.Pos) -> i64 {
     let heavy: i64 = 0
-    for p in pos.board { if chess.kind(p) != chess.PAWN { heavy += worth(chess.kind(p)) } }
-    let endgame = heavy <= 2600
-    let score: i64 = 0
+    let middle: i64 = 0
+    let ending: i64 = 0
     for sq in 0..64u64 {
-        let p = pos.board[sq]
+        let p = pos.board[sq].to_u64()
         if p == 0 { continue }
-        let s = piece_score(p, sq, endgame)
-        if chess.is_white(p) { score += s } else { score -= s }
+        heavy += HEAVY[p & 15]
+        middle += MIDDLE[(p & 15) * 64 + sq]
+        ending += ENDING[(p & 15) * 64 + sq]
     }
-    if !endgame {
+    let score = ending
+    if heavy > 2600 {
+        score = middle
         if pos.castle & 3 != 0 { score += 15 }
         if pos.castle & 12 != 0 { score -= 15 }
     }
     if pos.white { score } else { -score }
 }
 
-/// Likely good moves first: captures of big pieces by small ones, then promotions.
-priv fn sort_key(pos: chess.Pos, m: chess.Move) -> i64 {
-    let taken = pos.board[m.to]
-    let gain: i64 = if taken != 0 {
-        10_000 + worth(chess.kind(taken)) * 10 - worth(chess.kind(pos.board[m.from]))
-    } else { 0 }
-    gain + worth(m.promo)
+/// What a remembered score means: exactly that, at least that, or at most that.
+const EXACT: u8 = 1
+const AT_LEAST: u8 = 2
+const AT_MOST: u8 = 3
+
+@derive(Copy)
+priv struct Slot {
+    key: u64 = 0
+    score: i64 = 0
+    best: chess.Move = chess.Move { from: 0, to: 0 }
+    depth: u8 = 0
+    /// One of the meanings above, or 0 for an empty slot.
+    means: u8 = 0
 }
 
-priv fn ordered(pos: chess.Pos, captures: bool, first: Option<chess.Move>) -> Vec<chess.Move> {
-    let moves: Vec<chess.Move> = []
-    chess.pseudo_moves(pos, captures, mut moves)
-    let keyed: Vec<(i64, chess.Move)> = []
-    for m in moves {
-        keyed.push((if first == Option<chess.Move>.Some(m) { INFINITE } else { sort_key(pos, m) }, m))
+const SLOTS: u64 = 32768
+const NO_MOVE: chess.Move = chess.Move { from: 0, to: 0 }
+
+/// What the engine remembers while it thinks. Sharing one between searches of related positions
+/// saves most of the work of the later ones.
+pub struct Brain {
+    /// Positions already searched, by hash.
+    slots: Vec<Slot>
+    /// The moves still to try at every level, end to end, and how promising each one is.
+    moves: Vec<chess.Move>
+    keys: Vec<i64>
+    /// The last quiet move that refuted something at each level.
+    killers: Vec<chess.Move>
+    /// How often a quiet move, by its squares, refuted something.
+    history: Vec<i64>
+}
+
+pub fn Brain.new() -> Brain {
+    Brain {
+        slots: Vec.filled(SLOTS, Slot {}), moves: Vec.with_capacity(1024), keys: Vec.with_capacity(1024)
+        killers: Vec.filled(128, NO_MOVE), history: Vec.filled(4096, 0)
     }
-    keyed.sort_by { a, b => b.0.cmp(a.0) }
-    [k.1 for k in keyed]
+}
+
+/// Adds a position's moves to the list, likely good ones marked with high keys: the remembered best,
+/// then captures of big pieces by small ones and promotions, then quiet moves that worked elsewhere.
+priv fn gather(mut b: Brain, pos: chess.Pos, captures: bool, first: chess.Move, ply: u64) {
+    let base = b.moves.len()
+    chess.pseudo_moves(pos, captures, mut b.moves)
+    let killer = if ply < 128 { b.killers[ply] } else { NO_MOVE }
+    for i in base..b.moves.len() {
+        let m = b.moves[i]
+        let taken = pos.board[m.to]
+        b.keys.push(if m == first { INFINITE }
+            else if taken != 0 { 10_000 + worth(chess.kind(taken)) * 10 - worth(chess.kind(pos.board[m.from])) + worth(m.promo) }
+            else if m.promo != 0 { 9_000 + worth(m.promo) }
+            else if m == killer { 8_999 }
+            else { b.history[m.from * 64 + m.to] })
+    }
+}
+
+/// Moves the most promising move from `i` onwards to `i`, and returns it.
+priv fn pick(mut b: Brain, i: u64) -> chess.Move {
+    let top = i
+    for j in i + 1..b.moves.len() { if b.keys[j] > b.keys[top] { top = j } }
+    let m = b.moves[top]
+    if top != i {
+        b.moves[top] = b.moves[i]
+        b.moves[i] = m
+        let k = b.keys[top]
+        b.keys[top] = b.keys[i]
+        b.keys[i] = k
+    }
+    m
+}
+
+priv fn forget(mut b: Brain, base: u64) {
+    b.moves.truncate(base)
+    b.keys.truncate(base)
 }
 
 /// Plays captures out until the position is calm, so that a trade is not scored halfway through.
-priv fn settle(pos: chess.Pos, low: i64, high: i64) -> i64 {
+priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
     let best = evaluate(pos)
     if best >= high { return best }
     let alpha = std.num.max(low, best)
-    for m in ordered(pos, true, .None) {
+    let base = b.moves.len()
+    gather(mut b, pos, true, NO_MOVE, 128)
+    let end = b.moves.len()
+    for i in base..end {
+        let m = pick(mut b, i)
         let next = chess.apply(pos, m)
         if chess.in_check(next, pos.white) { continue }
-        let s = -settle(next, -high, -alpha)
+        let s = -settle(mut b, next, -high, -alpha)
         if s > best { best = s }
         if s > alpha { alpha = s }
         if alpha >= high { break }
     }
+    forget(mut b, base)
     best
 }
 
-priv fn search(pos: chess.Pos, depth: u64, ply: i64, low: i64, high: i64) -> i64 {
+/// Whether the side to move has more than its king and pawns.
+priv fn has_pieces(pos: chess.Pos) -> bool {
+    for p in pos.board {
+        let k = chess.kind(p)
+        if chess.is_side(p, pos.white) && k != chess.PAWN && k != chess.KING { return true }
+    }
+    false
+}
+
+/// Scores of checkmates count moves from the start of the search, but are remembered from the
+/// position itself, since it can be reached in different ways.
+priv fn from_here(score: i64, ply: i64) -> i64 {
+    if score > MATE_ZONE { score + ply } else if score < -MATE_ZONE { score - ply } else { score }
+}
+
+priv fn search(mut b: Brain, pos: chess.Pos, depth: u64, ply: i64, low: i64, high: i64) -> i64 {
     if pos.quiet >= 100 { return 0 }
     let check = chess.in_check(pos, pos.white)
-    if depth == 0 && !check { return settle(pos, low, high) }
     // Checks are followed one move further, up to a limit.
-    let left: u64 = if check && ply < 12 { depth } else if depth == 0 { return settle(pos, low, high) } else { depth - 1 }
+    if depth == 0 && (!check || ply >= 12) { return settle(mut b, pos, low, high) }
+    let left: u64 = if check && ply < 12 { depth } else { depth - 1 }
+    let key = chess.hash(pos)
+    let at = key % SLOTS
+    let known = b.slots[at]
+    let first = NO_MOVE
+    if known.means != 0 && known.key == key {
+        first = known.best
+        // Near the fifty-move limit the same position can be worth something else.
+        if known.depth.to_u64() >= depth && pos.quiet < 80 {
+            let s = from_here(known.score, -ply)
+            if known.means == EXACT || (known.means == AT_LEAST && s >= high) || (known.means == AT_MOST && s <= low) { return s }
+        }
+    }
+    // When a side stands so well that it could skip a turn, the position needs no closer look.
+    // Bare king and pawn endings are left out, as having to move can lose those.
+    if !check && depth >= 3 && high < MATE_ZONE && high > -MATE_ZONE && has_pieces(pos) && evaluate(pos) >= high {
+        let skipped = chess.Pos { white: !pos.white, ep: chess.NONE, ..pos }
+        let s = -search(mut b, skipped, depth - 3, ply + 1, -high, 1 - high)
+        if s >= high && s < MATE_ZONE { return s }
+    }
     let best = -INFINITE
+    let choice = NO_MOVE
     let alpha = low
-    for m in ordered(pos, false, .None) {
+    let base = b.moves.len()
+    gather(mut b, pos, false, first, ply.to_u64())
+    let end = b.moves.len()
+    for i in base..end {
+        let m = pick(mut b, i)
         let next = chess.apply(pos, m)
         if chess.in_check(next, pos.white) { continue }
-        let s = -search(next, left, ply + 1, -high, -alpha)
-        if s > best { best = s }
+        // Once there is a good move, the others only have to be shown to be no better.
+        let s = -search(mut b, next, left, ply + 1, if best == -INFINITE { -high } else { -alpha - 1 }, -alpha)
+        if s > alpha && s < high && best != -INFINITE { s = -search(mut b, next, left, ply + 1, -high, -alpha) }
+        if s > best {
+            best = s
+            choice = m
+        }
         if s > alpha { alpha = s }
-        if alpha >= high { break }
+        if alpha >= high {
+            if pos.board[m.to] == 0 && m.promo == 0 {
+                if ply < 128 { b.killers[ply.to_u64()] = m }
+                let h = m.from * 64 + m.to
+                b.history[h] = std.num.min(8_000, b.history[h] + (depth * depth).to_i64())
+            }
+            break
+        }
     }
+    forget(mut b, base)
     if best == -INFINITE { return if check { ply - MATE } else { 0 } }
+    b.slots[at] = Slot {
+        key, score: from_here(best, ply), best: choice, depth: depth.to_u8()
+        means: if best >= high { AT_LEAST } else if best > low { EXACT } else { AT_MOST }
+    }
     best
 }
 
@@ -119,27 +255,32 @@ pub struct Found {
 }
 
 /// Looks `depth` half-moves ahead for the best move.
-pub fn think(pos: chess.Pos, depth: u64) -> Found {
-    let best: Option<chess.Move> = .None
+pub fn think(mut b: Brain, pos: chess.Pos, depth: u64) -> Found {
+    let moves = chess.legal_moves(pos)
+    if moves.is_empty() { return Found { best: .None, score: if chess.in_check(pos, pos.white) { -MATE } else { 0 } } }
+    let best = NO_MOVE
     let score: i64 = 0
     for d in 1..=depth {
         let alpha = -INFINITE
-        let choice: Option<chess.Move> = .None
-        for m in ordered(pos, false, best) {
+        let choice = NO_MOVE
+        gather(mut b, pos, false, best, 0)
+        for i in 0..b.moves.len() {
+            let m = pick(mut b, i)
             let next = chess.apply(pos, m)
             if chess.in_check(next, pos.white) { continue }
-            let s = -search(next, d - 1, 1, -INFINITE, -alpha)
+            let s = -search(mut b, next, d - 1, 1, if alpha == -INFINITE { -INFINITE } else { -alpha - 1 }, -alpha)
+            if s > alpha && alpha != -INFINITE { s = -search(mut b, next, d - 1, 1, -INFINITE, -alpha) }
             if s > alpha {
                 alpha = s
-                choice = .Some(m)
+                choice = m
             }
         }
-        if choice.is_none() { return Found { best: .None, score: if chess.in_check(pos, pos.white) { -MATE } else { 0 } } }
+        forget(mut b, 0)
         best = choice
         score = alpha
         if score > MATE_ZONE { break }
     }
-    Found { best, score }
+    Found { best: .Some(best), score }
 }
 
 /// Turns the opponent's score after a move into the mover's score before it.
@@ -180,8 +321,11 @@ pub fn reply(pos: chess.Pos, level: u64, seed: u64) -> Option<chess.Move> {
     let slack: i64 = if level <= 1 { 90 } else if level == 2 { 35 } else { 12 }
     let scored: Vec<(i64, chess.Move)> = []
     let top = -INFINITE
+    let b = Brain.new()
     for m in chess.legal_moves(pos) {
-        let s = -search(chess.apply(pos, m), depth - 1, 1, -INFINITE, INFINITE)
+        // Moves too weak to be chosen need no exact score.
+        let floor = if top == -INFINITE { -INFINITE } else { top - slack - 1 }
+        let s = -search(mut b, chess.apply(pos, m), depth - 1, 1, -INFINITE, -floor)
         scored.push((s, m))
         if s > top { top = s }
     }

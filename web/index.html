@@ -5,7 +5,7 @@
 <title>Blood Chess</title>
 <meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. Openings can be learned move by move, with the reason for each, and played again from memory. Near-black page, blood red board and drop motifs, cream and black pieces, hints, three levels and a move list. Also: chess coach, opening trainer, chess trainer, chess tutor, learn chess, blunder checker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
 :root{color-scheme:dark;--bg:#0c0909;--deep:#1b1113;--line:#54303a;--ink:#fff3ec;--soft:#dcbdb8;--light:#f3e4db;--dark:#a62a40;--accent:#ffe6a3;--drop:polygon(50% 0,57% 9%,72% 34%,88% 56%,93% 71%,88% 85%,73% 96%,50% 100%,27% 96%,12% 85%,7% 71%,12% 56%,28% 34%,43% 9%);--blood:#dc1f3a;--tall:Anton,Impact,"Arial Narrow Bold",sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}
@@ -42,6 +42,9 @@ button:disabled{opacity:.45;cursor:default}
 .sq.check{box-shadow:inset 0 0 0 5px #16080b}
 .sq:focus-visible{outline:4px solid #16080b;outline-offset:-4px;z-index:2}
 .sq svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none}
+.sq svg.slide{z-index:2}
+.sq.mv{cursor:grab;touch-action:none}
+.sq.over{outline:4px solid #0c0909;outline-offset:-4px}
 .sq.go::after{content:"";position:absolute;inset:32% 36%;background:#0c0909b3;clip-path:var(--drop)}
 .sq.go.full::after{inset:5%;background:none;clip-path:none;border-radius:50%;border:5px solid #0c0909b3}
 .splash{position:absolute;width:12.5%;height:12.5%;pointer-events:none;z-index:3}
@@ -52,7 +55,7 @@ button:disabled{opacity:.45;cursor:default}
 #ranks{flex-direction:column;inset:0 100% 0 -20px}#files{inset:100% 0 -22px 0}
 #ranks span,#files span{flex:1;display:grid;place-items:center}
 .sq.drag svg{opacity:.3}
-#ghost{position:fixed;pointer-events:none;z-index:9;transform:translate(-50%,-55%)}
+#ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:9;will-change:transform;cursor:grabbing}
 #arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 #promo{position:absolute;inset:0;display:grid;place-content:center;gap:12px;background:#0c0909e6;z-index:4;text-align:center;border-radius:4px}
 #promo .row{justify-content:center}#promo button{width:64px;height:64px;padding:4px;background:var(--light)}
@@ -128,6 +131,8 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="openings.js"></script>
 <script>
 {
+// Added from here so that a slow font server never holds up the board.
+document.head.append(Object.assign(document.createElement('link'), {rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap'}))
 const $ = id => document.getElementById(id)
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const NAMES = {p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king'}
@@ -148,50 +153,77 @@ const SHAPES = {
   k: '<path class="x" d="M22.500 3v9M18.500 6.500h8" stroke-width="3"/><path d="M14 35C5 27 8 16 15 16c4 0 6 2 7.500 5 1.500-3 3.500-5 7.500-5 7 0 10 11 1 19z"/><path d="M22.500 21c-4-5-3-9 0-10 3 1 4 5 0 10z"/><path class="n" d="M14 30h17"/>',
 }
 /** A piece drawing. `p` is its FEN letter: capitals are white. */
-const art = p => {
+const drawn = {}
+const art = p => drawn[p] ??= sketch(p)
+const sketch = p => {
   const white = p < 'a', fill = white ? '#fffaf4' : '#2b1a1f', edge = white ? '#2b1a1f' : '#0d0507', detail = white ? '#2b1a1f' : '#f3dccd'
   const s = (SHAPES[p.toLowerCase()] + BASE).replace(/class="n"/g, `fill="none" stroke="${detail}"`).replace(/class="x"/g, `stroke="${white ? edge : fill}"`).replace(/class="e"/g, `fill="${detail}" stroke="none"`)
   return `<svg viewBox="0 0 45 45" aria-hidden="true"><g fill="${fill}" stroke="${edge}" stroke-width="1.600" stroke-linejoin="round" stroke-linecap="round">${s}</g></svg>`
 }
 
-// The coach runs in a worker, so that thinking never freezes the board.
-const worker_code = `
-let e
-const load = async text => {
-  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0))
-  e = (await WebAssembly.instantiate(bytes, {})).instance.exports
+/** Starts the Blood program and returns a function that asks it something. Used here and in the worker. */
+const wake = async module => {
+  const e = (await WebAssembly.instantiate(module, {})).exports, ROOM = 65536
   e.__wasm_call_ctors?.()
+  return text => {
+    const q = new TextEncoder().encode(text)
+    const p = e.blood_alloc(q.length, 16) >>> 0, out = e.blood_alloc(ROOM, 16) >>> 0
+    new Uint8Array(e.memory.buffer, p, q.length).set(q)
+    const n = e.coach_ask(p, q.length, out, ROOM) >>> 0
+    const answer = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, out, n)))
+    e.blood_free(p, q.length); e.blood_free(out, ROOM)
+    return answer
+  }
 }
-const ROOM = 65536
-const ask = text => {
-  const q = new TextEncoder().encode(text)
-  const p = e.blood_alloc(q.length, 16) >>> 0, out = e.blood_alloc(ROOM, 16) >>> 0
-  new Uint8Array(e.memory.buffer, p, q.length).set(q)
-  const n = e.coach_ask(p, q.length, out, ROOM) >>> 0
-  const answer = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, out, n)))
-  e.blood_free(p, q.length); e.blood_free(out, ROOM)
-  return answer
+const compiled = (async () => WebAssembly.compile(Uint8Array.from(atob(COACH_WASM), c => c.charCodeAt(0))))()
+
+// The rules take well under a millisecond, so they run right here and a move shows at once.
+let rules
+const quick = async text => {
+  try { return (await (rules ??= compiled.then(wake)))(text) } catch (x) { rules = null; return {error: String(x)} }
 }
-let ready
+
+// Thinking runs in a worker, so that it never freezes the board. Jobs go to it one at a time:
+// first what the player is waiting for, then `early` ones that may be needed soon.
+const worker = new Worker(URL.createObjectURL(new Blob([`
+const wake = ${wake}
+let module, say
 onmessage = async ({data}) => {
-  if (data.load) { ready = load(data.load); ready.catch(() => {}); return }
-  try { await ready; postMessage({id: data.id, answer: ask(data.text)}) }
-  catch (x) { postMessage({id: data.id, answer: {error: String(x)}}) }
-}`
-let worker, asked = 0
-const waiting = new Map()
-const hire = () => {
-  worker?.terminate()
-  for (const done of waiting.values()) done(null)
-  waiting.clear()
-  worker = new Worker(URL.createObjectURL(new Blob([worker_code], {type: 'text/javascript'})))
-  worker.onmessage = ({data}) => { waiting.get(data.id)?.(data.answer); waiting.delete(data.id) }
-  worker.postMessage({load: COACH_WASM})
+  if (data.module) { module = data.module; return }
+  try { say ??= await wake(module); postMessage(say(data)) } catch (x) { say = null; postMessage({error: String(x)}) }
+}`], {type: 'text/javascript'})))
+const jobs = new Map()
+let current = null, ready = false
+const pump = () => {
+  if (current || !ready) return
+  const open = [...jobs.values()].filter(j => !j.sent)
+  current = open.find(j => !j.early) || open[0]
+  if (current) { current.sent = true; worker.postMessage(current.text) }
 }
-const ask = (...lines) => new Promise(done => {
-  waiting.set(++asked, done)
-  worker.postMessage({id: asked, text: lines.join('\n')})
-})
+worker.onmessage = ({data}) => { const j = current; current = null; if (data.error) jobs.delete(j.text); j.done(data); pump() }
+compiled.then(module => { worker.postMessage({module}); ready = true; pump() },
+  x => { for (const j of jobs.values()) j.done({error: String(x)}); jobs.clear() })
+const think = (text, early = false) => {
+  let j = jobs.get(text)
+  if (!j) {
+    if (jobs.size > 300) for (const [k, old] of jobs) if (old.sent && old !== current) jobs.delete(k)
+    j = {text, early}; j.answer = new Promise(done => j.done = done); jobs.set(text, j)
+  }
+  if (!early) j.early = false
+  pump()
+  return j.answer
+}
+/** Drops jobs that have not started: all of them, or only the early ones. */
+const forget = only_early => {
+  for (const [k, j] of jobs) if (!j.sent && (j.early || !only_early)) { jobs.delete(k); j.done(null) }
+}
+const SLOW = ['judge', 'hint', 'reply']
+const ask = (...lines) => SLOW.includes(lines[0]) ? think(lines.join('\n')) : quick(lines.join('\n'))
+/** Judges the moves of a piece while the player still holds it, so that the verdict is ready in time. */
+const foresee = s => {
+  forget(true)
+  if (!puzzle) for (const m of view.moves) if (m.squares.startsWith(s) && m.squares !== (lesson() && squares_of(lesson()[0]))) think(['judge', now(), m.squares].join('\n'), true)
+}
 
 /** The whole game. `fens` has one more entry than `log`. This is what gets saved. */
 let g = {fens: [START], log: [], side: 'w', level: '2', flip: false, paused: null, note: null, guide: null}
@@ -274,29 +306,73 @@ const arrow = ([move, colour]) => {
     <path d="M${u - a * .08} ${v - b * .08}L${ex - b * .26} ${ey + a * .26}L${ex + b * .26} ${ey - a * .26}z" fill="${colour}" stroke="#16080b" stroke-width=".05"/>`
 }
 
+/** Sets an element's content, but only when it changed. Answers whether it did. */
+const filled = {}
+const fill = (id, html) => {
+  if (filled[id] === html) return false
+  $(id).innerHTML = filled[id] = html
+  return true
+}
+
+// The 64 squares are made once and then updated, so that only what changed is painted again.
+const cells = [], still = matchMedia('(prefers-reduced-motion: reduce)')
+let shown = {on: {}, flip: false}, dropped = ''   // `dropped` is where a dragged piece was let go
+const build = () => {
+  for (let r = 0; r < 8; r++) {
+    const row = document.createElement('div')
+    row.setAttribute('role', 'row')
+    for (let c = 0; c < 8; c++) {
+      const b = document.createElement('button')
+      b.type = 'button'; b.setAttribute('role', 'gridcell')
+      row.append(b); cells.push(b)
+    }
+    $('board').append(row)
+  }
+}
+/** Which pieces moved between two boards, as {to: from}. A whole new position moves nothing. */
+const slid = (was, on) => {
+  const changed = [...new Set([...Object.keys(was), ...Object.keys(on)])].filter(s => was[s] !== on[s]), out = {}
+  if (changed.length > 6) return out
+  const left = changed.filter(s => was[s])
+  for (const to of changed) {
+    const i = on[to] ? left.findIndex(s => s !== to && was[s] === on[to]) : -1
+    if (i >= 0) out[to] = left.splice(i, 1)[0]
+  }
+  return out
+}
+const slide = (piece, from, to) => {
+  const way = g.flip ? -1 : 1, x = (from.charCodeAt(0) - to.charCodeAt(0)) * way, y = (to[1] - from[1]) * way
+  piece.classList.add('slide')
+  piece.animate([{transform: `translate(${x / .0092}%, ${y / .0092}%)`}, {transform: 'none'}], {duration: 170, easing: 'cubic-bezier(.2, .7, .3, 1)'})
+    .finished.then(() => piece.classList.remove('slide'), () => {})
+}
+
 const draw = () => {
   const on = pieces(now()), last = g.log.at(-1)?.squares || ''
   const goes = chosen ? view.moves.filter(m => m.squares.startsWith(chosen)).map(m => m.squares.slice(2, 4)) : []
+  const free = mine()
   const king = view.check && Object.keys(on).find(s => on[s] === (mover() === 'w' ? 'K' : 'k'))
+  if (!cells.length) build()
   const had = $('board').contains(document.activeElement)
-  let html = ''
-  for (let r = 0; r < 8; r++) {
-    html += '<div role="row">'
-    for (let c = 0; c < 8; c++) {
-      const f = g.flip ? 7 - c : c, n = g.flip ? r + 1 : 8 - r, s = 'abcdefgh'[f] + n, p = on[s]
-      const cls = ['sq', (f + n) % 2 ? 'd' : '', last.slice(0, 2) === s || last.slice(2, 4) === s ? 'last' : '', chosen === s ? 'sel' : '',
-        king === s ? 'check' : '', goes.includes(s) ? 'go' : '', p ? 'full' : '', drag?.live && drag.from === s ? 'drag' : ''].filter(Boolean).join(' ')
-      const label = `${s}, ${p ? (p < 'a' ? 'white ' : 'black ') + NAMES[p.toLowerCase()] : 'empty'}${goes.includes(s) ? ', can move here' : ''}${king === s ? ', in check' : ''}`
-      html += `<button type="button" role="gridcell" class="${cls}" data-s="${s}" aria-label="${label}" aria-selected="${chosen === s}" tabindex="${s === focused ? 0 : -1}">` +
-        `${p ? art(p) : ''}</button>`
-    }
-    html += '</div>'
-  }
-  $('board').innerHTML = html
+  const same_way = shown.flip === g.flip, slides = same_way ? slid(shown.on, on) : {}
+  cells.forEach((b, i) => {
+    const c = i % 8, r = i >> 3, f = g.flip ? 7 - c : c, n = g.flip ? r + 1 : 8 - r, s = 'abcdefgh'[f] + n, p = on[s] || ''
+    const go = goes.includes(s), can = free && view.moves.some(m => m.squares.startsWith(s))
+    const cls = ['sq', (f + n) % 2 ? 'd' : '', last.slice(0, 2) === s || last.slice(2, 4) === s ? 'last' : '', chosen === s ? 'sel' : '',
+      king === s ? 'check' : '', go ? 'go' : '', p ? 'full' : '', can ? 'mv' : '', drag?.live && drag.from === s ? 'drag' : ''].filter(Boolean).join(' ')
+    const label = `${s}, ${p ? (p < 'a' ? 'white ' : 'black ') + NAMES[p.toLowerCase()] : 'empty'}${go ? ', can move here' : ''}${king === s ? ', in check' : ''}`
+    if (b.dataset.s !== s) b.dataset.s = s
+    if (b.className !== cls) b.className = cls
+    if (b.ariaLabel !== label) b.setAttribute('aria-label', b.ariaLabel = label)
+    b.setAttribute('aria-selected', chosen === s); b.tabIndex = s === focused ? 0 : -1
+    if (b.piece !== p) { b.piece = p; b.innerHTML = p && art(p) }
+    if (slides[s] && s !== dropped && !still.matches) slide(b.firstElementChild, slides[s], s)
+  })
+  shown = {on, flip: g.flip}; dropped = ''
   const label = all => (g.flip ? [...all].reverse() : [...all]).map(c => `<span>${c}</span>`).join('')
-  $('ranks').innerHTML = label('87654321'); $('files').innerHTML = label('abcdefgh')
-  if (had) $('board').querySelector(`[data-s=${focused}]`).focus({preventScroll: true})
-  $('arrows').innerHTML = arrows.map(arrow).join('')
+  fill('ranks', label('87654321')); fill('files', label('abcdefgh'))
+  if (had && document.activeElement.dataset.s !== focused) $('board').querySelector(`[data-s=${focused}]`).focus({preventScroll: true})
+  fill('arrows', arrows.map(arrow).join(''))
   $('choices').hidden = !g.paused
   $('better').hidden = !g.paused?.better
   $('hint').disabled = !mine()
@@ -318,8 +394,8 @@ const draw = () => {
     const cell = m.san + (MARKS[m.rating] ? ` <b title="${m.rating}">${MARKS[m.rating]}</b>` : '')
     if (i % 2) rows.at(-1).push(cell); else rows.push([cell])
   })
-  $('moves').innerHTML = rows.map((r, i) => `<li><span>${i + +first[5]}.</span><span>${r[0]}</span><span>${r[1] || ''}</span></li>`).join('')
-  $('moves').scrollTop = 1e6
+  const list = rows.map((r, i) => `<li><span>${i + +first[5]}.</span><span>${r[0]}</span><span>${r[1] || ''}</span></li>`).join('')
+  if (fill('moves', list)) $('moves').scrollTop = 1e6
   $('none').hidden = rows.length > 0
 }
 
@@ -367,7 +443,7 @@ const reply = async () => {
   busy = true; draw()
   const t = turn
   const book = lesson() && squares_of(lesson()[0])
-  const [m] = await Promise.all([book ? {squares: book, san: lesson()[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), new Promise(r => setTimeout(r, book ? 700 : 500))])
+  const [m] = await Promise.all([book ? {squares: book, san: lesson()[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), new Promise(r => setTimeout(r, book ? 450 : 250))])
   if (t !== turn) return
   if (!m || m.error) return trouble()
   if (!await step(m.squares)) return
@@ -427,7 +503,7 @@ const back = async () => {
   let n = g.fens.length - 1
   while (n > 0 && g.fens[n - 1].split(' ')[1] !== g.side) n--
   if (n < 1) return
-  if (busy) hire()      // stop thinking about a move that is gone
+  forget()      // stop thinking about a move that is gone
   turn++; busy = true
   g.fens.length = n; g.log.length = n - 1
   g.paused = g.note = chosen = hint = null; arrows = []
@@ -445,12 +521,12 @@ const colour = () => g.side === 'w' ? 'White' : 'Black'
 const progress = () => {
   const all = listed(), won = all.filter(p => done.won[p.id]).length
   $('tally').textContent = `${won} of ${all.length} solved`
-  $('dots').innerHTML = all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${done.won[p.id] ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${done.won[p.id] ? ', solved' : ''}">${i + 1}</button></li>`).join('')
+  fill('dots', all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${done.won[p.id] ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${done.won[p.id] ? ', solved' : ''}">${i + 1}</button></li>`).join(''))
 }
 
 /** Opens a puzzle by id, or the first unsolved one of the chosen kind. */
 const open_puzzle = async id => {
-  if (busy) hire()
+  forget()
   const all = listed()
   const p = all.find(p => p.id === id) || all.find(p => !done.won[p.id]) || all[0]
   const side = p.fen.split(' ')[1]
@@ -486,7 +562,7 @@ const advance = async squares => {
   if (!await step(squares)) return
   if (view.status === 'checkmate' || puzzle.at >= puzzle.line.length) return win_puzzle(before, squares)
   tell('That\'s it', 'Now watch the answer.'); draw()
-  await new Promise(r => setTimeout(r, 700))
+  await new Promise(r => setTimeout(r, 450))
   if (t !== turn) return
   if (!await step(puzzle.line[puzzle.at++])) return
   busy = false
@@ -502,7 +578,7 @@ const attempt_puzzle = async squares => {
   if (view.status === 'checkmate') return win_puzzle(before, squares)
   const san = g.log.at(-1).san
   tell(`You tried ${san}`, 'Looking at your move.'); draw()
-  const [a] = await Promise.all([ask('judge', before, squares), new Promise(r => setTimeout(r, 600))])
+  const [a] = await Promise.all([ask('judge', before, squares), new Promise(r => setTimeout(r, 450))])
   if (t !== turn) return
   if (!a || a.error) return trouble()
   g.fens.pop(); g.log.pop()
@@ -513,7 +589,7 @@ const attempt_puzzle = async squares => {
   draw()
 }
 const leave_puzzles = () => {
-  if (busy) hire()
+  forget()
   g = kept; kept = puzzle = null
   show_mode(); open(); save()
 }
@@ -543,7 +619,7 @@ $('solve').onclick = async () => {
     if (!await step(squares)) return
     tell('Here is the answer', g.log.map(m => m.san).join(', ')); draw()
     if (puzzle.at >= puzzle.line.length) return win_puzzle(before, squares)
-    await new Promise(r => setTimeout(r, 900))
+    await new Promise(r => setTimeout(r, 750))
     if (t !== turn) return
   }
 }
@@ -586,6 +662,7 @@ const pick = s => {
   if (chosen && chosen !== s && attempt(chosen, s)) return
   chosen = chosen !== s && view.moves.some(m => m.squares.startsWith(s)) ? s : null
   draw()
+  if (chosen) foresee(chosen)
 }
 
 const board = $('board')
@@ -600,25 +677,33 @@ board.addEventListener('pointerdown', e => {
   if (e.button || !s || !mine() || !view.moves.some(m => m.squares.startsWith(s))) return
   drag = {from: s, x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch'}
 })
-const end_drag = () => { $('ghost')?.remove(); if (drag) drag.live = false }
+const end_drag = () => { $('ghost')?.remove(); drag?.over?.classList.remove('over'); if (drag) drag.live = false }
 addEventListener('pointermove', e => {
   if (!drag || drag.done || drag.id !== e.pointerId) return
   if (!drag.live) {
-    if (drag.touch || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (drag.touch ? 10 : 6)) return
     drag.live = true; chosen = drag.from
     const size = board.clientWidth / 8, d = document.createElement('div')
     d.id = 'ghost'; d.style.width = d.style.height = size + 'px'
     d.innerHTML = art(pieces(now())[drag.from])
-    document.body.append(d); draw()
+    document.body.append(d); draw(); foresee(drag.from)
   }
-  $('ghost').style.left = e.clientX + 'px'; $('ghost').style.top = e.clientY + 'px'
+  // Under a finger the piece is bigger and higher, so that it stays in sight.
+  $('ghost').style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, ${drag.touch ? '-95%) scale(1.5' : '-55%'})`
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq.go')
+  if (over !== drag.over) { drag.over?.classList.remove('over'); over?.classList.add('over'); drag.over = over }
 })
 addEventListener('pointerup', e => {
   if (!drag?.live) return
   const to = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq')?.dataset.s
   drag.done = true; end_drag()
   setTimeout(() => drag = null)
-  if (!mine() || !to || to === chosen || !attempt(chosen, to)) { if (to !== chosen) chosen = null; draw() }
+  dropped = to || ''
+  if (!mine() || !to || to === chosen || !attempt(chosen, to)) {
+    dropped = ''
+    if (to !== chosen) chosen = null
+    draw()
+  }
 })
 addEventListener('pointercancel', () => { end_drag(); drag = null; draw() })
 
@@ -693,7 +778,7 @@ $('stop').onclick = () => free(() => g.guide = null)
 $('level').onchange = () => { g.level = $('level').value; save() }
 $('setup').onsubmit = e => { e.preventDefault(); new_game($('side').value) }
 const new_game = (side, guide = null) => {
-  if (busy) hire()
+  forget()
   choosing = false
   g = {fens: [START], log: [], side, level: $('level').value, flip: side === 'b', paused: null, note: null, guide}
   focused = side === 'w' ? 'e2' : 'e7'
@@ -713,7 +798,6 @@ const start = kept => {
   if (!done.won || typeof done.won !== 'object') done.won = {}
   $('theme').value = done.theme
   if (!$('theme').value) $('theme').value = done.theme = 'all'
-  hire()
   if (done.open) { open_puzzle(done.at); show_mode() } else open()
 }
 hot?.snapshot?.(() => kept || g)

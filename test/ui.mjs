@@ -1,0 +1,188 @@
+// Plays the page in a real browser: node test/ui.mjs. Add a word to run only the parts whose name has it.
+import {createRequire} from 'node:module'
+import {ok} from './lib.mjs'
+const {chromium} = createRequire(import.meta.url)('playwright')
+const PAGE = new URL('../web/index.html', import.meta.url).href
+const browser = await chromium.launch()
+const PHONE = {viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}
+
+const open = async (options = {}) => {
+  const page = await (await browser.newContext({viewport: {width: 1200, height: 800}, ...options})).newPage()
+  page.errors = []
+  page.on('pageerror', e => page.errors.push(e.message))
+  await page.route(/^https?:/, r => r.abort())   // the page has to work without its fonts
+  await page.goto(PAGE)
+  await says(page, 'Your move first')
+  return page
+}
+/** Waits until the coach's panel shows something. */
+const says = (page, pattern) => page.waitForFunction(p => new RegExp(p).test(document.getElementById('coach').innerText), pattern, {timeout: 10000})
+  .catch(async () => { throw Error(`expected "${pattern}", the coach says: ${await page.innerText('#coach')}`) })
+const move = async (page, m) => {
+  await page.click(`[data-s=${m.slice(0, 2)}]`); await page.click(`[data-s=${m.slice(2, 4)}]`)
+  if (m[4]) await page.click(`#promo [data-k=${m[4]}]`)
+}
+/** Reloads with a saved game that starts from this position. */
+const set_up = async (page, fen, more = {}) => {
+  await page.evaluate(g => localStorage.setItem('chess-coach', JSON.stringify(g)),
+    {fens: [fen], log: [], side: fen.split(' ')[1], level: '1', flip: false, paused: null, note: null, ...more})
+  await page.reload(); await says(page, 'Your move')
+}
+const has = (page, square) => page.locator(`[data-s=${square}] svg`).count().then(n => n === 1)
+const moves = page => page.locator('#moves li').count()
+const FOOLS = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2'   // g4 allows checkmate
+
+const parts = {
+  async game() {
+    const p = await open()
+    await move(p, 'e2e4'); await says(p, 'Black played')
+    ok('the computer replies', await has(p, 'e4') && !await has(p, 'e2') && await moves(p) === 1)
+    const a = await p.locator('[data-s=d2]').boundingBox(), b = await p.locator('[data-s=d3]').boundingBox()
+    await p.mouse.move(a.x + 30, a.y + 30); await p.mouse.down(); await p.mouse.move(b.x + 30, b.y + 30, {steps: 5}); await p.mouse.up()
+    ok('a piece can be dragged', await has(p, 'd3') && await p.locator('#ghost').count() === 0)
+    await says(p, 'd3'); await p.waitForFunction(() => !document.getElementById('hint').disabled)
+    await p.mouse.move(a.x + 30, a.y + 110); await p.mouse.down(); await p.mouse.move(5, 5, {steps: 3}); await p.mouse.up()
+    ok('a piece dropped off the board goes back', await has(p, 'd3') && await p.locator('.drag, #ghost').count() === 0)
+    await p.reload(); await says(p, 'Carry on')
+    ok('the game survives a reload', await moves(p) === 2)
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
+  async advice() {
+    const p = await open()
+    await set_up(p, FOOLS)
+    await move(p, 'g2g4'); await says(p, 'take your move back')
+    ok('the game stops after a blunder', await moves(p) === 1 && await p.evaluate(() => document.activeElement.id === 'retract'))
+    await p.reload(); await says(p, 'take your move back')
+    ok('and still waits after a reload', true)
+    await p.click('#better'); await says(p, 'is stronger')
+    await p.click('#retract'); await says(p, 'Your move again')
+    ok('the move can be taken back', await moves(p) === 0 && await has(p, 'g2') && !await has(p, 'g4'))
+    await move(p, 'g2g4'); await says(p, 'take your move back'); await p.click('#keep'); await says(p, 'Checkmate')
+    ok('playing on leads to checkmate', true)
+    await p.click('#undo'); await says(p, 'Your move again')
+    await p.click('#hint'); await says(p, 'nudge'); await p.click('#hint'); await says(p, 'Here is the move')
+    ok('hints name the piece, then show the move', await p.locator('#arrows path').count() === 3)
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
+  async motion() {
+    const p = await open()
+    const sliding = page => page.evaluate(() => document.getElementById('board').getAnimations({subtree: true}).length)
+    await p.click('[data-s=e2]'); await p.click('[data-s=e4]')
+    ok('a piece slides to its square', await sliding(p) === 1)
+    await says(p, 'Black played')
+    await set_up(p, '4k3/p7/8/8/8/8/8/4K2R w K - 0 1')
+    await move(p, 'e1g1')
+    ok('king and rook both slide when castling', await sliding(p) === 2 && await has(p, 'f1'))
+    await set_up(p, '7k/P7/8/8/8/8/8/K7 w - - 0 1')
+    await move(p, 'a7a8q'); await says(p, 'a8=Q')
+    ok('a pawn can be promoted', await has(p, 'a8'))
+    const same = await p.evaluate(async () => { const b = document.querySelector('[data-s=h1]'); document.getElementById('flip').click(); document.getElementById('flip').click(); return b === document.querySelector('[data-s=h1]') })
+    ok('squares are reused, not rebuilt', same)
+    const q = await open({reducedMotion: 'reduce'})
+    await move(q, 'e2e4')
+    ok('nothing slides when reduced motion is on', await sliding(q) === 0 && await has(q, 'e4'))
+    ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
+  },
+  async black_and_keyboard() {
+    const p = await open({viewport: {width: 720, height: 900}})
+    await p.selectOption('#side', 'b'); await p.click('#new'); await says(p, 'White played')
+    ok('the board turns for Black', await p.locator('.sq').first().getAttribute('data-s') === 'h1')
+    await p.focus('[data-s=e7]')
+    for (const k of ['Enter', 'ArrowUp', 'ArrowUp', 'Enter']) await p.keyboard.press(k)
+    ok('moves can be made with the keyboard', await has(p, 'e5'))
+    await p.click('#new'); await says(p, 'White played'); await p.click('#new'); await p.click('#new'); await says(p, 'White played')
+    ok('a new game can start at any moment', await moves(p) === 1)
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
+  async phone() {
+    const p = await open(PHONE)
+    await p.tap('[data-s=g1]'); await p.tap('[data-s=f3]'); await says(p, 'Black played')
+    ok('taps move a piece', await has(p, 'f3'))
+    const a = await p.locator('[data-s=a2]').boundingBox(), b = await p.locator('[data-s=a3]').boundingBox(), touch = await p.context().newCDPSession(p)
+    const at = r => [{x: r.x + 20, y: r.y + 20}], before = await p.evaluate(() => scrollY)
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: at(a)})
+    for (const y of [10, 25, 45]) await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: a.x + 20, y: a.y + 20 - y}]})
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: at(b)})
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []})
+    ok('a finger can drag a piece without scrolling the page', await has(p, 'a3') && await p.evaluate(() => scrollY) === before)
+    await says(p, 'a3')
+    for (const width of [390, 360]) {
+      await p.setViewportSize({width, height: 740})
+      ok(`nothing sticks out at ${width} pixels wide`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
+  async layout() {
+    for (const [name, options] of [['wide', {}], ['phone', PHONE]]) {
+      const p = await open(options)
+      const off = await p.evaluate(() => [...document.querySelectorAll('button:not(.sq)')].filter(b => b.offsetParent && b.innerText && !b.closest('#book')).map(b => {
+        const range = document.createRange(); range.selectNodeContents(b)
+        const t = range.getBoundingClientRect(), r = b.getBoundingClientRect()
+        return Math.max(Math.abs(t.x + t.width / 2 - r.x - r.width / 2), Math.abs(t.y + t.height / 2 - r.y - r.height / 2))
+      }))
+      ok(`${name}: button text is centred`, off.length > 5 && Math.max(...off) <= 1.5)
+      const heights = await p.evaluate(() => [...document.querySelectorAll('#setup select, #setup button')].map(e => { const r = e.getBoundingClientRect(); return `${r.y}/${r.height}` }))
+      ok(`${name}: the controls line up`, new Set(heights).size === 1)
+      const small = await p.evaluate(() => [...document.querySelectorAll('button, select')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 38).length)
+      ok(`${name}: everything is big enough to tap`, small === 0)
+    }
+  },
+  async openings() {
+    const p = await open()
+    const learn = async id => { await p.click('#learn'); await p.click(`#book [data-id=${id}]`) }
+    await learn('italian'); await says(p, 'Play e4')
+    await move(p, 'e2e4'); await says(p, 'Play Nf3')
+    await move(p, 'b1c3'); await says(p, 'leaves the opening')
+    await p.click('#retract'); await says(p, 'Play Nf3')
+    await p.reload(); await says(p, 'Play Nf3')
+    ok('the guide offers a way back, and survives a reload', true)
+    for (const [m, next] of [['g1f3', 'Play Bc4'], ['f1c4', 'Play c3'], ['c2c3', 'Play d3'], ['d2d3', 'Play O-O'], ['e1g1', 'That\'s the opening']]) { await move(p, m); await says(p, next) }
+    ok('an opening can be played to its end', /6 of 6/.test(await p.innerText('#guide')))
+    await p.click('#recall'); await says(p, 'What comes next')
+    ok('from memory, no arrow gives it away', await p.locator('#arrows path').count() === 0)
+    await p.click('#hint'); await says(p, 'nudge'); await p.click('#hint'); await says(p, 'Play e4')
+    await move(p, 'e2e4'); await says(p, 'Black claims'); await p.click('#show'); await says(p, 'Play Nf3'); await p.click('#stop'); await says(p, 'guide is off')
+    await move(p, 'g1f3'); await says(p, 'Black played')
+    ok('the guide can be stopped', await p.isHidden('#guide'))
+    await p.click('#new'); await says(p, 'Your move first'); await learn('italian'); await says(p, 'Play e4'); await move(p, 'e2e4'); await says(p, 'Play Nf3')
+    await move(p, 'f1a6'); await says(p, 'Blunder'); await p.click('#keep'); await says(p, 'Black played')
+    ok('a blunder in the guide still gets advice', await p.isHidden('#guide'))
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
+  async puzzles() {
+    const p = await open()
+    await move(p, 'e2e4'); await says(p, 'Black played')
+    await p.click('#to-puzzles'); await says(p, 'your move')
+    const all = await p.evaluate(() => PUZZLES)
+    for (const theme of ['mate1', 'mate2', 'win']) {
+      const z = all.find(z => z.theme === theme)
+      await p.selectOption('#theme', theme)
+      await p.waitForFunction(id => document.querySelector('#dots [aria-current]')?.dataset.id === id && /your move/.test(document.getElementById('say').innerText), z.id)
+      if (theme === 'mate1') {
+        const wrong = await p.evaluate(right => {
+          for (const from of [...document.querySelectorAll('.sq.mv')].map(b => b.dataset.s)) {
+            document.querySelector(`[data-s=${from}]`).click()
+            const to = [...document.querySelectorAll('.sq.go')].map(b => b.dataset.s).find(s => from + s !== right && !/[18]$/.test(s))
+            document.querySelector('.sq.sel')?.click()
+            if (to) return from + to
+          }
+        }, z.line[0].slice(0, 4))
+        await move(p, wrong); await says(p, 'Your move is back')
+        ok('a wrong answer is put back', await p.locator('.sq.last').count() === 0)
+      }
+      for (let i = 0; i < z.line.length; i += 2) { await move(p, z.line[i]); await says(p, i + 1 < z.line.length ? 'What now' : 'Solved') }
+      ok(`${theme}: solving it counts`, /^1 of/.test(await p.innerText('#tally')))
+    }
+    await p.click('#next'); await says(p, 'your move'); await p.click('#solve'); await says(p, 'doesn\'t count')
+    ok('seeing the answer does not count', /^1 of/.test(await p.innerText('#tally')))
+    await p.reload(); await says(p, 'your move')
+    ok('solved puzzles survive a reload', /^1 of/.test(await p.innerText('#tally')))
+    await p.click('#to-play'); await says(p, 'Carry on')
+    ok('the game is still there afterwards', /e4/.test(await p.innerText('#moves')))
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
+}
+const only = process.argv[2] || ''
+await Promise.all(Object.entries(parts).filter(([name]) => name.includes(only)).map(([name, run]) =>
+  run().catch(e => ok(`${name}: ${String(e.message).slice(0, 300)}`, false))))
+await browser.close()
