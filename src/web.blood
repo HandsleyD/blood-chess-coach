@@ -32,8 +32,7 @@ pub struct Judged {
     pub after: i64
 }
 
-@derive(std.Json)
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Weighed { pub score: i64 }
 
 @derive(std.Json)
