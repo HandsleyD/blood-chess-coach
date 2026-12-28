@@ -5,6 +5,7 @@
 ///   play   a move such as g1f3                 -> the position after it
 ///   judge  a move                              -> the coach's advice
 ///   hint                                       -> a nudge, and the move itself
+///   explain  a move                            -> a nudge towards it, and what it achieves
 ///   reply  a level, then a seed                -> the computer's move
 namespace web
 
@@ -75,6 +76,11 @@ pub fn answer(question: str) -> str {
     let .Some(m) = chess.find_move(pos, lines[2]) else { return refuse("that move is not legal") }
     if word == "play" {
         return std.json.encode(Played { fen: chess.to_fen(chess.apply(pos, m)), san: chess.san(pos, m) })
+    }
+    if word == "explain" {
+        return std.json.encode(Hinted {
+            squares: chess.coordinates(m), nudge: coach.nudge(pos, m), answer: coach.praise(pos, m)
+        })
     }
     if word == "judge" {
         let a = coach.judge(pos, m)

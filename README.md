@@ -17,6 +17,10 @@ You might want to take that back. Type y to try again, n to play on, or hint to 
 Open `web/index.html`. It needs no install and works from disk. You can click, drag, tap or use the arrow keys and
 Enter. The game is saved in your browser.
 
+**Puzzles** has 57 positions: checkmate in one, checkmate in two, and winning material. They come from
+computer-played games, and Stockfish checked that each has one clearly best answer. A wrong move goes back with a
+comment. Seeing the answer means the puzzle doesn't count as solved until you do it unaided.
+
 After changing the Blood code, run `./build-web.sh` to rebuild `web/coach-wasm.js`. That needs `wasm-ld`, which comes
 with LLVM's `lld`.
 
@@ -60,6 +64,8 @@ lost 2 pawns or more, and on 2 of 86 moves that were fine. Quiet long-term plans
 | `src/main.blood` | The terminal program |
 | `src/web.blood` | What the browser can ask the coach |
 | `web/index.html` | The browser board |
+| `web/puzzles.js` | The puzzles |
+| `check-puzzles.mjs` | Plays every puzzle through the Blood rules |
 
-Run `blood test --release`. The move generator is tested against
+Run `blood test --release`, and `node check-puzzles.mjs` after changing puzzles. The move generator is tested against
 [published move counts](https://www.chessprogramming.org/Perft_Results).

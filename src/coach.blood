@@ -263,3 +263,6 @@ pub fn nudge(pos: chess.Pos, m: chess.Move) -> str {
 }
 
 pub fn reveal(pos: chess.Pos, m: chess.Move) -> str { "Try ${chess.san(pos, m)}.${because(pos, m)}" }
+
+/// Names a move and what it achieves, without looking ahead.
+pub fn praise(pos: chess.Pos, m: chess.Move) -> str { "${chess.san(pos, m)}.${because(pos, m)}" }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Chess coach</title>
-<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. Deep red board with cream and black pieces, hints, three levels and a move list. Also: chess trainer, chess tutor, learn chess, blunder checker.">
+<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. Deep red board with cream and black pieces, hints, three levels and a move list. Also: chess trainer, chess tutor, learn chess, blunder checker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
 <style>
@@ -16,7 +16,17 @@ h1{font-size:28px;line-height:1.05;font-weight:800;margin:0}
 h2{font-size:16px;font-weight:600;margin:0 0 6px;color:var(--soft)}
 p{margin:0}
 form,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,select{font:600 16px/1.2 inherit;font-family:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+button,select{font:600 16px/1.2 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;margin:0}
+button{display:inline-flex;align-items:center;justify-content:center;text-align:center}
+select{appearance:none;-webkit-appearance:none;padding-right:38px;background:var(--deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23eec9bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.500l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}
+label{display:flex}
+#mode{display:flex;border:1px solid var(--line);border-radius:8px;background:var(--deep)}
+#mode button{border:0;min-height:42px;background:none}
+#mode button[aria-pressed=true]{background:var(--light);color:#2a0710}
+#dots{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:10px 0 0;padding:0}
+#dots button{width:44px;padding:0;font-size:15px}
+#dots .won{background:var(--light);color:#2a0710}
+#dots [aria-current]{outline:3px solid var(--accent);outline-offset:-3px}
 button:hover:not(:disabled),select:hover{border-color:var(--soft)}
 button:disabled{opacity:.45;cursor:default}
 button.main{background:var(--accent);color:#2a0710;border-color:var(--accent)}
@@ -25,7 +35,7 @@ button.main{background:var(--accent);color:#2a0710;border-color:var(--accent)}
 #wrap{position:relative;aspect-ratio:1}
 #board{display:grid;grid-template:repeat(8,1fr)/1fr;height:100%;border-radius:4px;overflow:hidden}
 #board>div{display:grid;grid-template-columns:repeat(8,1fr)}
-.sq{position:relative;padding:0;border:0;border-radius:0;min-height:0;display:block;background:var(--light);color:#7c2630;touch-action:manipulation}
+.sq{position:relative;margin:0;padding:0;border:0;border-radius:0;min-height:0;display:block;background:var(--light);color:#7c2630;touch-action:manipulation}
 .sq.d{background:var(--dark);color:#ffe9dd}
 .sq.last{box-shadow:inset 0 0 0 100px #ffd34d73}
 .sq.sel{box-shadow:inset 0 0 0 100px #ffd34dcc}
@@ -62,10 +72,14 @@ aside{display:grid;gap:16px;align-content:start}
 <main>
 <header>
   <h1>Chess coach</h1>
+  <div id="mode" role="group" aria-label="What to do"><button type="button" id="to-play" aria-pressed="true">Play</button><button type="button" id="to-puzzles" aria-pressed="false">Puzzles</button></div>
   <form id="setup">
-    <label><span class="sr">Your pieces</span><select id="side"><option value="w">Play White</option><option value="b">Play Black</option></select></label>
+    <label><span class="sr">Your pieces</span><select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
     <label><span class="sr">Computer's strength</span><select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select></label>
     <button id="new">New game</button>
+  </form>
+  <form id="pick" hidden>
+    <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="win">Win material</option></select></label>
   </form>
 </header>
 <div class="frame"><div id="wrap">
@@ -83,12 +97,15 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="keep">Play on</button>
       <button id="better">Show a better move</button>
     </div>
+    <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button id="again">Try it again</button></div>
   </section>
-  <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="flip">Flip board</button></div>
-  <section><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
+  <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button></div>
+  <section id="progress" hidden><h2 id="tally"></h2><ol id="dots"></ol></section>
+  <section id="record"><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
 </aside>
 </main>
 <script src="coach-wasm.js"></script>
+<script src="puzzles.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id)
@@ -162,9 +179,13 @@ let view = {moves: [], check: false, status: 'playing'}
 let turn = 0          // goes up whenever the game changes, so that late answers are dropped
 let busy = true, chosen = null, focused = 'e2', arrows = [], hint = null, drag = null
 
+// Puzzles borrow the board: `puzzle` is null in a normal game, and `kept` holds that game meanwhile.
+let puzzle = null, kept = null
+let done = {won: {}, theme: 'all', at: ''}
+
 const now = () => g.fens.at(-1)
 const mover = () => now().split(' ')[1]
-const mine = () => !busy && !g.paused && view.status === 'playing' && mover() === g.side
+const mine = () => !busy && !g.paused && !puzzle?.over && view.status === 'playing' && mover() === g.side
 const pieces = fen => {
   const out = {}
   fen.split(' ')[0].split('/').forEach((row, r) => {
@@ -174,7 +195,12 @@ const pieces = fen => {
   return out
 }
 
-const save = () => { try { localStorage.setItem('chess-coach', JSON.stringify(g)) } catch {} }
+const save = () => {
+  try {
+    localStorage.setItem('chess-coach', JSON.stringify(kept || g))
+    localStorage.setItem('chess-coach-puzzles', JSON.stringify({...done, open: !!puzzle}))
+  } catch {}
+}
 const tell = (head, text = '', key = '') => {
   $('head').textContent = head; $('say').textContent = text
   $('key').textContent = key; $('key').hidden = !key
@@ -215,12 +241,21 @@ const draw = () => {
   $('better').hidden = !g.paused?.better
   $('hint').disabled = !mine()
   $('undo').disabled = !g.fens.slice(0, -1).some(f => f.split(' ')[1] === g.side)
+  $('undo').hidden = !!puzzle
+  $('solve').hidden = !puzzle
+  $('solve').disabled = !mine()
+  $('solved').hidden = !puzzle?.over
+  if (puzzle) progress()
   const rows = []
-  g.log.forEach((m, i) => {
+  const first = now() && g.fens[0].split(' ')
+  const skip = first[1] === 'b' ? 1 : 0
+  if (skip && g.log.length) rows.push(['…'])
+  g.log.forEach((m, j) => {
+    const i = j + skip
     const cell = m.san + (MARKS[m.rating] ? ` <b title="${m.rating}">${MARKS[m.rating]}</b>` : '')
     if (i % 2) rows.at(-1).push(cell); else rows.push([cell])
   })
-  $('moves').innerHTML = rows.map((r, i) => `<li><span>${i + 1}.</span><span>${r[0]}</span><span>${r[1] || ''}</span></li>`).join('')
+  $('moves').innerHTML = rows.map((r, i) => `<li><span>${i + +first[5]}.</span><span>${r[0]}</span><span>${r[1] || ''}</span></li>`).join('')
   $('moves').scrollTop = 1e6
   $('none').hidden = rows.length > 0
 }
@@ -272,6 +307,7 @@ const reply = async () => {
 }
 
 const play = async squares => {
+  if (puzzle) return attempt_puzzle(squares)
   const before = now()
   busy = true; chosen = null
   const t = ++turn
@@ -301,6 +337,7 @@ const pause = () => {
 }
 
 const back = async () => {
+  if (puzzle) return
   let n = g.fens.length - 1
   while (n > 0 && g.fens[n - 1].split(' ')[1] !== g.side) n--
   if (n < 1) return
@@ -312,6 +349,116 @@ const back = async () => {
   busy = false
   tell('Your move again', 'Take your time. Hint gives you a nudge if you want one.')
   save(); draw()
+}
+
+const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', win: 'Find the move that wins material'}
+const listed = () => PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
+const colour = () => g.side === 'w' ? 'White' : 'Black'
+
+const progress = () => {
+  const all = listed(), won = all.filter(p => done.won[p.id]).length
+  $('tally').textContent = `${won} of ${all.length} solved`
+  $('dots').innerHTML = all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${done.won[p.id] ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${done.won[p.id] ? ', solved' : ''}">${i + 1}</button></li>`).join('')
+}
+
+/** Opens a puzzle by id, or the first unsolved one of the chosen kind. */
+const open_puzzle = async id => {
+  if (busy) hire()
+  const all = listed()
+  const p = all.find(p => p.id === id) || all.find(p => !done.won[p.id]) || all[0]
+  const side = p.fen.split(' ')[1]
+  if (!puzzle) kept = g
+  puzzle = {...p, at: 0, helped: false, over: false}
+  g = {fens: [p.fen], log: [], side, level: g.level, flip: side === 'b', paused: null, note: null}
+  done.at = p.id
+  focused = side === 'w' ? 'e2' : 'e7'
+  turn++; busy = true; chosen = hint = null; arrows = []
+  view = {moves: [], check: false, status: 'playing'}
+  tell(TASKS[p.theme]); draw()
+  if (!await look()) return
+  busy = false
+  tell(TASKS[p.theme], `You are ${colour()}, and it's your move.`)
+  save(); draw()
+}
+const win_puzzle = async (before, squares) => {
+  const t = turn, e = await ask('explain', before, squares)
+  if (t !== turn) return
+  if (!e || e.error) return trouble()
+  busy = false; puzzle.over = true
+  if (!puzzle.helped) done.won[puzzle.id] = 1
+  const left = listed().filter(p => !done.won[p.id]).length
+  tell(puzzle.helped ? 'That\'s the answer' : 'Solved!', e.answer,
+    puzzle.helped ? 'It doesn\'t count as solved yet. Try it again without help, or move on.' : left ? '' : 'That was the last one of this kind. Well done!')
+  save(); draw()
+  $('next').focus({preventScroll: true})
+}
+/** Plays the puzzle's own next move, then the opponent's answer if there is one. */
+const advance = async squares => {
+  const before = now(), t = turn
+  puzzle.at++
+  if (!await step(squares)) return
+  if (view.status === 'checkmate' || puzzle.at >= puzzle.line.length) return win_puzzle(before, squares)
+  tell('That\'s it', 'Now watch the answer.'); draw()
+  await new Promise(r => setTimeout(r, 700))
+  if (t !== turn) return
+  if (!await step(puzzle.line[puzzle.at++])) return
+  busy = false
+  tell('Keep going', `${g.side === 'w' ? 'Black' : 'White'} played ${g.log.at(-1).san}. What now?`)
+  draw()
+}
+const attempt_puzzle = async squares => {
+  const t = ++turn, before = now()
+  busy = true; chosen = null; arrows = []
+  if (squares === puzzle.line[puzzle.at]) return advance(squares)
+  if (!await step(squares)) return
+  // Any checkmate is right, even if the puzzle had another one in mind.
+  if (view.status === 'checkmate') return win_puzzle(before, squares)
+  const san = g.log.at(-1).san
+  tell(`You tried ${san}`, 'Looking at your move.'); draw()
+  const [a] = await Promise.all([ask('judge', before, squares), new Promise(r => setTimeout(r, 600))])
+  if (t !== turn) return
+  if (!a || a.error) return trouble()
+  g.fens.pop(); g.log.pop()
+  if (!await look()) return
+  busy = false
+  const cut = a.text.indexOf('. ')
+  tell(`Not ${san}`, a.bad && puzzle.theme === 'win' && !a.text.includes('missed') ? a.text.slice(cut + 2) : puzzle.theme === 'win' ? 'There is something much stronger here.' : 'It doesn\'t lead to checkmate in time.', 'Your move is back. Try another.')
+  draw()
+}
+const leave_puzzles = () => {
+  if (busy) hire()
+  g = kept; kept = puzzle = null
+  show_mode(); open(); save()
+}
+const show_mode = () => {
+  $('to-play').setAttribute('aria-pressed', !puzzle); $('to-puzzles').setAttribute('aria-pressed', !!puzzle)
+  $('setup').hidden = $('record').hidden = !!puzzle
+  $('pick').hidden = $('progress').hidden = !puzzle
+  $('promo').hidden = true
+}
+$('to-puzzles').onclick = () => { if (!puzzle) { open_puzzle(done.at); show_mode() } }
+$('to-play').onclick = () => { if (puzzle) leave_puzzles() }
+$('pick').onsubmit = e => e.preventDefault()
+$('theme').onchange = () => { done.theme = $('theme').value; open_puzzle() }
+$('dots').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (id) { $('promo').hidden = true; open_puzzle(id); to_board() } }
+$('next').onclick = () => {
+  const all = listed(), i = all.findIndex(p => p.id === puzzle.id)
+  const after = [...all.slice(i + 1), ...all.slice(0, i)]
+  open_puzzle((after.find(p => !done.won[p.id]) || after[0] || all[0]).id); to_board()
+}
+$('again').onclick = () => { open_puzzle(puzzle.id); to_board() }
+$('solve').onclick = async () => {
+  if (!mine()) return
+  puzzle.helped = true; busy = true; chosen = null
+  const t = ++turn
+  while (puzzle.at < puzzle.line.length) {
+    const before = now(), squares = puzzle.line[puzzle.at++]
+    if (!await step(squares)) return
+    tell('Here is the answer', g.log.map(m => m.san).join(', ')); draw()
+    if (puzzle.at >= puzzle.line.length) return win_puzzle(before, squares)
+    await new Promise(r => setTimeout(r, 900))
+    if (t !== turn) return
+  }
 }
 
 /** Shows the game as it stands: at the start, after a reload and after New game. */
@@ -419,12 +566,15 @@ $('hint').onclick = async () => {
   if (!mine()) return
   if (!hint) {
     const t = turn; busy = true; tell('Looking for a hint'); draw()
-    const h = await ask('hint', now())
+    const h = puzzle ? await ask('explain', now(), puzzle.line[puzzle.at]) : await ask('hint', now())
     if (t !== turn) return
     busy = false
     if (!h || h.error) return trouble()
     hint = h; tell('A nudge', h.nudge, 'Press Hint again to see the move.')
-  } else { arrows = [[hint.squares, '#ffd34d']]; tell('Here is the move', hint.answer) }
+  } else {
+    if (puzzle) puzzle.helped = true
+    arrows = [[hint.squares, '#ffd34d']]; tell('Here is the move', hint.answer)
+  }
   draw(); $('hint').focus({preventScroll: true})
 }
 $('flip').onclick = () => { g.flip = !g.flip; save(); draw() }
@@ -447,9 +597,14 @@ const start = kept => {
     // The page closed before the coach had spoken: put the move back rather than skip the advice.
     if (g.log.length && !g.log.at(-1).rating && mover() !== g.side && !g.paused) { g.fens.pop(); g.log.pop() }
   }
-  hire(); open()
+  try { done = {...done, ...JSON.parse(localStorage.getItem('chess-coach-puzzles'))} } catch {}
+  if (!done.won || typeof done.won !== 'object') done.won = {}
+  $('theme').value = done.theme
+  if (!$('theme').value) $('theme').value = done.theme = 'all'
+  hire()
+  if (done.open) { open_puzzle(done.at); show_mode() } else open()
 }
-hot?.snapshot?.(() => g)
+hot?.snapshot?.(() => kept || g)
 if (hot?.ready) hot.ready(start); else start(hot?.data)
 }
 </script>

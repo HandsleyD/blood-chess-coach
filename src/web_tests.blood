@@ -20,3 +20,9 @@ test "bad questions get an error, not a crash" {
         assert answer(q).contains("error")
     }
 }
+
+test "a known move can be explained" {
+    let shown = answer("explain\nr3k3/8/8/3N4/8/8/8/4K3 w - - 0 20\nd5c7")
+    assert shown.contains("Look at your knight on d5")
+    assert shown.contains("Nc7+. It attacks two or more things at once: the rook and king.")
+}
