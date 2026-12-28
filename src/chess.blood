@@ -49,6 +49,8 @@ pub struct Pos {
     pub middle: i64 = 0
     pub ending: i64 = 0
     pub heavy: i64 = 0
+    /// The squares that White's pieces and then Black's stand on, one bit for each.
+    pub men: [u64; 2] = [0, 0]
 }
 
 pub struct BadFen { pub why: str }
@@ -79,6 +81,32 @@ priv const JUMP_TO: [u8; 512] = reach(JUMP_F, JUMP_R)
 priv fn stepped(sq: u64, d: u64) -> u64 { STEP_TO[d * 64 + sq].to_u64() }
 @inline
 priv fn jumped(sq: u64, d: u64) -> u64 { JUMP_TO[d * 64 + sq].to_u64() }
+
+/// Bit sets worked out while compiling: entry `d * 64 + sq` holds every square in direction `d`.
+priv fn rays() -> [u64; 512] {
+    let out: [u64; 512] = [0; 512]
+    for d in 0..8u64 { for sq in 0..64u64 {
+        let at = step(sq, STEP_F[d], STEP_R[d])
+        while at != NONE {
+            out[d * 64 + sq] |= 1 << at
+            at = step(at, STEP_F[d], STEP_R[d])
+        }
+    } }
+    out
+}
+/// The squares one knight's jump from each square.
+priv fn jumps() -> [u64; 64] {
+    let out: [u64; 64] = [0; 64]
+    for d in 0..8u64 { for sq in 0..64u64 {
+        let to = step(sq, JUMP_F[d], JUMP_R[d])
+        if to != NONE { out[sq] |= 1 << to }
+    } }
+    out
+}
+priv const RAYS: [u64; 512] = rays()
+priv const JUMPS: [u64; 64] = jumps()
+@inline
+priv fn men(pos: Pos, white: bool) -> u64 { if white { pos.men[0] } else { pos.men[1] } }
 
 /// One random-looking number for each piece on each square, then for the side, rights and en passant.
 @overflow(wrap)
@@ -111,6 +139,7 @@ priv fn put(mut pos: Pos, sq: u64, p: u8) {
         pos.middle -= engine.MIDDLE[i]
         pos.ending -= engine.ENDING[i]
         pos.heavy -= engine.HEAVY[(old & 15).to_u64()]
+        pos.men[(old >> 3).to_u64()] ^= 1 << sq
     }
     if p != 0 {
         let i = (p & 15).to_u64() * 64 + sq
@@ -118,6 +147,7 @@ priv fn put(mut pos: Pos, sq: u64, p: u8) {
         pos.middle += engine.MIDDLE[i]
         pos.ending += engine.ENDING[i]
         pos.heavy += engine.HEAVY[(p & 15).to_u64()]
+        pos.men[(p >> 3).to_u64()] ^= 1 << sq
     }
     pos.board[sq] = p
     if kind(p) == KING { pos.kings[(p >> 3).to_u64()] = sq }
@@ -160,9 +190,11 @@ pub fn attacks(pos: Pos, from: u64, to: u64) -> bool {
 
 /// Whether any piece of one side attacks `sq`.
 pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
-    for i in 0..8u64 {
-        let n = jumped(sq, i)
-        if n != NONE && pos.board[n] == piece(KNIGHT, by_white) { return true }
+    let theirs = men(pos, by_white)
+    let near_knights = JUMPS[sq] & theirs
+    while near_knights != 0 {
+        if kind(pos.board[near_knights.trailing_zeros()]) == KNIGHT { return true }
+        near_knights &= near_knights - 1
     }
     // Directions 4 to 7 are up-right, down-right, up-left and down-left.
     let left = stepped(sq, if by_white { 7 } else { 6 })
@@ -170,6 +202,7 @@ pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
     if left != NONE && pos.board[left] == piece(PAWN, by_white) { return true }
     if right != NONE && pos.board[right] == piece(PAWN, by_white) { return true }
     for d in 0..8u64 {
+        if RAYS[d * 64 + sq] & theirs == 0 { continue }
         let at = stepped(sq, d)
         let near = true
         while at != NONE {
@@ -272,13 +305,16 @@ priv fn castle_moves(pos: Pos, from: u64, mut out: Vec<Move>) {
 /// Moves that follow how the pieces move, but may leave the king in check.
 /// With `captures`, only captures and promotions.
 pub fn pseudo_moves(pos: Pos, captures: bool, mut out: Vec<Move>) {
-    for from in 0..64u64 {
-        let p = pos.board[from]
-        if !is_side(p, pos.white) { continue }
-        let k = kind(p)
+    let left = men(pos, pos.white)
+    let theirs = men(pos, !pos.white)
+    while left != 0 {
+        let from = left.trailing_zeros()
+        left &= left - 1
+        let k = kind(pos.board[from])
         if k == PAWN {
             pawn_moves(pos, from, captures, mut out)
         } else if k == KNIGHT {
+            if captures && JUMPS[from] & theirs == 0 { continue }
             for i in 0..8u64 {
                 let to = jumped(from, i)
                 if to == NONE { continue }
@@ -288,6 +324,7 @@ pub fn pseudo_moves(pos: Pos, captures: bool, mut out: Vec<Move>) {
         } else {
             for d in 0..8u64 {
                 if k != KING && !slides(k, d) { continue }
+                if captures && RAYS[d * 64 + from] & theirs == 0 { continue }
                 let to = stepped(from, d)
                 while to != NONE {
                     let q = pos.board[to]

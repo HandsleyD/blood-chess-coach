@@ -31,7 +31,8 @@ label{display:flex}
 #mode{display:flex;border:1px solid var(--line);border-radius:8px;background:var(--deep)}
 #mode button{border:0;min-height:42px;background:none}
 #mode button[aria-pressed=true]{background:var(--light);color:#190b0e}
-#dots{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:10px 0 0;padding:0}
+#dots{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:10px 0 0;padding:0;max-height:244px;overflow:auto;position:relative}
+#backup summary{min-height:44px;padding:10px 0;font-weight:600;line-height:24px;color:var(--soft);cursor:pointer}#backup p{font-size:15px;color:var(--soft);max-width:60ch}#backup .row{margin:12px 0}
 #dots button{width:44px;padding:0;font-size:15px}
 #dots .won{background:var(--light);color:#190b0e}
 #dots [aria-current]{outline:3px solid var(--accent);outline-offset:-3px}
@@ -122,7 +123,7 @@ aside{display:grid;gap:16px;align-content:start}
     <button id="new">New game</button>
   </form>
   <form id="pick" hidden>
-    <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="win">Win material</option><option value="mine">My mistakes</option></select></label>
+    <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="mate3">Checkmate in 3</option><option value="win">Win material</option><option value="mine">My mistakes</option></select></label>
   </form>
 </header>
 <div class="frame"><div id="wrap">
@@ -156,12 +157,18 @@ aside{display:grid;gap:16px;align-content:start}
   </section>
   <section id="progress" hidden><h2 id="tally"></h2><ol id="dots"></ol><div id="course"></div></section>
   <section id="record"><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
+  <details id="backup"><summary>Back up your progress</summary>
+    <p>Your game, solved puzzles, openings and mistakes are kept in this browser only. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
+    <div class="row"><button type="button" id="write">Save a backup</button><button type="button" id="read">Load a backup</button><input type="file" id="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file" hidden></div>
+    <p id="kept" role="status"></p>
+  </details>
 </aside>
 </main>
 <script src="coach-wasm.js"></script>
 <script src="puzzles.js"></script>
 <script src="openings.js"></script>
 <script src="endgames.js"></script>
+<script src="backup.js"></script>
 <script>
 {
 // Keeps the site on the device for use without a connection (see sw.js). Not from disk, nor inside another site's frame.
@@ -722,7 +729,7 @@ addEventListener('keydown', e => {
   if (to !== undefined) { e.preventDefault(); go(to) }
 })
 
-const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', win: 'Find the move that wins material', mine: 'Find a better move'}
+const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', mate3: 'Find checkmate in three moves', win: 'Find the move that wins material', mine: 'Find a better move'}
 const listed = () => done.tab === 'end' ? ENDGAMES.map(p => ({...p, theme: 'end'})) : done.theme === 'mine' ? mistakes.map(m => ({...m, theme: 'mine', line: [m.best]})) : PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
 /** Whether a puzzle needs no more work for now. */
 const settled = p => p.theme === 'mine' ? !is_due(p) : !!done.won[p.id]
@@ -744,6 +751,8 @@ const progress = () => {
   const all = listed(), won = all.filter(settled).length, known = all.filter(learned).length
   $('tally').textContent = puzzle.theme === 'mine' ? `${all.length - won} to practise now, ${won - known} later, ${known} learned` : `${won} of ${all.length} solved`
   fill('dots', all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${settled(p) ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${settled(p) ? p.theme === 'mine' ? ', nothing to do now' : ', solved' : ''}">${i + 1}</button></li>`).join(''))
+  const d = $('dots'), b = d.querySelector('[aria-current]')
+  if (b && d.dataset.at !== puzzle.id) { d.dataset.at = puzzle.id; d.scrollTop = b.offsetTop - d.clientHeight / 2 }
 }
 
 /** Opens a puzzle by id, or the first unsolved one of the chosen kind. */
@@ -1134,6 +1143,62 @@ const new_game = (side, guide = null) => {
   focused = side === 'w' ? 'e2' : 'e7'
   $('promo').hidden = true; save(); open()
 }
+
+// Backups: see backup.js for what a file holds and how it's checked.
+const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
+$('write').onclick = async () => {
+  const text = BACKUP.write(kept || g, done, mistakes), name = `blood-chess-backup-${new Date().toLocaleDateString('sv')}.txt`
+  const file = new File([text], name, {type: 'text/plain'})
+  // On a phone, the share sheet offers to save the file or send it to another device.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({files: [file]})) {
+    try { await navigator.share({files: [file]}); $('kept').textContent = 'Backup saved or sent.'; return } catch (e) { if (e.name === 'AbortError') return }
+  }
+  const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(file), download: name})
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+  $('kept').textContent = `Backup saved as ${name}.`
+}
+$('read').onclick = () => $('file').click()
+$('file').onchange = async () => {
+  const file = $('file').files[0]
+  $('file').value = ''
+  if (!file) return
+  const all = OPENINGS.flatMap(lines_of).map(l => l.key)
+  const b = file.size < 5e6 && BACKUP.read(await file.text(), new Set([...PUZZLES, ...ENDGAMES].map(p => p.id)), new Set(all))
+  if (!b) { $('kept').textContent = 'That file isn\'t a Blood Chess backup. Nothing was changed.'; return }
+  const solved = b.solved.filter(id => !done.won[id]), lines = b.lines.filter(id => !done.lines[id])
+  for (const id of solved) done.won[id] = 1
+  for (const id of lines) done.lines[id] = 1
+  let more = 0
+  for (const m of b.mistakes) {
+    // For one that both have, the later date is the more recent practice.
+    const mine = mistakes.find(x => x.id === m.id), {moves = [], error} = mine ? {} : await ask('view', m.fen) || {error: 1}
+    if (mine) { if (m.due > mine.due) Object.assign(mine, m) }
+    else if (!error && moves.some(x => (x.squares || x).startsWith(m.best)) && mistakes.length < KEEP) { mistakes.push(m); more++ }
+  }
+  // The game comes along only if there is none here, played again move by move so that it's sure to be legal.
+  let game = null
+  if (b.game && !(kept || g).log.length) {
+    game = {fens: [b.game.start], log: []}
+    for (const [squares, rating] of b.game.moves) {
+      const r = await ask('play', game.fens.at(-1), squares)
+      if (!r || r.error) { game = null; break }
+      game.fens.push(r.fen); game.log.push({squares, san: r.san, ...rating && {rating}})
+    }
+  }
+  if (game && !(kept || g).log.length) {
+    game = {side: b.game.side, level: b.game.level, flip: b.game.side === 'b', paused: null, note: null, guide: null, ...game}
+    if (game.log.length && !game.log.at(-1).rating && game.fens.at(-1).split(' ')[1] !== game.side) { game.fens.pop(); game.log.pop() }
+    if (kept) kept = game
+    else { forget(); choosing = false; review = null; g = game; $('level').value = g.level; $('promo').hidden = true; open() }
+  } else game = null
+  show_mine(); save_mistakes(); save()
+  if (puzzle) progress()
+  if (!$('book').hidden) draw_book()
+  const got = [solved.length && count(solved.length, 'solved puzzle or lesson', 'solved puzzles and lessons'), lines.length && count(lines.length, 'opening line'), more && count(more, 'mistake to practise', 'mistakes to practise'), game && 'your game'].filter(Boolean)
+  $('kept').textContent = got.length ? `Added ${got.join(', ')}.` : 'Everything in that backup is already here.'
+}
+// An installed copy asks the browser not to clear its progress when space runs short.
+if (matchMedia('(display-mode: standalone)').matches) navigator.storage?.persist?.().catch(() => {})
 
 const hot = window.claude?.hot
 const start = kept => {

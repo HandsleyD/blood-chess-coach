@@ -1,4 +1,5 @@
 // Plays the page in a real browser: node test/ui.mjs. Add a word to run only the parts whose name has it.
+import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {ok} from './lib.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
@@ -264,12 +265,46 @@ const parts = {
     ok('the lessons fit a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
+  async backup() {
+    const p = await open()
+    await move(p, 'e2e4'); await says(p, 'Black played')
+    await p.evaluate(() => {
+      const fen = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2'
+      localStorage.setItem('chess-coach-mistakes', JSON.stringify([{id: fen.split(' ').slice(0, 4).join(' '), fen, best: 'e2e4', san: 'g4', rating: 'blunder', box: 1, due: 5}]))
+      localStorage.setItem('chess-coach-puzzles', JSON.stringify({won: {'mate1-1': 1, 'win-2': 1}, lines: {italian: 1}}))
+    })
+    await p.reload(); await says(p, 'Carry on')
+    await p.click('#backup summary')
+    const [saved] = await Promise.all([p.waitForEvent('download'), p.click('#write')])
+    const text = readFileSync(await saved.path(), 'utf8')
+    ok('a backup is saved with today\'s date', /^blood-chess-backup-\d{4}-\d\d-\d\d\.txt$/.test(saved.suggestedFilename()))
+    const load = async (q, text) => {
+      await q.evaluate(() => document.getElementById('kept').textContent = '')
+      await q.setInputFiles('#file', {name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(text)})
+      await q.waitForFunction(() => document.getElementById('kept').textContent)
+      return q.evaluate(() => document.getElementById('kept').textContent)
+    }
+    const q = await open(PHONE)
+    const all = await load(q, text)
+    ok(`another device gets all of it: ${all}`, /2 solved puzzles.*1 opening line.*1 mistake to practise.*your game/.test(all) && await has(q, 'e4') && await moves(q) === 1)
+    ok('loading it again adds nothing', /already here/.test(await load(q, text)))
+    await q.reload(); await says(q, 'Carry on')
+    await q.click('#to-puzzles'); await says(q, 'your move')
+    ok('and it stays', /^2 of/.test(await q.innerText('#tally')))
+    const evil = JSON.parse(text), fen = evil.mistakes[0].fen
+    evil.solved = ['mate1-3', '"><img src=x onerror=boom()>', '__proto__']; evil.lines = ['<b>']; evil.game.moves = [['e2e5', '<b>']]
+    evil.mistakes = [{...evil.mistakes[0], san: '<img src=x>'}, {...evil.mistakes[0], fen: fen.replace('pppp', '<b>p')}, {...evil.mistakes[0], fen: fen.replace(' w ', ' b '), best: 'a1a8'}, null]
+    ok('a tampered file brings in only what is real', /^Added 1 solved puzzle or lesson\.$/.test(await load(q, JSON.stringify(evil))) && await q.locator('main img').count() === 0)
+    ok('other files are turned away', /isn't a Blood Chess backup/.test(await load(q, 'hello')) && /isn't/.test(await load(q, 'null')) && /isn't/.test(await load(q, '{"app":"x"}')))
+    ok('the backup fits a phone', await q.evaluate(() => { document.getElementById('backup').open = true; return document.documentElement.scrollWidth <= innerWidth }))
+    ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
+  },
   async puzzles() {
     const p = await open()
     await move(p, 'e2e4'); await says(p, 'Black played')
     await p.click('#to-puzzles'); await says(p, 'your move')
     const all = await p.evaluate(() => PUZZLES)
-    for (const theme of ['mate1', 'mate2', 'win']) {
+    for (const theme of ['mate1', 'mate2', 'mate3', 'win']) {
       const z = all.find(z => z.theme === theme)
       await p.selectOption('#theme', theme)
       await p.waitForFunction(id => document.querySelector('#dots [aria-current]')?.dataset.id === id && /your move/.test(document.getElementById('say').innerText), z.id)

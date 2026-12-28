@@ -151,8 +151,9 @@ priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
     let alpha = std.num.max(low, best)
     let base = b.moves.len()
     gather(mut b, pos, true, NO_MOVE, 128)
-    let check = chess.in_check(pos, pos.white)
     let end = b.moves.len()
+    if end == base { return best }
+    let check = chess.in_check(pos, pos.white)
     for i in base..end {
         let m = pick(mut b, i)
         // Even winning this piece for nothing would not be enough.
@@ -174,9 +175,11 @@ priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
 
 /// Whether the side to move has more than its king and pawns.
 priv fn has_pieces(pos: chess.Pos) -> bool {
-    for p in pos.board {
-        let k = chess.kind(p)
-        if chess.is_side(p, pos.white) && k != chess.PAWN && k != chess.KING { return true }
+    let left = if pos.white { pos.men[0] } else { pos.men[1] }
+    while left != 0 {
+        let k = chess.kind(pos.board[left.trailing_zeros()])
+        if k != chess.PAWN && k != chess.KING { return true }
+        left &= left - 1
     }
     false
 }

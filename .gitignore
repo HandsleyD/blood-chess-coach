@@ -1,3 +1,4 @@
 .blood/
 *.o
 /blood-chess
+node_modules

@@ -1,50 +1,62 @@
-# Blood Chess
+<p align="center"><a href="https://handsleyd.github.io/blood-chess-coach/"><img src="docs/banner.png" alt="Blood Chess: a chess game that explains every move you make, and stops you after a bad one." width="100%"></a></p>
 
-A chess game for learning, written in [Blood](https://github.com/anomalyco/blood). It comments on every move
-you make. After a bad one it stops, explains the problem and offers to take the move back.
+<p align="center">
+<a href="https://handsleyd.github.io/blood-chess-coach/"><img src="https://img.shields.io/badge/play_now-dc1f3a?style=for-the-badge" alt="Play now"></a>
+<a href="https://github.com/HandsleyD/blood-chess-coach/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/HandsleyD/blood-chess-coach/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=1b1113&color=a62a40" alt="Test results"></a>
+<a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/written_in-Blood-a62a40?style=for-the-badge&labelColor=1b1113" alt="Written in Blood"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-a62a40?style=for-the-badge&labelColor=1b1113" alt="MIT licence"></a>
+</p>
 
-```text
-> Ne4
+Blood Chess is a free chess game for learning. It comments on every move you make. After a bad one it stops, explains the
+problem and offers to take the move back.
 
-Blunder: Ne4. Black can take the knight on e4 you just moved, with dxe4. Nothing is protecting it.
-Overall it costs you about a knight or bishop.
+**[Play it in your browser](https://handsleyd.github.io/blood-chess-coach/)**. There's nothing to install and no account, and it works offline.
 
-You might want to take that back. Type y to try again, n to play on, or hint to see a better move.
-```
+<table>
+<tr>
+<td width="25%"><img src="docs/coach.png" alt="The coach explains a blunder: Black can take the knight that just moved."></td>
+<td width="25%"><img src="docs/openings.png" alt="The opening guide shows the next move of the Italian Game and the reason for it."></td>
+<td width="25%"><img src="docs/puzzles.png" alt="A puzzle: checkmate in two moves, with a hint."></td>
+<td width="25%"><img src="docs/endgames.png" alt="An endgame lesson: checkmate with a queen."></td>
+</tr>
+<tr><td align="center"><b>Coach</b></td><td align="center"><b>Openings</b></td><td align="center"><b>Puzzles</b></td><td align="center"><b>Endgames</b></td></tr>
+</table>
 
-## Play in the browser
+## What it does
 
-Play it at **https://handsleyd.github.io/blood-chess-coach/**, or open `web/index.html`. It needs no install and works from disk. You can click, drag, tap or use the arrow keys and
-Enter. The game is saved in your browser.
+- **Coaches every move.** Each verdict comes with a reason that was checked on the board, such as a loose piece, a fork or a pin.
+- **Teaches 60 openings and 96 branches**, with the reason for every move. The computer varies its replies, and picks lines you haven't learned yet.
+- **Reviews your games** with a graph of who was ahead, the key moments and better moves. You can try again from any point.
+- **Brings your mistakes back as puzzles** after a day and then three days, until you've got each one right three times.
+- **Sets 300 puzzles**: checkmate in one, two or three, and winning material. Stockfish checked that each has one best answer.
+- **Teaches 11 endgames** against perfect defence. Blood works out each ending completely, so the move counts are exact.
+- **Keeps your progress yours.** It stays in your browser, and you can save it to a file to back it up or move it to another device.
 
-**Learn an opening** appears at the start of a game. It teaches 60 openings, 29 for White and 31 for Black, with the
-reason for every move. Stockfish checked every line, and the risky gambits say so. Each opening has two to four lines: the computer varies its replies, and picks
-ones you haven't learned yet first. If you leave the line, it offers to take you back. At the end you can play it again from memory.
+### Install it
 
-**Review game** goes back over your moves, during or after a game. A graph shows who was ahead, and the key moments list
-your costliest moves with better ones. You can try again from any point, and the full game stays available until you start
-a new one.
+On an iPhone, open the site in Safari and choose Share, then Add to Home Screen. On Android and in desktop Chrome, use
+Install in the browser's menu. New versions download in the background and appear the next time you open it.
 
-**My mistakes**, under Puzzles, turns your own mistakes and blunders into puzzles, including the ones you took back. Any
-good move solves one. It returns after a day and then three days, and counts as learned after three right answers. A
-wrong try or a hint starts it over.
+## How it judges a move
 
-**Puzzles** has 57 positions: checkmate in one, checkmate in two, and winning material. They come from
-computer-played games, and Stockfish checked that each has one clearly best answer. A wrong move goes back with a
-comment. Seeing the answer means the puzzle doesn't count as solved until you do it unaided.
+The engine looks 5 half-moves ahead, further where there are captures and checks. It compares your move with the
+best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both pause the game.
 
-**Endgames** has 11 lessons: checkmate with a queen or a rook, turning a pawn into a queen, and holding a draw against
-one. The computer defends as well as possible. Blood works out each of these endings completely, so the verdicts are
-exact: the page says how many moves are left, and puts back any move that throws the result away.
+Reasons are checked on the board: pieces that can be won, forks, pins, threats, protection, open lines and checkmates.
+When none of those fits a slip, the coach looks one move deeper, then follows the likely line and says what is lost.
+Small losses are worded as "may". If there is still no clear reason, it says so.
 
-**Offline:** the live site keeps itself on your device after the first visit, so it opens without a connection. To install
-it on an iPhone, open it in Safari and choose Share, then Add to Home Screen. On Android and in desktop Chrome, use Install
-in the browser's menu. A new version downloads in the background and appears the next time you open it.
+It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 55 of 58 moves that lost 2.5
+pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond it.
 
-After changing the Blood code, run `./build-web.sh` to rebuild `web/coach-wasm.js`. That needs `wasm-ld`, which comes
-with LLVM's `lld`.
+## Written in Blood
 
-## Play in the terminal
+The rules, the engine, the coach and the endgame solver are all written in [Blood](https://github.com/anomalyco/blood),
+Anomaly's systems language, and compiled to WebAssembly for the page. The page itself is plain HTML, CSS and JavaScript
+without a framework. The whole thing is about 240 KB to download, fonts included.
+
+<details>
+<summary><b>Play in the terminal</b></summary>
 
 You need Blood 0.0.25 and Clang 16 or newer. On macOS or Linux, see
 [Blood's install steps](https://github.com/anomalyco/blood#get-started).
@@ -62,19 +74,13 @@ blood build app.main -o ./blood-chess
 
 Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back`, `moves`, `board`, `help` and `quit`.
 
-## How it judges a move
+</details>
 
-The engine looks 5 half-moves ahead, further where there are captures and checks. It compares your move with the
-best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both pause the game.
+<details>
+<summary><b>Build and change it</b></summary>
 
-Reasons are checked on the board: pieces that can be won, forks, pins, threats, protection, open lines and checkmates.
-When none of those fits a slip, the coach looks one move deeper, then follows the likely line and says what is lost.
-Small losses are worded as "may". If there is still no clear reason, it says so.
-
-It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 55 of 58 moves that lost 2.5
-pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond it.
-
-## Code
+`web/index.html` works straight from disk. After changing the Blood code, run `./build-web.sh` to rebuild
+`web/coach-wasm.js`. That needs `wasm-ld`, which comes with LLVM's `lld`. Pushing to `main` updates the live site.
 
 | File | Purpose |
 |---|---|
@@ -90,9 +96,13 @@ pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond 
 | `web/puzzles.js` | The puzzles |
 | `web/openings.js` | The openings and their explanations |
 | `web/endgames.js` | The endgame lessons |
+| `web/backup.js` | Saving progress to a file, and checking files that come back |
 | `test.sh`, `test/` | All the tests, described below |
 
-## Tests
+</details>
+
+<details>
+<summary><b>Run the tests</b></summary>
 
 `./test.sh` runs everything in under a minute. It needs Blood, Node, and Playwright with Chromium.
 
@@ -102,14 +112,17 @@ pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond 
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
 | `node test/offline.mjs` | The site without a connection, and updating to a new version |
-| `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, endgames, review, practice, puzzles and saved games |
+| `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, endgames, review, practice, puzzles, backups and saved games |
 | `node test/speed.mjs` | How long the engine takes. Run it with nothing else running |
 | `node test/fluid.mjs` | How fast the page responds and how smoothly it moves. Run it on its own too |
 
 The time limits suit an ordinary computer, so a slow one may miss them. `test/make-positions.py` makes a new set of
-graded positions, and needs Stockfish.
+graded positions and `test/make-puzzles.py` makes new puzzles. Both need Stockfish.
 
-## Look
+</details>
 
-The drop, the red and the rough marker style nod to the [Blood](https://github.com/anomalyco/blood) language. The artwork
-is this project's own, and the project isn't affiliated with Blood's makers.
+## Licence
+
+The code is under the [MIT licence](LICENSE). The fonts have [their own open licence](web/fonts/LICENSE.txt). The drop, the
+red and the rough marker style nod to the Blood language, but the artwork is this project's own, and the project isn't
+affiliated with Blood's makers.
