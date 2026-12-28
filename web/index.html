@@ -201,15 +201,18 @@ const sketch = p => {
   return `<svg viewBox="0 0 45 45" aria-hidden="true"><g fill="${fill}" stroke="${edge}" stroke-width="1.600" stroke-linejoin="round" stroke-linecap="round">${s}</g></svg>`
 }
 
-/** Starts the Blood program and returns a function that asks it something. Used here and in the worker. */
-const wake = async module => {
+/** Starts the Blood program and returns a function that asks it something. Used here and in the worker, which
+    also lends it memory, so that it can build on what it found before. */
+const wake = async (module, lend) => {
   const e = (await WebAssembly.instantiate(module, {})).exports
   e.__wasm_call_ctors?.()
+  const SIZE = lend ? e.coach_memory() : 0, lent = lend && e.blood_alloc(SIZE * 8, 16) >>> 0
+  if (lent) new Uint8Array(e.memory.buffer, lent, SIZE * 8).fill(0)
   return text => {
     const q = new TextEncoder().encode(text), ROOM = text.startsWith('table') ? 1 << 20 : 65536   // tables are long
     const p = e.blood_alloc(q.length, 16) >>> 0, out = e.blood_alloc(ROOM, 16) >>> 0
     new Uint8Array(e.memory.buffer, p, q.length).set(q)
-    const n = e.coach_ask(p, q.length, out, ROOM) >>> 0
+    const n = (lent ? e.coach_think(p, q.length, lent, SIZE, out, ROOM) : e.coach_ask(p, q.length, out, ROOM)) >>> 0
     const answer = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, out, n)))
     e.blood_free(p, q.length); e.blood_free(out, ROOM)
     return answer
@@ -230,7 +233,7 @@ const wake = ${wake}
 let module, say
 onmessage = async ({data}) => {
   if (data.module) { module = data.module; return }
-  try { say ??= await wake(module); postMessage(say(data)) } catch (x) { say = null; postMessage({error: String(x)}) }
+  try { say ??= await wake(module, true); postMessage(say(data)) } catch (x) { say = null; postMessage({error: String(x)}) }
 }`], {type: 'text/javascript'})))
 const jobs = new Map()
 let current = null, ready = false
@@ -257,8 +260,24 @@ const think = (text, early = false) => {
 const forget = only_early => {
   for (const [k, j] of jobs) if (!j.sent && (j.early || !only_early)) { jobs.delete(k); j.done(null) }
 }
-const SLOW = ['table', 'judge', 'hint', 'reply']
+const SLOW = ['table', 'judge', 'hint', 'reply', 'study']
 const ask = (...lines) => SLOW.includes(lines[0]) ? think(lines.join('\n')) : quick(lines.join('\n'))
+/** Thinks about the position while the player does, one step further ahead at a time. What it finds stays in the
+    worker's memory and makes the next verdict or hint better and quicker. It stops once a step takes a while, so that
+    a move never has to wait long. */
+const study = async () => {
+  const fen = now(), t = turn, text = `study\n${fen}`
+  if (studying === fen) return
+  studying = fen
+  for (let depth = 0; ;) {
+    const start = performance.now(), a = await think(text, true)
+    jobs.delete(text)
+    if (!a || t !== turn || fen !== now()) { if (studying === fen) studying = ''; return }
+    if (a.error || a.depth === depth || a.depth >= 16 || performance.now() - start > 40) return
+    depth = a.depth
+  }
+}
+let studying = ''
 /** Judges the moves of a piece while the player still holds it, so that the verdict is ready in time. */
 const foresee = s => {
   forget(true)
@@ -493,6 +512,7 @@ const draw = () => {
     $('moves').scrollTop = review ? (row?.offsetTop || 0) - 80 : 1e6
   }
   $('none').hidden = rows.length > 0
+  if (mine() && (!puzzle || puzzle.theme === 'mine')) study()
 }
 
 /** Asks what is possible now. Answers whether this is still the current game. */

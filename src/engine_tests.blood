@@ -35,9 +35,26 @@ test "exchange values" {
 
 test "the computer always has a legal reply" (seed: u64) {
     let pos = chess.parse_fen(chess.START)?
+    let b = Brain.new()
     for i in 0..12u64 {
-        let .Some(m) = reply(pos, 1, seed * 7 + i) else { return }
+        let .Some(m) = reply(mut b, pos, 1, seed * 7 + i) else { return }
         assert chess.legal_moves(pos).contains(m)
         pos = chess.apply(pos, m)
     }
+}
+
+test "studying goes one step further each time, and only remembers the position it studied" {
+    let pos = chess.parse_fen("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3")?
+    let memory: Vec<u64> = Vec.filled(MEMORY, 0)
+    assert studied(pos, memory).is_none()
+    for depth in 3..7u64 {
+        let b = Brain.recall(memory)
+        assert study(mut b, pos, 3, mut memory).depth == depth
+        b.keep(mut memory)
+    }
+    let .Some(found) = studied(pos, memory) else { fail chess.BadFen { why: "nothing was remembered" } }
+    assert found.depth == 6 && found.scores[6] == found.score
+    let .Some(m) = found.best else { fail chess.BadFen { why: "no move was remembered" } }
+    assert chess.legal_moves(pos).contains(m)
+    assert studied(chess.apply(pos, m), memory).is_none()
 }

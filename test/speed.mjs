@@ -11,8 +11,20 @@ const time = (name, limits, run) => {
   ok(`${name}: usually ${f(mid)} ms, slowest ${f(ms.at(-1))} ms (limits: ${limits[0]} usually, ${limits[1]} for 95%)`, mid <= limits[0] && slow <= limits[1])
 }
 time('lists the legal moves', [5, 15], p => ask('view', p.fen))
-time('judges a move', [55, 180], p => ask('judge', p.fen, p.move))
-time('finds a hint', [130, 400], p => ask('hint', p.fen))
+time('judges a move', [35, 100], p => ask('judge', p.fen, p.move))
+// What the page does: it studies the position while the player thinks, one step at a time.
+const lent = await coach(true), steps = [], verdicts = [], hints = []
+for (const p of POSITIONS.slice(0, 120)) {
+  for (let i = 0; i < 4; i++) { const t = performance.now(); if (i) lent('study', p.fen); else lent.study(p.fen, 1); steps.push(performance.now() - t) }
+  let t = performance.now(); lent('judge', p.fen, p.move); verdicts.push(performance.now() - t)
+  t = performance.now(); lent('hint', p.fen); hints.push(performance.now() - t)
+}
+for (const [name, all, limits] of [['studies one step further', steps, [25, 150]], ['judges a move it studied', verdicts, [45, 160]], ['has a hint it studied', hints, [10, 20]]]) {
+  all.sort((a, b) => a - b)
+  const usual = all[all.length >> 1], slow = all[Math.floor(all.length * .95)]
+  ok(`${name}: usually ${usual.toFixed(1)} ms, slowest ${Math.round(all.at(-1))} ms (limits: ${limits[0]} usually, ${limits[1]} for 95%)`, usual <= limits[0] && slow <= limits[1])
+}
+time('finds a hint', [100, 300], p => ask('hint', p.fen))
 time('replies on Easy', [5, 20], p => ask('reply', p.fen, 1, 7))
 time('replies on Medium', [8, 40], p => ask('reply', p.fen, 2, 7))
 time('replies on Hard', [15, 70], p => ask('reply', p.fen, 3, 7))

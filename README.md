@@ -40,16 +40,19 @@ Install in the browser's menu. New versions download in the background and appea
 
 ## How it judges a move
 
-The engine looks at least 6 half-moves ahead, and up to 12 in simple positions. It goes further still where there are
-captures and checks. The values it gives pieces and squares were fitted to Stockfish's opinion of 92,000 positions. It compares your move with the
-best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both pause the game.
+The coach thinks while you do. It looks 6 half-moves ahead at once, then keeps going one step at a time until a step
+takes too long, which on an ordinary computer is usually about 10. It goes further still where there are captures and
+checks. The values it gives pieces and squares were fitted to Stockfish's opinion of 92,000 positions. It compares
+your move with the best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both
+pause the game.
 
 Reasons are checked on the board: pieces that can be won, forks, pins, threats, protection, open lines and checkmates.
-Before calling a move bad, the coach looks one step deeper to confirm it. When none of those reasons fits a slip, it looks deeper too, then follows the likely line and says what is lost.
-Small losses are worded as "may". If there is still no clear reason, it says so.
+Before calling a move bad, the coach compares two depths, and only finds fault if both agree. When none of those
+reasons fits a slip, it follows the likely line and says what is lost. Small losses are worded as "may". If there is
+still no clear reason, it says so.
 
 It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 54 of 58 moves that lost 2.5
-pawns or more, and on 4 of 102 that were fine. Quiet long-term plans are beyond it.
+pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond it.
 
 ## Written in Blood
 

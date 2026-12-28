@@ -50,15 +50,12 @@ const EXACT: u8 = 1
 const AT_LEAST: u8 = 2
 const AT_MOST: u8 = 3
 
-@derive(Copy)
-priv struct Slot {
-    key: u64 = 0
-    score: i64 = 0
-    best: chess.Move = chess.Move { from: 0, to: 0 }
-    depth: u8 = 0
-    /// One of the meanings above, or 0 for an empty slot.
-    means: u8 = 0
+/// Positions already searched fill two numbers each: the position's hash, then everything else packed together.
+priv fn pack(score: i64, best: chess.Move, depth: u64, means: u8) -> u64 {
+    pack_move(best) | depth << 16 | means.to_u64() << 24 | (score + INFINITE).to_u64() << 32
 }
+priv fn pack_move(m: chess.Move) -> u64 { m.from | m.to << 6 | m.promo.to_u64() << 12 }
+priv fn unpack_move(x: u64) -> chess.Move { chess.Move { from: x & 63, to: x >> 6 & 63, promo: (x >> 12 & 7).to_u8() } }
 
 const SLOTS: u64 = 32768
 const NO_MOVE: chess.Move = chess.Move { from: 0, to: 0 }
@@ -67,7 +64,7 @@ const NO_MOVE: chess.Move = chess.Move { from: 0, to: 0 }
 /// saves most of the work of the later ones.
 pub struct Brain {
     /// Positions already searched, by hash.
-    slots: Vec<Slot>
+    slots: Vec<u64>
     /// The moves still to try at every level, end to end, and how promising each one is.
     moves: Vec<chess.Move>
     keys: Vec<i64>
@@ -81,7 +78,7 @@ pub struct Brain {
 
 pub fn Brain.new() -> Brain {
     Brain {
-        slots: Vec.filled(SLOTS, Slot {}), moves: Vec.with_capacity(1024), keys: Vec.with_capacity(1024)
+        slots: Vec.filled(SLOTS * 2, 0), moves: Vec.with_capacity(1024), keys: Vec.with_capacity(1024)
         killers: Vec.filled(128, NO_MOVE), history: Vec.filled(4096, 0), seen: 0
     }
 }
@@ -154,8 +151,9 @@ priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
     let base = b.moves.len()
     gather(mut b, pos, true, NO_MOVE, 128)
     let end = b.moves.len()
-    if end == base { return best }
-    let check = chess.in_check(pos, pos.white)
+    // Whether the king is attacked is only worked out if a capture is worth trying.
+    let asked = false
+    let check = false
     for i in base..end {
         let m = pick(mut b, i)
         if b.keys[i] == HOPELESS { break }
@@ -164,6 +162,10 @@ priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
         if hope <= alpha {
             if hope > best { best = hope }
             continue
+        }
+        if !asked {
+            asked = true
+            check = chess.in_check(pos, pos.white)
         }
         let next = chess.apply(pos, m)
         if chess.risky(pos, m, check) && chess.in_check(next, pos.white) { continue }
@@ -193,23 +195,23 @@ priv fn from_here(score: i64, ply: i64) -> i64 {
     if score > MATE_ZONE { score + ply } else if score < -MATE_ZONE { score - ply } else { score }
 }
 
-priv fn search(mut b: Brain, pos: chess.Pos, depth: u64, ply: i64, low: i64, high: i64) -> i64 {
+priv fn search(mut b: Brain, pos: chess.Pos, check: bool, depth: u64, ply: i64, low: i64, high: i64) -> i64 {
     b.seen += 1
     if pos.quiet >= 100 { return 0 }
-    let check = chess.in_check(pos, pos.white)
     // Checks are followed one move further, up to a limit.
     if depth == 0 && (!check || ply >= 12) { return settle(mut b, pos, low, high) }
     let left: u64 = if check && ply < 12 { depth } else { depth - 1 }
     let key = chess.hash(pos)
-    let at = key % SLOTS
-    let known = b.slots[at]
+    let at = key % SLOTS * 2
     let first = NO_MOVE
-    if known.means != 0 && known.key == key {
-        first = known.best
+    let known = b.slots[at + 1]
+    if known != 0 && b.slots[at] == key {
+        first = unpack_move(known)
         // Near the fifty-move limit the same position can be worth something else.
-        if known.depth.to_u64() >= depth && pos.quiet < 80 {
-            let s = from_here(known.score, -ply)
-            if known.means == EXACT || (known.means == AT_LEAST && s >= high) || (known.means == AT_MOST && s <= low) { return s }
+        if (known >> 16 & 255) >= depth && pos.quiet < 80 {
+            let means = (known >> 24 & 3).to_u8()
+            let s = from_here((known >> 32).to_i64() - INFINITE, -ply)
+            if means == EXACT || (means == AT_LEAST && s >= high) || (means == AT_MOST && s <= low) { return s }
         }
     }
     // When a side stands so well that it could skip a turn, the position needs no closer look.
@@ -219,20 +221,46 @@ priv fn search(mut b: Brain, pos: chess.Pos, depth: u64, ply: i64, low: i64, hig
     if calm && depth <= 3 && still - SLACK * depth.to_i64() >= high && has_pieces(pos) { return still }
     if !check && depth >= 3 && high < MATE_ZONE && high > -MATE_ZONE && has_pieces(pos) && still >= high {
         let skipped = chess.Pos { white: !pos.white, ep: chess.NONE, ..pos }
-        let s = -search(mut b, skipped, if depth >= 6 { depth - 4 } else { depth - 3 }, ply + 1, -high, 1 - high)
+        let s = -search(mut b, skipped, false, if depth >= 6 { depth - 4 } else { depth - 3 }, ply + 1, -high, 1 - high)
         if s >= high && s < MATE_ZONE { return s }
     }
     let best = -INFINITE
     let choice = NO_MOVE
     let alpha = low
     let base = b.moves.len()
-    gather(mut b, pos, false, first, ply.to_u64())
-    let end = b.moves.len()
-    for i in base..end {
-        let m = pick(mut b, i)
+    // The remembered move often settles the matter, so the others are only listed once they are needed.
+    let i = base
+    let sorted = false
+    if first != NO_MOVE {
+        b.moves.push(first)
+        b.keys.push(INFINITE)
+    } else {
+        gather(mut b, pos, false, first, ply.to_u64())
+    }
+    let listed = first == NO_MOVE
+    while true {
+        if i == b.moves.len() {
+            if listed { break }
+            listed = true
+            gather(mut b, pos, false, first, ply.to_u64())
+            continue
+        }
+        // Once only moves without any merit are left, their order doesn't matter.
+        if !sorted {
+            pick(mut b, i)
+            sorted = b.keys[i] <= 0
+        }
+        let m = b.moves[i]
+        let rank = b.keys[i]
+        i += 1
+        // The remembered move was tried first, and then listed again with the others.
+        let again = listed && first != NO_MOVE
+        if again && m == first { continue }
+        let place = i - base - (if again { 2 } else { 1 })
         let next = chess.apply(pos, m)
         if chess.risky(pos, m, check) && chess.in_check(next, pos.white) { continue }
-        let quiet = best > -INFINITE && !check && b.keys[i] < 8_999 && !chess.in_check(next, next.white)
+        let gives = chess.gives_check(pos, m, next)
+        let quiet = best > -INFINITE && !check && rank < 8_999 && !gives
         // Close to the end, a quiet move can't make up for standing far worse.
         if quiet && calm && depth <= 2 && pos.board[m.to] == 0 && still + HOPE * depth.to_i64() <= alpha {
             best = std.num.max(best, still + HOPE * depth.to_i64())
@@ -240,12 +268,12 @@ priv fn search(mut b: Brain, pos: chess.Pos, depth: u64, ply: i64, low: i64, hig
         }
         // Once there is a good move, the others only have to be shown to be no better.
         // Quiet moves far down the list are rarely best, so they get a shorter look first.
-        if quiet && depth >= 3 && i >= base + LATE {
-            let less: u64 = if depth >= 5 && i >= base + LATER { 2 } else { 1 }
-            if -search(mut b, next, left - less, ply + 1, -alpha - 1, -alpha) <= alpha { continue }
+        if quiet && depth >= 3 && place >= LATE {
+            let less: u64 = if depth >= 5 && place >= LATER { 2 } else { 1 }
+            if -search(mut b, next, gives, left - less, ply + 1, -alpha - 1, -alpha) <= alpha { continue }
         }
-        let s = -search(mut b, next, left, ply + 1, if best == -INFINITE { -high } else { -alpha - 1 }, -alpha)
-        if s > alpha && s < high && best != -INFINITE { s = -search(mut b, next, left, ply + 1, -high, -alpha) }
+        let s = -search(mut b, next, gives, left, ply + 1, if best == -INFINITE { -high } else { -alpha - 1 }, -alpha)
+        if s > alpha && s < high && best != -INFINITE { s = -search(mut b, next, gives, left, ply + 1, -high, -alpha) }
         if s > best {
             best = s
             choice = m
@@ -262,10 +290,8 @@ priv fn search(mut b: Brain, pos: chess.Pos, depth: u64, ply: i64, low: i64, hig
     }
     forget(mut b, base)
     if best == -INFINITE { return if check { ply - MATE } else { 0 } }
-    b.slots[at] = Slot {
-        key, score: from_here(best, ply), best: choice, depth: depth.to_u8()
-        means: if best >= high { AT_LEAST } else if best > low { EXACT } else { AT_MOST }
-    }
+    b.slots[at] = key
+    b.slots[at + 1] = pack(from_here(best, ply), choice, depth, if best >= high { AT_LEAST } else if best > low { EXACT } else { AT_MOST })
     best
 }
 
@@ -276,6 +302,48 @@ pub struct Found {
     pub score: i64
     /// How many half-moves ahead it looked.
     pub depth: u64
+    /// The score at every depth on the way there. Beyond it, the last one is repeated.
+    pub scores: [i64; 32]
+}
+
+/// The engine has no memory of its own between questions, so the page may lend it some: first what it last found
+/// (the position's hash, the move and depth, the score at each depth), then the positions already searched.
+const NOTES: u64 = 34
+pub const MEMORY: u64 = NOTES + SLOTS * 2
+
+pub fn Brain.recall(memory: [u64]) -> Brain {
+    let b = Brain.new()
+    if memory.len() >= MEMORY { for i in 0..SLOTS * 2 { b.slots[i] = memory[NOTES + i] } }
+    b
+}
+
+pub fn Brain.keep(b: Brain, mut memory: [u64]) {
+    if memory.len() >= MEMORY { for i in 0..SLOTS * 2 { memory[NOTES + i] = b.slots[i] } }
+}
+
+/// What was found when this position was studied, if it was.
+pub fn studied(pos: chess.Pos, memory: [u64]) -> Option<Found> {
+    if memory.len() < MEMORY || memory[1] == 0 || memory[0] != chess.hash(pos) { return .None }
+    let scores: [i64; 32] = [0; 32]
+    for d in 0..32u64 { scores[d] = memory[2 + d].to_i64() - INFINITE }
+    .Some(Found { best: .Some(unpack_move(memory[1])), depth: memory[1] >> 16, score: scores[31], scores })
+}
+
+/// Looks one half-move further than the last time this position was studied, or `depth` ahead the first time.
+pub fn study(mut b: Brain, pos: chess.Pos, depth: u64, mut memory: [u64]) -> Found {
+    let known = studied(pos, memory)
+    let found = if known is .Some(k) {
+        if k.score > MATE_ZONE || k.score < -MATE_ZONE || k.depth >= 30 { return k }
+        deepen(mut b, pos, k, k.depth + 1, k.depth + 1, 0)
+    } else { think(mut b, pos, depth) }
+    if found.best is .Some(m) {
+        if memory.len() >= MEMORY {
+            memory[0] = chess.hash(pos)
+            memory[1] = pack_move(m) | found.depth << 16
+            for d in 0..32u64 { memory[2 + d] = (found.scores[d] + INFINITE).to_u64() }
+        }
+    }
+    found
 }
 
 /// Looks `depth` half-moves ahead for the best move.
@@ -284,13 +352,22 @@ pub fn think(mut b: Brain, pos: chess.Pos, depth: u64) -> Found { think_on(mut b
 /// Looks at least `depth` half-moves ahead, and up to `most` as long as it has seen fewer positions than `budget`.
 /// Counting positions rather than time gives the same answer on every computer.
 pub fn think_on(mut b: Brain, pos: chess.Pos, depth: u64, most: u64, budget: u64) -> Found {
+    deepen(mut b, pos, Found { best: .None, score: 0, depth: 0, scores: [0; 32] }, depth, most, budget)
+}
+
+/// Goes on from what is `known`, one half-move deeper at a time.
+priv fn deepen(mut b: Brain, pos: chess.Pos, known: Found, depth: u64, most: u64, budget: u64) -> Found {
     let moves = chess.legal_moves(pos)
-    if moves.is_empty() { return Found { best: .None, score: if chess.in_check(pos, pos.white) { -MATE } else { 0 }, depth } }
-    let best = NO_MOVE
-    let score: i64 = 0
+    if moves.is_empty() {
+        let score = if chess.in_check(pos, pos.white) { -MATE } else { 0 }
+        return Found { best: .None, score, depth, scores: [score; 32] }
+    }
+    let best = known.best ?? NO_MOVE
+    let score = known.score
+    let scores = known.scores
     let reached = depth
     let start = b.seen
-    for d in 1..=most {
+    for d in known.depth + 1..=most {
         if d > depth && b.seen - start > budget { break }
         let alpha = -INFINITE
         let choice = NO_MOVE
@@ -299,8 +376,9 @@ pub fn think_on(mut b: Brain, pos: chess.Pos, depth: u64, most: u64, budget: u64
             let m = pick(mut b, i)
             let next = chess.apply(pos, m)
             if chess.in_check(next, pos.white) { continue }
-            let s = -search(mut b, next, d - 1, 1, if alpha == -INFINITE { -INFINITE } else { -alpha - 1 }, -alpha)
-            if s > alpha && alpha != -INFINITE { s = -search(mut b, next, d - 1, 1, -INFINITE, -alpha) }
+            let gives = chess.gives_check(pos, m, next)
+            let s = -search(mut b, next, gives, d - 1, 1, if alpha == -INFINITE { -INFINITE } else { -alpha - 1 }, -alpha)
+            if s > alpha && alpha != -INFINITE { s = -search(mut b, next, gives, d - 1, 1, -INFINITE, -alpha) }
             if s > alpha {
                 alpha = s
                 choice = m
@@ -309,10 +387,11 @@ pub fn think_on(mut b: Brain, pos: chess.Pos, depth: u64, most: u64, budget: u64
         forget(mut b, 0)
         best = choice
         score = alpha
+        for i in d..32 { scores[i] = alpha }
         reached = std.num.max(depth, d)
         if score > MATE_ZONE { break }
     }
-    Found { best: .Some(best), score, depth: reached }
+    Found { best: .Some(best), score, depth: reached, scores }
 }
 
 /// Turns the opponent's score after a move into the mover's score before it.
@@ -348,21 +427,20 @@ pub fn exchange(pos: chess.Pos, sq: u64) -> i64 {
 
 /// Picks the computer's move. Lower levels look less far ahead and settle for weaker moves.
 /// `seed` varies the choice between moves that are about as good.
-pub fn reply(pos: chess.Pos, level: u64, seed: u64) -> Option<chess.Move> {
+pub fn reply(mut b: Brain, pos: chess.Pos, level: u64, seed: u64) -> Option<chess.Move> {
     // The top level plays the best move it can find, but still varies its first few.
     if level >= 4 && pos.number > 5 {
-        let brain = Brain.new()
-        return think_on(mut brain, pos, 6, 16, 150_000).best
+        return think_on(mut b, pos, 6, 20, 300_000).best
     }
     let depth: u64 = if level <= 1 { 1 } else if level == 2 { 2 } else if level == 3 { 3 } else { 5 }
     let slack: i64 = if level <= 1 { 90 } else if level == 2 { 35 } else { 12 }
     let scored: Vec<(i64, chess.Move)> = []
     let top = -INFINITE
-    let b = Brain.new()
     for m in chess.legal_moves(pos) {
         // Moves too weak to be chosen need no exact score.
         let floor = if top == -INFINITE { -INFINITE } else { top - slack - 1 }
-        let s = -search(mut b, chess.apply(pos, m), depth - 1, 1, -INFINITE, -floor)
+        let next = chess.apply(pos, m)
+        let s = -search(mut b, next, chess.in_check(next, next.white), depth - 1, 1, -INFINITE, -floor)
         scored.push((s, m))
         if s > top { top = s }
     }

@@ -103,7 +103,15 @@ priv fn jumps() -> [u64; 64] {
     } }
     out
 }
+/// Every square in line with each square, and then also those a knight's jump away.
+priv fn lines(knights: bool) -> [u64; 64] {
+    let out: [u64; 64] = if knights { JUMPS } else { [0; 64] }
+    for d in 0..8u64 { for sq in 0..64u64 { out[sq] |= RAYS[d * 64 + sq] } }
+    out
+}
 priv const RAYS: [u64; 512] = rays()
+priv const LINES: [u64; 64] = lines(false)
+priv const REACH: [u64; 64] = lines(true)
 priv const JUMPS: [u64; 64] = jumps()
 @inline
 priv fn men(pos: Pos, white: bool) -> u64 { if white { pos.men[0] } else { pos.men[1] } }
@@ -344,11 +352,17 @@ pub fn pseudo_moves(pos: Pos, captures: bool, mut out: Vec<Move>) {
 pub fn risky(pos: Pos, m: Move, check: bool) -> bool {
     let k = king_square(pos, pos.white)
     if check || k == NONE || m.from == k || m.to == pos.ep { return true }
-    let kf = file_of(k)
-    let kr = rank_of(k)
-    let f = file_of(m.from)
-    let r = rank_of(m.from)
-    kf == f || kr == r || kf + r == f + kr || kf + kr == f + r
+    LINES[k] >> m.from & 1 != 0
+}
+
+/// Whether move `m`, which led from `pos` to `next`, gives check. Most moves can't, which is quick to see.
+@inline
+pub fn gives_check(pos: Pos, m: Move, next: Pos) -> bool {
+    let k = king_square(pos, !pos.white)
+    if k == NONE { return false }
+    let near = REACH[k] >> m.from | REACH[k] >> m.to
+    if near & 1 == 0 && m.from != king_square(pos, pos.white) { return false }
+    attacked(next, k, pos.white)
 }
 
 pub fn legal_moves(pos: Pos) -> Vec<Move> {

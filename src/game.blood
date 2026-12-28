@@ -70,7 +70,8 @@ priv fn play(mut g: Game, m: chess.Move) {
 priv fn computer(mut g: Game) -> str {
     let out = ending(g)
     if out == "" {
-        let .Some(m) = engine.reply(g.pos, g.level, g.seed + g.before.len()) else { return "" }
+        let brain = engine.Brain.new()
+        let .Some(m) = engine.reply(mut brain, g.pos, g.level, g.seed + g.before.len()) else { return "" }
         out = "\nComputer plays ${chess.san(g.pos, m)}.\n"
         play(mut g, m)
         out.push(draw(g.pos, g.human_white))
@@ -127,7 +128,8 @@ pub fn Game.handle(mut g: Game, line: str) -> str {
     if over(g) { return "The game is over. Type back to try again, or quit.\n" }
     if word == "hint" {
         g.hints += 1
-        let .Some(m) = coach.best(g.pos) else { return "There are no moves left.\n" }
+        let brain = engine.Brain.new()
+        let .Some(m) = coach.best(mut brain, g.pos, .None) else { return "There are no moves left.\n" }
         if g.hints == 1 { return "${coach.nudge(g.pos, m)} Type hint again to see the move.\n" }
         return "${coach.reveal(g.pos, m)}\n"
     }

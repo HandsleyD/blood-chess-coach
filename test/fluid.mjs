@@ -74,6 +74,11 @@ await page.mouse.up()
 ok(`dragging is smooth: ${late} of ${gaps.length} frames late, at most 5%`, late <= .05 * gaps.length)
 await page.waitForFunction(() => !document.getElementById('hint').disabled)
 
+// The coach thinks while the player does, so a hint is ready by the time it's asked for.
+await page.waitForTimeout(1000)
+const nudged = await page.evaluate(async () => { const t = performance.now(); document.getElementById('hint').click(); while (!/A nudge/.test(document.getElementById('head').innerText)) await new Promise(r => setTimeout(r, 1)); return performance.now() - t })
+ok(`a hint is there ${f(nudged)} ms after the tap, at most 100`, nudged <= 100)
+
 // The endgame tab works out a whole ending before it starts.
 const opened = await page.evaluate(async () => { const t = performance.now(); document.getElementById('to-end').click(); while (!/best play/.test(document.getElementById('key').innerText)) await new Promise(r => setTimeout(r, 5)); return performance.now() - t })
 ok(`an endgame lesson is ready ${f(opened)} ms after the tap, at most 400`, opened <= 400)

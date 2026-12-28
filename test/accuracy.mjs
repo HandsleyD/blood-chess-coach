@@ -31,9 +31,9 @@ if (isMainThread) {
   ok(`suggests the same move as Stockfish: ${share(agree, rows)}, at least 40%`, agree.length >= .4 * rows.length)
   ok(`solves its own puzzles: ${share(right, solved)}, at least 95%`, right.length >= .95 * solved.length)
 } else {
-  const ask = await coach(), {part, N} = workerData, mine = (_, i) => i % N === part
+  const ask = await coach(true), {part, N} = workerData, mine = (_, i) => i % N === part
   parentPort.postMessage({
-    rows: POSITIONS.filter(mine).map(p => { const a = ask('judge', p.fen, p.move); return {...p, bad: a.bad, rating: a.rating, choice: a.best, text: a.text} }),
-    solved: PUZZLES.filter(mine).map(p => { const got = ask('hint', p.fen).squares; return {id: p.id, got, right: got === p.line[0]} }),
+    rows: POSITIONS.filter(mine).map(p => { ask.study(p.fen, 9); const a = ask('judge', p.fen, p.move); return {...p, bad: a.bad, rating: a.rating, choice: a.best, text: a.text} }),
+    solved: PUZZLES.filter(mine).map(p => { ask.study(p.fen, 9); const got = ask('hint', p.fen).squares; return {id: p.id, got, right: got === p.line[0]} }),
   })
 }
