@@ -129,7 +129,12 @@ const parts = {
   },
   async openings() {
     const p = await open()
-    const learn = async id => { await p.click('#learn'); await p.click(`#book [data-id=${id}]`) }
+    const learn = async id => { await p.click('#learn'); await p.click(`#book details:has([data-id=${id}]) summary`); await p.click(`#book [data-id=${id}]`) }
+    await p.click('#learn')
+    ok('every opening is on the list once', await p.evaluate(() => { const ids = [...document.querySelectorAll('#book [data-id]')].map(b => b.dataset.id); return ids.length === OPENINGS.length && new Set(ids).size === ids.length }))
+    await p.click('#book summary >> text=against c4'); await p.click('#book [data-id=reversed-sicilian]'); await says(p, 'Play e5')
+    ok('an opening for Black starts with the computer\'s move', await has(p, 'c4') && await p.locator('.sq').first().getAttribute('data-s') === 'h1')
+    await p.selectOption('#side', 'w'); await p.click('#new'); await says(p, 'Your move first')
     await learn('italian'); await says(p, 'Play e4')
     await move(p, 'e2e4'); await says(p, 'Play Nf3')
     await move(p, 'b1c3'); await says(p, 'leaves the opening')
@@ -201,6 +206,52 @@ const parts = {
     const q = await open(PHONE)
     await q.tap('[data-s=e2]'); await q.tap('[data-s=e4]'); await says(q, 'Black played'); await q.tap('#review'); await says(q, 'in review')
     ok('the review fits a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
+  },
+  async endgames() {
+    const p = await open()
+    await move(p, 'e2e4'); await says(p, 'Black played')
+    await p.click('#to-end'); await says(p, 'Checkmate takes 2 moves')
+    await move(p, 'b7e7'); await says(p, 'would have been 1 move faster')
+    await p.reload(); await says(p, 'Checkmate takes 2 moves')
+    const all = await p.evaluate(() => ENDGAMES)
+    ok('every lesson is listed', await p.locator('#course button').count() === all.length)
+    await move(p, 'b7g7').catch(() => {}); await says(p, 'can simply take your queen'); await says(p, 'Your move is back')
+    ok('a move that throws the win away is put back', await has(p, 'b7'))
+    await move(p, 'f5g6'); await says(p, 'Checkmate takes 1 move '); ok('best play is recognised', /^Best: Kg6/.test(await p.innerText('#head')))
+    await p.keyboard.press('Escape')
+    const mate = await p.evaluate(() => document.querySelector('[data-s=f8] svg') ? 'b7f7' : 'b7g7')
+    await move(p, mate); await says(p, 'nothing is faster')
+    ok('finishing a lesson counts', /^1 of/.test(await p.innerText('#tally')))
+    await p.click('#next'); await says(p, 'The whole job|the whole job')
+    // Plays a lesson with nothing but hints.
+    const by_hints = async id => {
+      await p.click(`#course [data-id=${id}]`); await p.waitForFunction(id => document.querySelector('#course [aria-current]').dataset.id === id && !document.getElementById('hint').disabled, id)
+      for (let n = 0; n < 45 && await p.isHidden('#solved'); n++) {
+        await p.click('#hint'); await says(p, 'Look at your'); await p.click('#hint'); await says(p, 'Here is the move')
+        const san = (await p.innerText('#say')).match(/^Play (\S+)\. /)[1]
+        const m = await p.evaluate(async () => { const d = document.querySelector('#arrows path').getAttribute('d').match(/[\d.]+/g).map(Number), flip = document.querySelector('.sq').dataset.s === 'h1'
+          const paths = [...document.querySelectorAll('#arrows path')].map(x => x.getAttribute('d').match(/-?[\d.]+/g).map(Number)), [x, y, u, v] = paths[0], tip = paths[2], len = Math.hypot(u - x, v - y)
+          const name = (a, b) => 'abcdefgh'[flip ? 7 - Math.floor(a) : Math.floor(a)] + (flip ? Math.floor(b) + 1 : 8 - Math.floor(b))
+          return name(x - (u - x) / len * .3, y - (v - y) / len * .3) + name(tip[0] + (u - x) / len * .08, tip[1] + (v - y) / len * .08) })
+        await move(p, m + (/=Q/.test(san) ? 'q' : ''))
+        await p.waitForFunction(() => !document.getElementById('hint').disabled || !document.getElementById('solved').hidden)
+      }
+      return p.innerText('#coach')
+    }
+    ok('hints lead to checkmate with a rook', /Checkmate!/.test(await by_hints('end-rook-finish')))
+    ok('hints lead to a new queen', /Your pawn made it/.test(await by_hints('end-opposition')))
+    ok('hints lead to a draw as Black', /You saved it/.test(await by_hints('end-corner')))
+    ok('but being shown a move does not count', /^1 of/.test(await p.innerText('#tally')))
+    await p.click('#course [data-id=end-hold]'); await says(p, 'Your aim is a draw'); await move(p, 'e6e7'); await says(p, 'Your move is back')
+    ok('a lost draw says why', /White answers/.test(await p.innerText('#say')))
+    await p.reload(); await says(p, 'Your aim is a draw')
+    ok('the lesson and progress survive a reload', /^1 of/.test(await p.innerText('#tally')))
+    await p.click('#to-puzzles'); await says(p, 'your move'); await p.click('#to-end'); await says(p, 'Your aim is a draw'); await p.click('#to-play'); await says(p, 'Carry on')
+    ok('the game is still there afterwards', /e4/.test(await p.innerText('#moves')))
+    const q = await open(PHONE)
+    await q.setViewportSize({width: 360, height: 740}); await q.tap('#to-end'); await says(q, 'Checkmate takes 2')
+    ok('the lessons fit a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
   async puzzles() {

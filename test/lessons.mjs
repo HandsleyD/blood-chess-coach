@@ -25,5 +25,26 @@ for (const o of OPENINGS) {
   if (!why && fen.split(' ')[1] !== o.side) why = 'must stop on the player\'s turn'
   if (why) { bad++; console.log(o.id, why) }
 }
-console.log(`${PUZZLES.length} puzzles, ${OPENINGS.length} openings, ${bad} bad`)
+// Endgame lessons: winnable or drawn as they claim, and won or held when both sides play their best.
+const ENDGAMES = load('endgames.js', 'ENDGAMES'), ENDING = load('endgames.js', 'ENDING'), tables = {}
+for (const l of ENDGAMES) {
+  const table = tables[l.kind] ??= ask('table', l.kind).table, win = l.aim === 'win', start = ENDING.value(table, l.fen)
+  let fen = l.fen, why = win === start > 0 ? '' : 'has the wrong result', status = 'playing'
+  const seen = [fen], play = m => { const r = ask('play', fen, m.squares); fen = r.fen; status = ask('view', fen, ...seen).status; seen.push(fen) }
+  const worth = m => ENDING.after(table, fen, m.squares), queen = m => m.squares.endsWith('q')
+  for (let n = 0; !why && n < 80 && status === 'playing'; n++) {
+    const moves = ask('view', fen).moves, own = n % 2 === 0
+    if (win && own) {
+      if (moves.some(queen)) { if (n + 1 !== start) why = `took ${n + 1} half-moves, not ${start}`; break }
+      play(moves.filter(m => !m.squares[4] && worth(m)).sort((a, b) => worth(a) - worth(b))[0])
+      if (l.kind !== 'p' && status === 'checkmate' && n + 2 !== start) why = `took ${n + 1} half-moves, not ${start - 1}`
+    } else if (win) play(ENDING.stubborn(table, fen, moves)[0])
+    else if (own) { const good = moves.filter(m => !worth(m)); if (good.length) play(good[n % good.length]); else why = 'cannot be held' }
+    else play(await ENDING.trickiest(table, fen, moves, async m => { const next = ask('play', fen, m.squares).fen; return {fen: next, moves: ask('view', next).moves} }, seen))
+  }
+  if (!why && win && l.kind !== 'p' && status !== 'checkmate') why = `ended in ${status}`
+  if (process.argv[2]) console.log(l.id, start, seen.length - 1, 'half-moves', status)
+  if (why) { bad++; console.log(l.id, why) }
+}
+console.log(`${PUZZLES.length} puzzles, ${OPENINGS.length} openings, ${ENDGAMES.length} endgame lessons, ${bad} bad`)
 process.exitCode = bad ? 1 : 0

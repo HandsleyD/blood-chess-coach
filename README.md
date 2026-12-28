@@ -17,8 +17,8 @@ You might want to take that back. Type y to try again, n to play on, or hint to 
 Open `web/index.html`. It needs no install and works from disk. You can click, drag, tap or use the arrow keys and
 Enter. The game is saved in your browser.
 
-**Learn an opening** appears at the start of a game. It teaches ten openings, five for each colour, with the reason for
-every move. If you leave the line, it offers to take you back. At the end you can play it again from memory.
+**Learn an opening** appears at the start of a game. It teaches 60 openings, 29 for White and 31 for Black, with the
+reason for every move. Stockfish checked every line, and the risky gambits say so. If you leave the line, it offers to take you back. At the end you can play it again from memory.
 
 **Review game** goes back over your moves, during or after a game. A graph shows who was ahead, and the key moments list
 your costliest moves with better ones. You can try again from any point, and the full game stays available until you start
@@ -31,6 +31,10 @@ wrong try or a hint starts it over.
 **Puzzles** has 57 positions: checkmate in one, checkmate in two, and winning material. They come from
 computer-played games, and Stockfish checked that each has one clearly best answer. A wrong move goes back with a
 comment. Seeing the answer means the puzzle doesn't count as solved until you do it unaided.
+
+**Endgames** has 11 lessons: checkmate with a queen or a rook, turning a pawn into a queen, and holding a draw against
+one. The computer defends as well as possible. Blood works out each of these endings completely, so the verdicts are
+exact: the page says how many moves are left, and puts back any move that throws the result away.
 
 After changing the Blood code, run `./build-web.sh` to rebuild `web/coach-wasm.js`. That needs `wasm-ld`, which comes
 with LLVM's `lld`.
@@ -72,12 +76,14 @@ pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond 
 | `src/chess.blood` | Rules, legal moves, FEN and move notation |
 | `src/engine.blood` | Scores positions and picks the computer's moves |
 | `src/coach.blood` | Rates and explains moves |
+| `src/endgame.blood` | Works out simple endings completely |
 | `src/game.blood` | A game as text in, text out |
 | `src/main.blood` | The terminal program |
 | `src/web.blood` | What the browser can ask the coach |
 | `web/index.html` | The browser board |
 | `web/puzzles.js` | The puzzles |
 | `web/openings.js` | The openings and their explanations |
+| `web/endgames.js` | The endgame lessons |
 | `test.sh`, `test/` | All the tests, described below |
 
 ## Tests
@@ -87,9 +93,9 @@ pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond 
 | Test | What it checks |
 |---|---|
 | `blood test --release` | The rules, against [published move counts](https://www.chessprogramming.org/Perft_Results), and the advice |
-| `node test/lessons.mjs` | Every puzzle and opening is legal and complete |
+| `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
-| `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, review, practice, puzzles and saved games |
+| `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, endgames, review, practice, puzzles and saved games |
 | `node test/speed.mjs` | How long the engine takes. Run it with nothing else running |
 | `node test/fluid.mjs` | How fast the page responds and how smoothly it moves. Run it on its own too |
 

@@ -7,7 +7,10 @@
 ///   weigh                                      -> the score for the side to move
 ///   hint                                       -> a nudge, and the move itself
 ///   explain  a move                            -> a nudge towards it, and what it achieves
+///   lesson  a move                             -> what it does in a simple ending, or how it goes wrong
 ///   reply  a level, then a seed                -> the computer's move
+///
+/// The one question without a position is `table`, then q, r or p: a whole ending (see `endgame.table`).
 namespace web
 
 @derive(std.Json)
@@ -39,6 +42,12 @@ pub struct Weighed { pub score: i64 }
 pub struct Hinted { pub squares: str, pub nudge: str, pub answer: str }
 
 @derive(std.Json)
+pub struct Taught { pub idea: str, pub fault: str }
+
+@derive(std.Json)
+pub struct Table { pub table: str }
+
+@derive(std.Json)
 pub struct Failed { pub error: str }
 
 priv fn choice(pos: chess.Pos, m: chess.Move) -> Choice {
@@ -52,6 +61,10 @@ priv fn refuse(why: str) -> str { std.json.encode(Failed { error: why.clone() })
 pub fn answer(question: str) -> str {
     let lines = question.split("\n")
     if lines.len() < 2 { return refuse("incomplete question") }
+    if lines[0] == "table" {
+        let kind = if lines[1] == "q" { chess.QUEEN } else if lines[1] == "r" { chess.ROOK } else { chess.PAWN }
+        return std.json.encode(Table { table: endgame.written(endgame.table(kind)) })
+    }
     let pos = try { chess.parse_fen(lines[1])? } catch { chess.BadFen { why } => { return refuse(why) } }
     let word = lines[0].clone()
     if word == "view" {
@@ -90,6 +103,7 @@ pub fn answer(question: str) -> str {
             squares: chess.coordinates(m), nudge: coach.nudge(pos, m), answer: coach.praise(pos, m)
         })
     }
+    if word == "lesson" { return std.json.encode(Taught { idea: endgame.idea(pos, m), fault: endgame.fault(pos, m) }) }
     if word == "judge" {
         let a = coach.judge(pos, m)
         let rating = match a.rating {

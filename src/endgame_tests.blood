@@ -1,0 +1,31 @@
+namespace endgame
+
+priv fn longest(known: Vec<u8>) -> u8 {
+    let n: u8 = 0
+    for v in known { if v > n { n = v } }
+    n
+}
+
+test "the longest wins are as long as the textbooks say" {
+    // Checkmate in 10 with a queen and in 16 with a rook, after a move by Black.
+    assert longest(table(chess.QUEEN)) == 21
+    assert longest(table(chess.ROOK)) == 33
+}
+
+test "ideas in simple endings are recognised" {
+    let kings = chess.parse_fen("8/8/4k3/8/4K3/8/4P3/8 w - - 0 1")?
+    let .Some(m) = chess.find_move(kings, "e3") else { fail NotFound {} }
+    assert idea(kings, m).contains("opposition")
+    let rook = chess.parse_fen("8/8/8/4k3/8/8/8/K6R w - - 0 1")?
+    let .Some(r) = chess.find_move(rook, "Rh4") else { fail NotFound {} }
+    assert idea(rook, r).contains("cuts the other king down")
+}
+
+test "stalemate and a hanging queen are explained" {
+    let pos = chess.parse_fen("k7/8/1K6/8/8/8/8/2Q5 w - - 0 1")?
+    let .Some(m) = chess.find_move(pos, "Qc7") else { fail NotFound {} }
+    assert fault(pos, m).contains("stalemate")
+    let loose = chess.parse_fen("4k3/8/8/8/8/8/8/3QK3 w - - 0 1")?
+    let .Some(n) = chess.find_move(loose, "Qd7+") else { fail NotFound {} }
+    assert fault(loose, n).contains("take your queen")
+}

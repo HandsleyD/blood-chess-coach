@@ -1,0 +1,213 @@
+/// Endings of king and one piece against a bare king, worked out completely, and the ideas behind
+/// moves in them. White always has the extra piece.
+namespace endgame
+
+const BLACK: u64 = 262_144
+const ALL: u64 = 524_288
+
+/// Where a position stands in a table: who moves, White's king, Black's king, the piece.
+priv fn index(white: bool, wk: u64, bk: u64, p: u64) -> u64 {
+    (if white { 0 } else { BLACK }) + wk * 4096 + bk * 64 + p
+}
+
+priv fn apart(a: u64, b: u64) -> i64 {
+    let f = chess.file_of(a).to_i64() - chess.file_of(b).to_i64()
+    let r = chess.rank_of(a).to_i64() - chess.rank_of(b).to_i64()
+    std.num.max(if f < 0 { -f } else { f }, if r < 0 { -r } else { r })
+}
+
+/// Whether White's piece on `p` attacks `to`, with `one` and `two` in the way.
+priv fn hits(kind: u8, p: u64, to: u64, one: u64, two: u64) -> bool {
+    if p == to { return false }
+    let df = chess.file_of(to).to_i64() - chess.file_of(p).to_i64()
+    let dr = chess.rank_of(to).to_i64() - chess.rank_of(p).to_i64()
+    if kind == chess.PAWN { return dr == 1 && (df == 1 || df == -1) }
+    let straight = df == 0 || dr == 0
+    if !straight && (kind == chess.ROOK || (df != dr && df != -dr)) { return false }
+    let sf: i64 = if df > 0 { 1 } else if df < 0 { -1 } else { 0 }
+    let sr: i64 = if dr > 0 { 1 } else if dr < 0 { -1 } else { 0 }
+    let at = chess.step(p, sf, sr)
+    while at != to {
+        if at == one || at == two { return false }
+        at = chess.step(at, sf, sr)
+    }
+    true
+}
+
+priv fn possible(kind: u8, white: bool, wk: u64, bk: u64, p: u64) -> bool {
+    if wk == p || bk == p || apart(wk, bk) <= 1 { return false }
+    if kind == chess.PAWN && (chess.rank_of(p) == 0 || chess.rank_of(p) == 7) { return false }
+    !white || !hits(kind, p, bk, wk, wk)
+}
+
+/// Whether Black, to move, has only moves into positions already known to be won for White.
+priv fn no_escape(kind: u8, known: Vec<u8>, wk: u64, bk: u64, p: u64) -> bool {
+    let any = false
+    for d in 0..8u64 {
+        let to = chess.step(bk, chess.step_f(d), chess.step_r(d))
+        if to == chess.NONE || apart(wk, to) <= 1 { continue }
+        if to == p { return false }
+        if hits(kind, p, to, wk, wk) { continue }
+        any = true
+        if known[index(true, wk, to, p)] == 0 { return false }
+    }
+    any || hits(kind, p, bk, wk, wk)
+}
+
+/// The squares White's piece could have come from.
+priv fn origins(kind: u8, wk: u64, bk: u64, p: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if kind == chess.PAWN {
+        if p >= 16 && p - 8 != wk && p - 8 != bk {
+            out.push(p - 8)
+            if chess.rank_of(p) == 3 { out.push(p - 16) }
+        }
+        return out
+    }
+    for from in 0..64u64 { if from != wk && from != bk && hits(kind, p, from, wk, bk) { out.push(from) } }
+    out
+}
+
+/// Works out an ending by going backwards from its end. Each entry is 0 if White cannot win, and
+/// otherwise grows with the half-moves left: until checkmate for a queen or rook (1 is checkmate), and
+/// until a pawn safely becomes a queen or rook (1 is doing so now).
+pub fn table(kind: u8) -> Vec<u8> {
+    let known: Vec<u8> = Vec.filled(ALL, 0)
+    // The latest positions found, with Black and with White to move.
+    let blacks: Vec<u64> = []
+    let whites: Vec<u64> = []
+    let n: u8 = 1
+    if kind == chess.PAWN {
+        let queen = table(chess.QUEEN)
+        let rook = table(chess.ROOK)
+        for wk in 0..64u64 { for bk in 0..64u64 { for p in 48..56u64 {
+            if !possible(kind, true, wk, bk, p) || p + 8 == wk || p + 8 == bk { continue }
+            let after = index(false, wk, bk, p + 8)
+            if queen[after] == 0 && rook[after] == 0 { continue }
+            known[index(true, wk, bk, p)] = 1
+            whites.push(index(true, wk, bk, p))
+        } } }
+    } else {
+        for wk in 0..64u64 { for bk in 0..64u64 { for p in 0..64u64 {
+            // Nothing is known yet, so only checkmates pass.
+            if !possible(kind, false, wk, bk, p) || !no_escape(kind, known, wk, bk, p) { continue }
+            blacks.push(index(false, wk, bk, p))
+        } } }
+        for i in blacks { known[i] = 1 }
+    }
+    while !blacks.is_empty() || !whites.is_empty() {
+        n += 1
+        if whites.is_empty() {
+            for i in blacks {
+                let wk = (i - BLACK) / 4096
+                let bk = i / 64 % 64
+                let p = i % 64
+                for d in 0..8u64 {
+                    let from = chess.step(wk, chess.step_f(d), chess.step_r(d))
+                    if from == chess.NONE || !possible(kind, true, from, bk, p) { continue }
+                    let j = index(true, from, bk, p)
+                    if known[j] == 0 {
+                        known[j] = n
+                        whites.push(j)
+                    }
+                }
+                for from in origins(kind, wk, bk, p) {
+                    if !possible(kind, true, wk, bk, from) { continue }
+                    let j = index(true, wk, bk, from)
+                    if known[j] == 0 {
+                        known[j] = n
+                        whites.push(j)
+                    }
+                }
+            }
+            blacks.clear()
+        } else {
+            for i in whites {
+                let wk = i / 4096
+                let bk = i / 64 % 64
+                let p = i % 64
+                for d in 0..8u64 {
+                    let from = chess.step(bk, chess.step_f(d), chess.step_r(d))
+                    if from == chess.NONE || !possible(kind, false, wk, from, p) { continue }
+                    let j = index(false, wk, from, p)
+                    if known[j] == 0 && no_escape(kind, known, wk, from, p) {
+                        known[j] = n
+                        blacks.push(j)
+                    }
+                }
+            }
+            whites.clear()
+        }
+    }
+    known
+}
+
+/// A table as text, one character for each entry, starting from `#` for 0.
+pub fn written(known: Vec<u8>) -> str {
+    let out = std.bytes.Bytes.with_capacity(known.len())
+    for v in known { out.push_byte(v + 35) }
+    out.to_str() ?? ""
+}
+
+/// How many squares a king can wander over without stepping into an attack.
+pub fn space(pos: chess.Pos, white: bool) -> u64 {
+    let seen: [bool; 64] = [false; 64]
+    let todo: Vec<u64> = [chess.king_square(pos, white)]
+    let n: u64 = 0
+    seen[todo[0]] = true
+    while n < todo.len() {
+        let at = todo[n]
+        n += 1
+        for d in 0..8u64 {
+            let to = chess.step(at, chess.step_f(d), chess.step_r(d))
+            if to == chess.NONE || seen[to] || chess.is_side(pos.board[to], white) || chess.attacked(pos, to, !white) { continue }
+            seen[to] = true
+            todo.push(to)
+        }
+    }
+    n
+}
+
+/// What a move does in a simple ending, as a sentence.
+pub fn idea(pos: chess.Pos, m: chess.Move) -> str {
+    let next = chess.apply(pos, m)
+    let k = chess.kind(pos.board[m.from])
+    if m.promo != 0 { return "The pawn becomes a ${coach.name(m.promo)}." }
+    let mine = chess.king_square(next, pos.white)
+    let theirs = chess.king_square(next, !pos.white)
+    let pawn = chess.NONE
+    for sq in 0..64u64 { if chess.kind(pos.board[sq]) == chess.PAWN { pawn = sq } }
+    if chess.is_capture(pos, m) { return "It takes the ${coach.name(pos.board[m.to])}." }
+    if chess.legal_moves(next).is_empty() && chess.in_check(next, next.white) { return "It's checkmate." }
+    if pawn != chess.NONE {
+        let facing = (chess.file_of(mine) == chess.file_of(theirs) || chess.rank_of(mine) == chess.rank_of(theirs)) && apart(mine, theirs) == 2
+        if facing { return "The kings now face each other, and it's the other side's turn. That's called the opposition: their king can't come any closer." }
+        if k == chess.PAWN { return "It takes the pawn a step closer to becoming a queen." }
+        if chess.file_of(mine) == chess.file_of(pawn) && (if chess.is_white(pos.board[pawn]) { mine > pawn } else { mine < pawn }) {
+            return "It keeps your king in front of the pawn."
+        }
+        return ""
+    }
+    let was = space(pos, !pos.white)
+    let left = space(next, !pos.white)
+    if left < was {
+        return "It cuts the other king down from $was squares to $left."
+    }
+    if k == chess.KING && apart(m.to, theirs) < apart(m.from, theirs) { return "It brings your king closer to help." }
+    if left == was && !chess.in_check(next, next.white) { return "It keeps the king shut in, and makes it move." }
+    ""
+}
+
+/// Why a move throws the result away, or "" when nothing on the board shows it.
+pub fn fault(pos: chess.Pos, m: chess.Move) -> str {
+    let next = chess.apply(pos, m)
+    if chess.legal_moves(next).is_empty() && !chess.in_check(next, next.white) {
+        return "That's stalemate: the other king isn't in check but has no move, so it's a draw."
+    }
+    for sq in 0..64u64 {
+        if chess.is_side(next.board[sq], pos.white) && engine.exchange(next, sq) > 0 {
+            return "The other side can simply take your ${coach.name(next.board[sq])}."
+        }
+    }
+    ""
+}

@@ -10,9 +10,8 @@ export const coach = async () => {
   const bytes = Buffer.from(load(process.env.COACH_WASM || 'coach-wasm.js', 'COACH_WASM'), 'base64')
   const {instance: {exports: e}} = await WebAssembly.instantiate(bytes, {})
   e.__wasm_call_ctors?.()
-  const ROOM = 65536
   const ask = (...lines) => {
-    const q = new TextEncoder().encode(lines.join('\n')), p = e.blood_alloc(q.length, 16) >>> 0, out = e.blood_alloc(ROOM, 16) >>> 0
+    const q = new TextEncoder().encode(lines.join('\n')), ROOM = lines[0] === 'table' ? 1 << 20 : 65536, p = e.blood_alloc(q.length, 16) >>> 0, out = e.blood_alloc(ROOM, 16) >>> 0
     new Uint8Array(e.memory.buffer, p, q.length).set(q)
     const n = e.coach_ask(p, q.length, out, ROOM) >>> 0
     const answer = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, out, n)))
