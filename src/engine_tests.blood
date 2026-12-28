@@ -1,5 +1,7 @@
 namespace engine
 
+priv fn worth_now(pos: chess.Pos) -> i64 { glance(pos) + judge(pos) }
+
 priv fn best(fen: str, depth: u64) -> str fails { chess.BadFen } {
     let pos = chess.parse_fen(fen)?
     let b = Brain.new()
@@ -8,10 +10,10 @@ priv fn best(fen: str, depth: u64) -> str fails { chess.BadFen } {
 }
 
 test "the start is about level, and scores mirror" {
-    assert evaluate(chess.parse_fen(chess.START)?) == TURN
+    assert worth_now(chess.parse_fen(chess.START)?) == TURN
     let white = chess.parse_fen("4k3/8/8/3N4/8/8/8/4K3 w - - 0 1")?
     let black = chess.parse_fen("4k3/8/8/8/3n4/8/8/4K3 b - - 0 1")?
-    assert evaluate(white) == evaluate(black)
+    assert worth_now(white) == worth_now(black)
 }
 
 test "finds checkmate" {
@@ -73,4 +75,29 @@ test "a search that runs out of time keeps the last depth it finished" {
     let c = Brain.new()
     let fresh = blank()
     assert think(mut c, mut fresh, pos, cut.depth).score == cut.score
+}
+
+test "judges what pieces and squares alone don't show" {
+    // Each pair has the same pieces, with the better one for White first.
+    let pairs = [
+        ("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", "6k1/5ppp/8/8/8/8/5PPP/5RK1 w - - 0 1", Aspect.Files)
+        ("4k3/8/8/3P4/8/8/8/4K3 w - - 0 1", "4k3/3p4/8/3P4/8/8/8/4K3 w - - 0 1", Aspect.Passed)
+        ("4k3/8/8/8/8/8/3PP3/4K3 w - - 0 1", "4k3/8/8/8/3P4/8/3P4/4K3 w - - 0 1", Aspect.Pawns)
+        ("r2q1rk1/8/8/8/8/8/5PPP/3Q1RK1 w - - 0 1", "r2q1rk1/8/8/8/8/5P1P/8/3Q1RK1 w - - 0 1", Aspect.King)
+        ("4k3/8/8/8/4N3/8/8/4K3 w - - 0 1", "4k3/8/8/8/8/8/8/N3K3 w - - 0 1", Aspect.Freedom)
+    ]
+    for (good, bad, a) in pairs { assert aspect(chess.parse_fen(good)?, true, a) > aspect(chess.parse_fen(bad)?, true, a) }
+}
+
+test "a judgement is the same for both sides of the board" {
+    let white = chess.parse_fen("r2q1rk1/pp2bppp/2n1pn2/3p4/3P1B2/2PB1N2/P4PPP/R2Q1RK1 w - - 0 12")?
+    let black = chess.parse_fen("r2q1rk1/p4ppp/2pb1n2/3p1b2/3P4/2N1PN2/PP2BPPP/R2Q1RK1 b - - 0 12")?
+    assert judge(white) == judge(black)
+    assert judge(chess.parse_fen(chess.START)?) == 0
+}
+
+test "both bishops count for the side that has them" {
+    let pos = chess.parse_fen("r2q1rk1/p4ppp/2pb1n2/3p1b2/3P4/2N1PN2/PP2BPPP/R2Q1RK1 w - - 0 12")?
+    assert aspect(pos, true, Aspect.Bishops) == 0 && aspect(pos, false, Aspect.Bishops) > 0
+    assert aspect(pos, true, Aspect.Passed) == 0
 }

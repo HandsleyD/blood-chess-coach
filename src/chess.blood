@@ -51,6 +51,8 @@ pub struct Pos {
     pub heavy: i64 = 0
     /// The squares that White's pieces and then Black's stand on, one bit for each.
     pub men: [u64; 2] = [0, 0]
+    /// The same for each kind of piece, of both sides together.
+    pub kinds: [u64; 8] = [0; 8]
 }
 
 pub struct BadFen { pub why: str }
@@ -118,7 +120,7 @@ priv fn near() -> [u64; 64] {
     } }
     out
 }
-priv const NEAR: [u64; 64] = near()
+pub const NEAR: [u64; 64] = near()
 priv const LINES: [u64; 64] = lines(false)
 priv const REACH: [u64; 64] = lines(true)
 priv const JUMPS: [u64; 64] = jumps()
@@ -148,6 +150,7 @@ pub fn hash(pos: Pos) -> u64 {
 
 /// Puts a piece, or 0 for none, on a square.
 @inline
+@overflow(wrap)
 priv fn put(mut pos: Pos, sq: u64, p: u8) {
     let old = pos.board[sq]
     if old != 0 {
@@ -157,6 +160,7 @@ priv fn put(mut pos: Pos, sq: u64, p: u8) {
         pos.ending -= engine.ENDING[i]
         pos.heavy -= engine.HEAVY[(old & 15).to_u64()]
         pos.men[(old >> 3).to_u64()] ^= 1 << sq
+        pos.kinds[(old & 7).to_u64()] ^= 1 << sq
     }
     if p != 0 {
         let i = (p & 15).to_u64() * 64 + sq
@@ -165,6 +169,7 @@ priv fn put(mut pos: Pos, sq: u64, p: u8) {
         pos.ending += engine.ENDING[i]
         pos.heavy += engine.HEAVY[(p & 15).to_u64()]
         pos.men[(p >> 3).to_u64()] ^= 1 << sq
+        pos.kinds[(p & 7).to_u64()] ^= 1 << sq
     }
     pos.board[sq] = p
     if kind(p) == KING { pos.kings[(p >> 3).to_u64()] = sq }
@@ -208,32 +213,54 @@ pub fn attacks(pos: Pos, from: u64, to: u64) -> bool {
 /// Whether any piece of one side attacks `sq`.
 /// The first of some squares that lie in direction `d`. Even directions lead to higher squares.
 @inline
+@overflow(wrap)
 priv fn nearest(squares: u64, d: u64) -> u64 {
     if d & 1 == 0 { squares.trailing_zeros() } else { 63 - squares.leading_zeros() }
 }
 
+@overflow(wrap)
 pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
     let theirs = men(pos, by_white)
-    let near_knights = JUMPS[sq] & theirs
-    while near_knights != 0 {
-        if kind(pos.board[near_knights.trailing_zeros()]) == KNIGHT { return true }
-        near_knights &= near_knights - 1
-    }
-    // Directions 4 to 7 are up-right, down-right, up-left and down-left.
-    let left = stepped(sq, if by_white { 7 } else { 6 })
-    let right = stepped(sq, if by_white { 5 } else { 4 })
-    if left != NONE && pos.board[left] == piece(PAWN, by_white) { return true }
-    if right != NONE && pos.board[right] == piece(PAWN, by_white) { return true }
-    let king = king_square(pos, by_white)
-    if king != NONE && NEAR[sq] >> king & 1 != 0 { return true }
+    if JUMPS[sq] & pos.kinds[2] & theirs != 0 || NEAR[sq] & pos.kinds[6] & theirs != 0 { return true }
+    if pawns_hit(1 << sq, !by_white) & pos.kinds[1] & theirs != 0 { return true }
+    let straight = (pos.kinds[4] | pos.kinds[5]) & theirs
+    let diagonal = (pos.kinds[3] | pos.kinds[5]) & theirs
     let all = pos.men[0] | pos.men[1]
     for d in 0..8u64 {
         let ray = RAYS[d * 64 + sq]
-        if ray & theirs == 0 { continue }
-        let at = nearest(ray & all, d)
-        if theirs >> at & 1 != 0 && slides(kind(pos.board[at]), d) { return true }
+        let sliders = if d < 4 { straight } else { diagonal }
+        if ray & sliders != 0 && sliders >> nearest(ray & all, d) & 1 != 0 { return true }
     }
     false
+}
+
+const NOT_A: u64 = 0xFEFEFEFEFEFEFEFE
+const NOT_H: u64 = 0x7F7F7F7F7F7F7F7F
+/// The squares next to some squares, on the files beside them.
+@inline
+pub fn beside(b: u64) -> u64 { (b & NOT_H) << 1 | (b & NOT_A) >> 1 }
+
+/// The squares that pawns on some squares attack.
+@inline
+pub fn pawns_hit(b: u64, white: bool) -> u64 {
+    if white { beside(b) << 8 } else { beside(b) >> 8 }
+}
+
+/// The squares that a knight, bishop, rook or queen on `sq` attacks.
+@overflow(wrap)
+pub fn sweep(pos: Pos, k: u8, sq: u64) -> u64 {
+    if k == KNIGHT { return JUMPS[sq] }
+    let all = pos.men[0] | pos.men[1]
+    let out: u64 = 0
+    let start: u64 = if k == BISHOP { 4 } else { 0 }
+    let stop: u64 = if k == ROOK { 4 } else { 8 }
+    for d in start..stop {
+        let ray = RAYS[d * 64 + sq]
+        let blocked = ray & all
+        if blocked != 0 { ray ^= RAYS[d * 64 + nearest(blocked, d)] }
+        out |= ray
+    }
+    out
 }
 
 pub fn king_square(pos: Pos, white: bool) -> u64 { if white { pos.kings[0] } else { pos.kings[1] } }
@@ -328,9 +355,15 @@ priv fn castle_moves(pos: Pos, from: u64, mut out: Vec<u64>) {
     }
 }
 
+/// Which moves to list. Promotions count as captures.
+@derive(Copy, Eq)
+pub enum Which { All, Captures, Quiets }
+
 /// Moves that follow how the pieces move, but may leave the king in check.
-/// Promotions count as captures.
-pub fn pseudo_moves(pos: Pos, captures: bool, quiets: bool, mut out: Vec<u64>) {
+@overflow(wrap)
+pub fn pseudo_moves(pos: Pos, which: Which, mut out: Vec<u64>) {
+    let captures = which != Which.Quiets
+    let quiets = which != Which.Captures
     let left = men(pos, pos.white)
     let theirs = men(pos, !pos.white)
     let all = left | theirs
@@ -345,20 +378,11 @@ pub fn pseudo_moves(pos: Pos, captures: bool, quiets: bool, mut out: Vec<u64>) {
             continue
         }
         let open: u64 = 0
-        if k == KNIGHT { open = JUMPS[from] }
-        else if k == KING {
+        if k == KING {
             open = NEAR[from]
             if quiets { castle_moves(pos, from, mut out) }
         } else {
-            let start: u64 = if k == BISHOP { 4 } else { 0 }
-            let stop: u64 = if k == ROOK { 4 } else { 8 }
-            for d in start..stop {
-                let ray = RAYS[d * 64 + from]
-                let blocked = ray & all
-                if !quiets && ray & theirs == 0 { continue }
-                if blocked != 0 { ray ^= RAYS[d * 64 + nearest(blocked, d)] }
-                open |= ray
-            }
+            open = sweep(pos, k, from)
         }
         open &= wanted
         while open != 0 {
@@ -390,7 +414,7 @@ pub fn gives_check(pos: Pos, m: Move, next: Pos) -> bool {
 pub fn legal_moves(pos: Pos) -> Vec<Move> {
     let check = in_check(pos, pos.white)
     let all: Vec<u64> = []
-    pseudo_moves(pos, true, true, mut all)
+    pseudo_moves(pos, Which.All, mut all)
     let out: Vec<Move> = []
     for x in all {
         let m = unpack(x)

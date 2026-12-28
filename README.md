@@ -42,14 +42,20 @@ Install in the browser's menu. New versions download in the background and appea
 
 The coach thinks while you do, for up to 2.5 seconds a move. That is cut into steps of a few milliseconds, so it never
 keeps you waiting. On an ordinary computer it usually looks 10 half-moves ahead within a fifth of a second, and 12 or
-13 if you take your time. It goes further still where there are captures and checks. The values it gives pieces and
-squares were fitted to Stockfish's opinion of 92,000 positions. It compares your move with the best one it found.
-Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both pause the game.
+13 if you take your time. It goes further still where there are captures and checks.
+
+When it judges a position, it counts more than pieces and squares: how freely each piece can move, how safe the kings
+are, passed, doubled and lonely pawns, open files, a pair of bishops, and pieces that hang. What each of these is
+worth was fitted to Stockfish's opinion of 170,000 positions.
+
+It compares your move with the best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a
+blunder. Both pause the game.
 
 Reasons are checked on the board: pieces that can be won, forks, pins, threats, protection, open lines and checkmates.
 Before calling a move bad, the coach compares two depths, and only finds fault if both agree. When none of those
-reasons fits a slip, it follows the likely line and says what is lost. Small losses are worded as "may". If there is
-still no clear reason, it says so.
+reasons fits a slip, it follows the likely line and says what is lost, or what got worse: your king's safety, for
+example, or how freely your pieces can move. Small losses are worded as "may". If there is still no clear reason, it
+says so.
 
 It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 54 of 58 moves that lost 2.5
 pawns or more, and on 4 of 102 that were fine. Quiet long-term plans are beyond it.

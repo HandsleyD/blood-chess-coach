@@ -31,18 +31,212 @@ pub const HEAVY: [i64; 16] = [0, 0, 320, 330, 500, 900, 0, 0, 0, 0, 320, 330, 50
 /// The value of all pieces but pawns and kings at the start of a game.
 const FULL: i64 = 6400
 /// What the right to castle is worth, and having the move.
-const CASTLE: i64 = 43
-const TURN: i64 = 15
+const CASTLE: i64 = 35
+const TURN: i64 = 25
 
-/// The position's score for the side to move, without looking ahead. It slides from the middlegame's values
-/// to the ending's as pieces leave the board.
-pub fn evaluate(pos: chess.Pos) -> i64 {
-    let heavy = std.num.min(pos.heavy, FULL)
+/// The position's score for the side to move, without looking ahead and by its pieces and squares only. It slides
+/// from the middlegame's values to the ending's as pieces leave the board.
+pub fn glance(pos: chess.Pos) -> i64 {
     let middle = pos.middle
     if pos.castle & 3 != 0 { middle += CASTLE }
     if pos.castle & 12 != 0 { middle -= CASTLE }
-    let score = (middle * heavy + pos.ending * (FULL - heavy)) / FULL
-    TURN + (if pos.white { score } else { -score })
+    TURN + blend(pos, middle, pos.ending)
+}
+
+/// The middlegame's and the ending's score for White as one score for the side to move.
+@inline
+priv fn blend(pos: chess.Pos, middle: i64, ending: i64) -> i64 {
+    let heavy = std.num.min(pos.heavy, FULL)
+    let score = (middle * heavy + ending * (FULL - heavy)) / FULL
+    if pos.white { score } else { -score }
+}
+
+/// Where each reason to like a position starts in `scores.REASONS`, with the ending's values `ENDINGS` further on.
+/// For pieces: how many squares they can go to. For kings: how much the other king is under fire.
+const FREEDOM: [u64; 6] = [0, 0, 0, 9, 23, 38]
+const FIRE: u64 = 66
+/// For a passed pawn: its rank, and that again if something stands in its way.
+const PASSED: u64 = 82
+const BLOCKED: u64 = 90
+const ALONE: u64 = 98
+const DOUBLED: u64 = 99
+const SUPPORTED: u64 = 100
+const BISHOPS: u64 = 101
+const OPEN_FILE: u64 = 102
+const HALF_OPEN: u64 = 103
+const SHIELD: u64 = 104
+const KING_HALF_OPEN: u64 = 105
+const KING_OPEN: u64 = 106
+const PAWN_THREAT: u64 = 107
+const LOOSE: u64 = 108
+const LOOSE_PAWN: u64 = 109
+const MINOR_THREAT: u64 = 110
+const ESCORT: u64 = 111
+const ENDINGS: u64 = 112
+
+/// Both values of every reason in one number, so that they are added up together: the middlegame's in the low 32
+/// bits, the ending's above it.
+priv fn pairs() -> [i64; 112] {
+    let out: [i64; 112] = [0; 112]
+    for i in 0..ENDINGS { out[i] = scores.REASONS[i] + scores.REASONS[ENDINGS + i] * 4294967296 }
+    out
+}
+const PAIRS: [i64; 112] = pairs()
+
+/// What one side has going for it as such a pair, and the squares it attacks with pieces, with knights and bishops, and with pawns.
+@derive(Copy)
+struct Side { score: i64 = 0, pieces: u64 = 0, minors: u64 = 0, pawns: u64 = 0 }
+
+@inline
+@overflow(wrap)
+priv fn like(mut s: Side, pairs: [i64; 112], reason: u64, times: i64) { s.score += pairs[reason] * times }
+@inline
+priv fn count(b: u64) -> i64 { b.popcount().to_i64() }
+
+/// All squares of the files that have one of these squares.
+@inline
+priv fn files(b: u64) -> u64 { ahead(b, true) | ahead(b, false) }
+/// These squares and all those in front of them.
+@inline
+priv fn ahead(b: u64, white: bool) -> u64 {
+    if white {
+        let x = b | b << 8
+        x |= x << 16
+        x | x << 32
+    } else {
+        let x = b | b >> 8
+        x |= x >> 16
+        x | x >> 32
+    }
+}
+
+priv fn steps(a: u64, b: u64) -> i64 {
+    let df = chess.file_of(a).to_i64() - chess.file_of(b).to_i64()
+    let dr = chess.rank_of(a).to_i64() - chess.rank_of(b).to_i64()
+    std.num.max(std.num.max(df, -df), std.num.max(dr, -dr))
+}
+
+/// Judges one side by itself.
+@overflow(wrap)
+priv fn half(pos: chess.Pos, white: bool, pairs: [i64; 112]) -> Side {
+    let s = Side {}
+    let i: u64 = if white { 0 } else { 1 }
+    let mine = pos.men[i]
+    let theirs = pos.men[1 - i]
+    let pawns = pos.kinds[1] & mine
+    let foes = pos.kinds[1] & theirs
+    let king = pos.kinds[6] & mine
+    let prey = pos.kings[1 - i]
+    if king == 0 || prey == chess.NONE { return s }
+    s.pawns = chess.pawns_hit(pawns, white)
+    // Pieces: squares guarded by the other side's pawns are no use to them.
+    let useful = ~(mine | chess.pawns_hit(foes, !white))
+    let ring = chess.NEAR[prey] | 1 << prey
+    let fire: u64 = 0
+    let left = mine & ~(pawns | king)
+    while left != 0 {
+        let sq = left.trailing_zeros()
+        left &= left - 1
+        let k = chess.kind(pos.board[sq])
+        let to = chess.sweep(pos, k, sq)
+        s.pieces |= to
+        if k <= chess.BISHOP { s.minors |= to }
+        like(mut s, pairs, FREEDOM[k.to_u64()] + (to & useful).popcount(), 1)
+        let hits = (to & ring).popcount()
+        if hits != 0 { fire += hits + (if k == chess.QUEEN { 3 } else { 2 }) }
+        if k == chess.ROOK {
+            let file = files(1 << sq)
+            if file & pawns == 0 { like(mut s, pairs, if file & foes == 0 { OPEN_FILE } else { HALF_OPEN }, 1) }
+        }
+    }
+    like(mut s, pairs, FIRE + std.num.min(fire, 15), 1)
+    if (pos.kinds[3] & mine).popcount() >= 2 { like(mut s, pairs, BISHOPS, 1) }
+    // Pawns.
+    let guarded = ahead(if white { foes >> 8 } else { foes << 8 }, !white)
+    let behind = ahead(if white { pawns >> 8 } else { pawns << 8 }, !white)
+    let passed = pawns & ~(guarded | chess.beside(guarded) | behind)
+    while passed != 0 {
+        let sq = passed.trailing_zeros()
+        passed &= passed - 1
+        let rank = if white { chess.rank_of(sq) } else { 7 - chess.rank_of(sq) }
+        let next = if white { sq + 8 } else { sq - 8 }
+        like(mut s, pairs, PASSED + rank, 1)
+        if (mine | theirs) >> next & 1 != 0 { like(mut s, pairs, BLOCKED + rank, 1) }
+        if rank >= 3 { like(mut s, pairs, ESCORT, (steps(prey, next) - steps(pos.kings[i], next)) * (rank.to_i64() - 2)) }
+    }
+    let held = files(pawns)
+    like(mut s, pairs, ALONE, count(pawns & ~chess.beside(held)))
+    like(mut s, pairs, DOUBLED, count(pawns & behind))
+    like(mut s, pairs, SUPPORTED, count(pawns & (s.pawns | chess.beside(pawns))))
+    // The king's shelter.
+    let near = king | chess.beside(king)
+    like(mut s, pairs, SHIELD, count(pawns & (if white { near << 8 | near << 16 } else { near >> 8 | near >> 16 })))
+    let bare = files(near) & 255 & ~held
+    if bare != 0 {
+        let attacked = files(foes)
+        like(mut s, pairs, KING_HALF_OPEN, count(bare & attacked))
+        like(mut s, pairs, KING_OPEN, count(bare & ~attacked))
+    }
+    s
+}
+
+/// Adds what one side threatens.
+priv fn threaten(mut s: Side, other: Side, pos: chess.Pos, white: bool) {
+    let pairs = PAIRS
+    let i: u64 = if white { 0 } else { 1 }
+    let theirs = pos.men[1 - i]
+    let pawns = pos.kinds[1] & theirs
+    let big = theirs & ~(pawns | pos.kinds[6])
+    let loose = s.pieces & ~(other.pieces | other.pawns | (if pos.kings[1 - i] == chess.NONE { 0 } else { chess.NEAR[pos.kings[1 - i]] }))
+    like(mut s, pairs, PAWN_THREAT, count(s.pawns & big))
+    like(mut s, pairs, LOOSE, count(big & loose))
+    like(mut s, pairs, LOOSE_PAWN, count(pawns & loose))
+    like(mut s, pairs, MINOR_THREAT, count((pos.kinds[4] | pos.kinds[5]) & theirs & s.minors))
+}
+
+/// What the pieces' cooperation adds to the score for the side to move: their freedom, the kings' safety, the
+/// pawns' prospects and pieces that hang.
+pub fn judge(pos: chess.Pos) -> i64 {
+    let ours = half(pos, true, PAIRS)
+    let theirs = half(pos, false, PAIRS)
+    threaten(mut ours, theirs, pos, true)
+    threaten(mut theirs, ours, pos, false)
+    let score = weighed(pos, ours.score - theirs.score)
+    if pos.white { score } else { -score }
+}
+
+/// A pair as one score, by how many pieces are left.
+priv fn weighed(pos: chess.Pos, pair: i64) -> i64 {
+    let ending = (pair + 2147483648) >> 32
+    let heavy = std.num.min(pos.heavy, FULL)
+    ((pair - ending * 4294967296) * heavy + ending * (FULL - heavy)) / FULL
+}
+
+/// Sides of a position that can be told apart in words.
+@derive(Copy)
+pub enum Aspect { Freedom, King, Passed, Pawns, Bishops, Files }
+pub const ASPECTS: [Aspect; 6] = [.Freedom, .King, .Passed, .Pawns, .Bishops, .Files]
+
+/// `PAIRS` with only the reasons between two numbers, or either of the others.
+priv fn only(from: u64, to: u64, also: u64) -> [i64; 112] {
+    let out: [i64; 112] = [0; 112]
+    for i in 0..ENDINGS { if (i >= from && i < to) || i == also { out[i] = PAIRS[i] } }
+    out
+}
+
+priv fn part(pos: chess.Pos, white: bool, pairs: [i64; 112]) -> i64 { weighed(pos, half(pos, white, pairs).score) }
+
+/// How well one side stands in one respect.
+pub fn aspect(pos: chess.Pos, white: bool, a: Aspect) -> i64 {
+    match a {
+        .Freedom => part(pos, white, only(0, FIRE, 0))
+        // A king is as safe as its shelter, less the other side's fire.
+        .King => part(pos, white, only(SHIELD, PAWN_THREAT, SHIELD)) - part(pos, !white, only(FIRE, PASSED, FIRE))
+        .Passed => part(pos, white, only(PASSED, ALONE, ESCORT))
+        .Pawns => part(pos, white, only(ALONE, BISHOPS, ALONE))
+        .Bishops => part(pos, white, only(BISHOPS, OPEN_FILE, BISHOPS))
+        .Files => part(pos, white, only(OPEN_FILE, SHIELD, OPEN_FILE))
+    }
 }
 
 /// What a remembered score means: exactly that, at least that, or at most that.
@@ -108,7 +302,7 @@ const LOSING: u64 = 0
 /// Adds a position's captures and promotions to the list.
 priv fn list_captures(mut b: Brain, pos: chess.Pos) {
     let base = b.moves.len()
-    chess.pseudo_moves(pos, true, false, mut b.moves)
+    chess.pseudo_moves(pos, chess.Which.Captures, mut b.moves)
     for i in base..b.moves.len() {
         let m = b.moves[i]
         let taken = chess.kind(pos.board[m >> 6 & 63])
@@ -122,7 +316,7 @@ priv const PRICE: [u64; 8] = [0, 100, 320, 330, 500, 900, 0, 0]
 /// Adds a position's quiet moves to the list.
 priv fn list_quiets(mut b: Brain, pos: chess.Pos, killer: u64) {
     let base = b.moves.len()
-    chess.pseudo_moves(pos, false, true, mut b.moves)
+    chess.pseudo_moves(pos, chess.Which.Quiets, mut b.moves)
     for i in base..b.moves.len() {
         let m = b.moves[i]
         b.moves[i] = m | (if m == killer { KILLER } else { QUIET + b.history[m & 4095] }) << 16
@@ -146,7 +340,7 @@ priv fn pick(mut b: Brain, i: u64) -> u64 {
 }
 
 /// How much a capture can improve a position beyond the piece it takes.
-const MARGIN: i64 = 150
+const MARGIN: i64 = 100
 
 /// How far ahead a side must be, for each half-move left, to stop looking.
 const SLACK: i64 = 90
@@ -157,10 +351,28 @@ const LATE: u64 = 3
 const LATER: u64 = 6
 const LAST: u64 = 14
 
+/// `judge`, but remembered, as the same pieces come up again and again.
+priv fn recalled(mut memory: [u64], pos: chess.Pos) -> i64 {
+    let at = JUDGED + pos.key % JUDGEMENTS
+    let known = memory[at]
+    if (known ^ pos.key) >> 16 == 0 {
+        let score = (known & 0xFFFF).to_i64() - 32768
+        return if pos.white { score } else { -score }
+    }
+    let score = judge(pos)
+    memory[at] = pos.key >> 16 << 16 | ((if pos.white { score } else { -score }) + 32768).to_u64()
+    score
+}
+
+/// How much a closer judgement can change a score, but for rare exceptions.
+const LAZY: i64 = 170
+
 /// Plays captures out until the position is calm, so that a trade is not scored halfway through.
-priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
+priv fn settle(mut b: Brain, mut memory: [u64], pos: chess.Pos, low: i64, high: i64) -> i64 {
     b.seen += 1
-    let still = evaluate(pos)
+    // A closer judgement takes time, and can't matter if one side is far enough ahead.
+    let still = glance(pos)
+    if still < high + LAZY && still > low - LAZY { still += recalled(mut memory, pos) }
     let best = still
     if best >= high { return best }
     let alpha = std.num.max(low, best)
@@ -186,7 +398,7 @@ priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
         }
         let next = chess.apply(pos, m)
         if chess.risky(pos, m, check) && chess.in_check(next, pos.white) { continue }
-        let s = -settle(mut b, next, -high, -alpha)
+        let s = -settle(mut b, mut memory, next, -high, -alpha)
         if s > best { best = s }
         if s > alpha { alpha = s }
         if alpha >= high { break }
@@ -216,7 +428,7 @@ priv fn search(mut b: Brain, mut memory: [u64], pos: chess.Pos, check: bool, dep
     b.seen += 1
     if pos.quiet >= 100 || b.seen >= b.limit { return 0 }
     // Checks are followed one move further, up to a limit.
-    if depth == 0 && (!check || ply >= 12) { return settle(mut b, pos, low, high) }
+    if depth == 0 && (!check || ply >= 12) { return settle(mut b, mut memory, pos, low, high) }
     let left: u64 = if check && ply < 12 { depth } else { depth - 1 }
     let key = chess.hash(pos)
     let at = HABITS + key % SLOTS * 2
@@ -233,7 +445,7 @@ priv fn search(mut b: Brain, mut memory: [u64], pos: chess.Pos, check: bool, dep
     }
     // When a side stands so well that it could skip a turn, the position needs no closer look.
     // Bare king and pawn endings are left out, as having to move can lose those.
-    let still = if check { -INFINITE } else { evaluate(pos) }
+    let still = if check { -INFINITE } else { glance(pos) + recalled(mut memory, pos) }
     let calm = !check && high < MATE_ZONE && low > -MATE_ZONE
     if calm && depth <= 3 && still - SLACK * depth.to_i64() >= high && has_pieces(pos) { return still }
     if !check && depth >= 3 && high < MATE_ZONE && high > -MATE_ZONE && has_pieces(pos) && still >= high {
@@ -352,10 +564,13 @@ pub const NOTHING: Found = Found { best: .None, score: 0, depth: 0, scores: [0; 
 /// Searches share a memory, as that saves most of the work of later ones in related positions. The engine can't keep
 /// it between questions, so the page may lend it some. First come notes on the position studied last (its hash, the
 /// best move and depth, the score at each depth), then how often each quiet move worked, then a table of positions
-/// already searched: two numbers for each, its hash and then everything else packed together.
+/// already searched: two numbers for each, its hash and then everything else packed together. Last come the latest
+/// judgements: each is the score for White in the lowest 16 bits and the rest of the pieces' hash above it.
 const NOTES: u64 = 34
 const HABITS: u64 = NOTES + 4096
-pub const MEMORY: u64 = HABITS + SLOTS * 2
+const JUDGED: u64 = HABITS + SLOTS * 2
+const JUDGEMENTS: u64 = 32768
+pub const MEMORY: u64 = JUDGED + JUDGEMENTS
 pub fn blank() -> Vec<u64> { Vec.filled(MEMORY, 0) }
 
 /// What was found when this position was studied, or nothing.

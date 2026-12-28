@@ -298,6 +298,8 @@ priv struct Line {
     stuck: bool
     /// How often the other side gives check along the way.
     checks: u64
+    /// The position it leads to.
+    last: chess.Pos
 }
 
 /// Whether the side to move is in check or can win something at once.
@@ -361,7 +363,7 @@ priv fn follow(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, first
         won[k] -= both
     }
     moves.truncate(end + 1)
-    Line { moves, net: nets[end], lost, won, stuck, checks }
+    Line { moves, net: nets[end], lost, won, stuck, checks, last: at }
 }
 
 /// Pieces in words, the biggest first: "a rook and two pawns", or "" for none.
@@ -391,6 +393,35 @@ priv fn telling(foe: str, moves: Vec<str>) -> str {
         out.push(", ")
     }
     out
+}
+
+/// What one side has less of at the end of one line than at the end of a better one, if that explains a good part
+/// of the loss. `better` is the move that starts the better line.
+priv fn decline(white: bool, got: chess.Pos, hoped: chess.Pos, loss: i64, better: str) -> str {
+    let most = std.num.max(25, std.num.min(loss, 150) / 3)
+    let what = ""
+    for a in engine.ASPECTS {
+        let ours = engine.aspect(hoped, white, a) - engine.aspect(got, white, a)
+        let theirs = engine.aspect(got, !white, a) - engine.aspect(hoped, !white, a)
+        if ours >= most && ours >= theirs {
+            most = ours + 1
+            what = match a {
+                .Freedom => "your pieces have fewer good squares to go to", .King => "your king is less safe"
+                .Passed => "your passed pawns are less of a threat", .Pawns => "your pawns are weaker"
+                .Bishops => "you no longer have both bishops, unlike", .Files => "your rooks have less room on open files"
+            }
+        } else if theirs >= most {
+            most = theirs + 1
+            let foe = side(!white)
+            what = match a {
+                .Freedom => "$foe's pieces have more good squares to go to", .King => "$foe's king is safer"
+                .Passed => "$foe's passed pawns are more of a threat", .Pawns => "$foe's pawns are stronger"
+                .Bishops => "$foe still has both bishops, unlike", .Files => "$foe's rooks have more room on open files"
+            }
+        }
+    }
+    if what == "" { return "" }
+    if what.contains("unlike") { "$what after $better" } else { "$what than after $better" }
 }
 
 /// Explains a slip by where it leads, when nothing about the first answer explains it.
@@ -426,6 +457,11 @@ priv fn consequence(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, 
     let reply = chess.san(next, answer)
     if mine.stuck && !ideal.stuck { return "$foe can answer $reply, and your king has to move, so it can no longer castle." }
     if mine.checks >= 2 && ideal.checks < mine.checks { return "$foe can answer $reply and keep giving check, which leaves your king exposed." }
+    let worse = decline(pos.white, mine.last, ideal.last, loss, chess.san(pos, best))
+    if worse != "" {
+        let calm = if gap < 80 && mine.net > -80 { "Nothing is lost at once, but" } else { "$foe's best answer is $reply, and" }
+        return "$calm a few moves later $worse."
+    }
     if gap < 80 && mine.net > -80 && loss < 150 {
         return "Nothing is lost at once, but after $reply your pieces are less well placed than they could be."
     }
