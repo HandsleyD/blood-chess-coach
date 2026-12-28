@@ -26,3 +26,11 @@ test "a known move can be explained" {
     assert shown.contains("Look at your knight on d5")
     assert shown.contains("Nc7+. It attacks two or more things at once: the rook and king.")
 }
+
+test "scores are given from the mover's side" {
+    let queen_up = "4k3/8/8/8/8/8/8/3QK3"
+    let ours = std.json.decode<Weighed>(answer("weigh\n$queen_up w - - 0 1"))?
+    let theirs = std.json.decode<Weighed>(answer("weigh\n$queen_up b - - 0 1"))?
+    assert ours.score > 500
+    assert theirs.score < -500
+}

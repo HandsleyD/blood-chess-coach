@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Blood Chess</title>
-<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. Openings can be learned move by move, with the reason for each, and played again from memory. Near-black page, blood red board and drop motifs, cream and black pieces, hints, three levels and a move list. Also: chess coach, opening trainer, chess trainer, chess tutor, learn chess, blunder checker.">
+<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. After a game, a review shows a graph of who was ahead, the key moments and better moves. Openings can be learned move by move, with the reason for each, and played again from memory. Near-black page, blood red board and drop motifs, cream and black pieces, hints, three levels and a move list. Also: chess coach, opening trainer, chess trainer, chess tutor, learn chess, blunder checker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
@@ -78,11 +78,27 @@ aside{display:grid;gap:16px;align-content:start}
 #coach :focus-visible{outline-color:#190b0e}
 #key{font-size:15px;color:#7a1f30}
 #moves{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 16px}
-#moves li{display:grid;grid-template-columns:32px 1fr 1fr;padding:4px 0;border-bottom:1px solid var(--line);font:500 15px/1.5 var(--mono)}
+#moves li{display:grid;align-items:center;grid-template-columns:40px 1fr 1fr;padding:4px 0;border-bottom:1px solid var(--line);font:500 15px/1.5 var(--mono)}
 #moves li>:first-child{color:var(--soft)}
 #moves b{color:#ff5f73}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(min-width:860px){main{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}header{grid-column:1/-1}h1{font-size:42px}h1 svg{width:32px;height:40px}#coach{min-height:210px}.frame{max-width:min(100%,calc(100dvh - 130px))}}
+#steps{gap:8px}
+#graph{position:relative;height:110px;background:var(--deep);border:1px solid var(--line);border-radius:8px;overflow:hidden;touch-action:pan-y;cursor:pointer}
+#graph:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+#graph svg{position:absolute;inset:0;width:100%;height:100%}
+#graph>span{position:absolute;left:8px;font-size:13px;line-height:1;color:var(--soft);pointer-events:none}
+#graph i{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#ff4258;border:2px solid var(--deep)}
+#graph b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent)}
+#scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+#weight{margin:8px 0 14px}
+#moments{display:grid;gap:8px;margin-bottom:4px}
+#moments button{justify-content:start;text-align:start;gap:12px}
+#moments b{font:700 15px/1.4 var(--mono);color:#ff5f73;flex:none}
+#moments small{font:400 15px/1.4 Figtree,system-ui,sans-serif}
+#moves{position:relative}
+#moves button{justify-content:start;justify-self:start;font:inherit;background:none;border:0;min-height:36px;padding:2px 8px;margin-left:-8px}
+#moves [aria-current]{background:var(--light);color:#190b0e}#moves [aria-current] b{color:#b3142d}
 </style>
 </head>
 <body>
@@ -107,6 +123,7 @@ aside{display:grid;gap:16px;align-content:start}
   <div id="promo" hidden role="group" aria-labelledby="promo-title"><p id="promo-title">Turn your pawn into</p><div class="row"></div></div>
 </div></div>
 <aside>
+  <div class="row" id="steps" role="group" aria-label="Step through the game" hidden><button id="prev">Previous</button><button id="forth">Next</button><button id="slip">Next mistake</button><button id="retry">Try again from here</button><button id="leave">Close review</button></div>
   <section id="coach" aria-label="Coach">
     <svg id="drips" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true" hidden><path d="M0 0H400V9C388 9 387 20 380 20S373 11 362 11 350 32 342 32 335 10 318 10 296 8 270 9 252 22 244 22 238 9 214 9 170 7 142 9 130 27 122 27 114 10 98 10 84 18 77 18 70 9 52 9 38 30 30 30 22 9 0 9Z"/></svg>
     <p id="guide" hidden></p>
@@ -118,10 +135,16 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="better">Show a better move</button>
     </div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button id="again">Try it again</button></div>
-    <div class="row" id="lesson" hidden><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
   </section>
-  <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button></div>
+  <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button><button id="review">Review game</button><button id="whole">Back to the full game</button></div>
+  <section id="report" hidden>
+    <h2>Who was ahead</h2>
+    <div id="graph"><div id="plot"></div><span style="top:8px">You</span><span style="bottom:8px">Computer</span><b id="here"></b><input type="range" id="scrub" min="0" aria-label="Move of the game"></div>
+    <p id="weight"></p>
+    <div id="key-moments"><h2>Key moments</h2><div id="moments"></div></div>
+  </section>
   <section id="progress" hidden><h2 id="tally"></h2><ol id="dots"></ol></section>
   <section id="record"><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
 </aside>
@@ -235,9 +258,12 @@ let busy = true, chosen = null, focused = 'e2', arrows = [], hint = null, drag =
 let puzzle = null, kept = null
 let done = {won: {}, theme: 'all', at: ''}
 
-const now = () => g.fens.at(-1)
+// Looking back over a game: `at` counts the moves played on the board, `points` holds the player's score
+// after each. Null when not reviewing.
+let review = null
+const now = () => review ? g.fens[review.at] : g.fens.at(-1)
 const mover = () => now().split(' ')[1]
-const mine = () => !busy && !g.paused && !puzzle?.over && view.status === 'playing' && mover() === g.side
+const mine = () => !busy && !review && !g.paused && !puzzle?.over && view.status === 'playing' && mover() === g.side
 const pieces = fen => {
   const out = {}
   fen.split(' ')[0].split('/').forEach((row, r) => {
@@ -250,7 +276,7 @@ const pieces = fen => {
 // The opening guide: `g.guide` names an opening. Where the lesson stands follows from the moves,
 // so undo and reload need nothing special. `quiet` hides the moves, to play from memory.
 let choosing = false
-const opening = () => !puzzle && g.guide && OPENINGS.find(o => o.id === g.guide.id) || null
+const opening = () => !puzzle && !review && g.guide && OPENINGS.find(o => o.id === g.guide.id) || null
 const strip = san => san.replace(/[+#]/, '')
 /** The guide's next move, or none when it is finished or the game has left it. */
 const lesson = () => {
@@ -269,7 +295,7 @@ const teach = () => {
   else { arrows = [[squares_of(next[0]), '#ffe08a']]; tell(`Play ${next[0]}`, next[1], last) }
 }
 const show_guide = () => {
-  const o = opening(), next = lesson(), end = finished(), fresh = !puzzle && !g.guide && !g.paused && g.log.length < 2 && !g.log.some((m, i) => i % 2 === (g.side === 'b') * 1)
+  const o = opening(), next = lesson(), end = finished(), fresh = !puzzle && !review && !g.guide && !g.paused && g.log.length < 2 && !g.log.some((m, i) => i % 2 === (g.side === 'b') * 1)
   const on = !!(o && (next || end || g.paused?.off))
   $('guide').hidden = !on
   if (on) {
@@ -281,6 +307,7 @@ const show_guide = () => {
   }
   $('learn').hidden = !(fresh && !choosing)
   $('recall').hidden = !end
+  $('recap').hidden = busy || !!puzzle || !!review || !!g.paused || view.status === 'playing' || view.status === 'error' || !g.log.length
   $('show').hidden = !(next && g.guide.quiet && !g.paused)
   $('stop').hidden = !(next && !g.paused)
   $('lesson').hidden = [...$('lesson').children].every(b => b.hidden)
@@ -348,7 +375,7 @@ const slide = (piece, from, to) => {
 }
 
 const draw = () => {
-  const on = pieces(now()), last = g.log.at(-1)?.squares || ''
+  const on = pieces(now()), last = g.log[(review ? review.at : g.log.length) - 1]?.squares || ''
   const goes = chosen ? view.moves.filter(m => m.squares.startsWith(chosen)).map(m => m.squares.slice(2, 4)) : []
   const free = mine()
   const king = view.check && Object.keys(on).find(s => on[s] === (mover() === 'w' ? 'K' : 'k'))
@@ -377,7 +404,12 @@ const draw = () => {
   $('better').hidden = !g.paused?.better
   $('hint').disabled = !mine()
   $('undo').disabled = !g.fens.slice(0, -1).some(f => f.split(' ')[1] === g.side)
-  $('undo').hidden = !!puzzle
+  $('undo').hidden = !!puzzle || !!review
+  $('hint').hidden = !!review
+  $('review').hidden = !!puzzle || !!review || !g.log.length
+  $('review').disabled = busy || !!g.paused
+  $('whole').hidden = !!puzzle || !!review || !g.whole
+  draw_review()
   $('solve').hidden = !puzzle
   $('solve').disabled = !mine()
   $('solved').hidden = !puzzle?.over
@@ -391,11 +423,15 @@ const draw = () => {
   if (skip && g.log.length) rows.push(['…'])
   g.log.forEach((m, j) => {
     const i = j + skip
-    const cell = m.san + (MARKS[m.rating] ? ` <b title="${m.rating}">${MARKS[m.rating]}</b>` : '')
+    const text = m.san + (MARKS[m.rating] ? ` <b title="${m.rating}">${MARKS[m.rating]}</b>` : '')
+    const cell = review?.points ? `<button type="button" data-at="${j + 1}" ${review.at === j + 1 ? 'aria-current="true"' : ''}>${text}</button>` : text
     if (i % 2) rows.at(-1).push(cell); else rows.push([cell])
   })
   const list = rows.map((r, i) => `<li><span>${i + +first[5]}.</span><span>${r[0]}</span><span>${r[1] || ''}</span></li>`).join('')
-  if (fill('moves', list)) $('moves').scrollTop = 1e6
+  if (fill('moves', list)) {
+    const row = $('moves').querySelector('[aria-current]')?.closest('li')
+    $('moves').scrollTop = review ? (row?.offsetTop || 0) - 80 : 1e6
+  }
   $('none').hidden = rows.length > 0
 }
 
@@ -409,7 +445,7 @@ const look = async () => {
   return true
 }
 const trouble = () => {
-  busy = false; view = {moves: [], check: false, status: 'error'}; turn++
+  busy = false; review = null; view = {moves: [], check: false, status: 'error'}; turn++
   tell('The coach stopped working', 'Your browser may block WebAssembly, or something went wrong. Reload the page to go on, or start a new game.')
   draw()
 }
@@ -471,7 +507,7 @@ const play = async squares => {
   const a = await ask('judge', before, squares)
   if (t !== turn) return
   if (!a || a.error) return trouble()
-  g.log.at(-1).rating = a.rating
+  g.log.at(-1).rating = a.rating; g.log.at(-1).seen = seen(a)
   if (view.status !== 'playing') return finish()
   const cut = a.text.indexOf('. ')
   g.note = cut < 0 ? [a.text, ''] : [a.text.slice(0, cut), a.text.slice(cut + 2)]
@@ -514,6 +550,123 @@ const back = async () => {
   save(); draw()
 }
 
+/** The part of the coach's verdict that a review needs. It is saved with the move. */
+const seen = ({text, better, best, before, after}) => ({text, better, best, before, after})
+const SURE = 90000   // scores beyond this are forced checkmates
+/** A score as the chance of winning, from 0 to 100. */
+const chance = score => 100 / (1 + Math.exp(-.00368 * score))
+const own = i => g.fens[i].split(' ')[1] === g.side
+const in_words = score => {
+  const size = Math.abs(score), up = score > 0
+  if (size > SURE) return size >= 1e5 ? up ? 'You won by checkmate.' : 'The computer won by checkmate.' : up ? 'You can force checkmate.' : 'The computer can force checkmate.'
+  if (size < 50) return 'The game is about level.'
+  const much = size >= 900 ? 'by a queen\'s worth or more' : size < 150 ? 'by about a pawn' : `by about ${Math.round(size / 100)} pawns`
+  return `${up ? 'You are' : 'The computer is'} ahead ${much}.`
+}
+const number = i => `${+g.fens[i].split(' ')[5]}${own(i) && g.side === 'b' || !own(i) && g.side === 'w' ? '...' : '.'}`
+
+const start_review = async () => {
+  if (busy || puzzle || g.paused || !g.log.length) return
+  forget()
+  const t = ++turn, n = g.log.length, mine = g.log.map((_, i) => i).filter(own), status = view.status, theirs = mover() !== g.side
+  chosen = hint = null; arrows = []; busy = true
+  review = {at: n, points: null, moments: [], slips: []}
+  for (const [k, i] of mine.entries()) {
+    const m = g.log[i]
+    if (!m.seen) {
+      tell('Reviewing your game', `Looked at ${k} of your ${mine.length} moves.`); draw()
+      const a = await ask('judge', g.fens[i], m.squares)
+      if (t !== turn) return
+      if (!a || a.error) return trouble()
+      m.seen = seen(a)
+      if (m.rating !== 'book') m.rating = a.rating
+    }
+  }
+  const points = Array(n + 1).fill(null)
+  for (const i of mine) { points[i] = g.log[i].seen.before; points[i + 1] = g.log[i].seen.after }
+  if (status === 'checkmate') points[n] = theirs ? 1e5 : -1e5
+  else if (status !== 'playing') points[n] = 0
+  else if (points[n] === null) {
+    const w = await ask('weigh', g.fens[n])
+    if (t !== turn) return
+    if (!w || w.error) return trouble()
+    points[n] = w.score
+  }
+  points[0] ??= points[1] ?? 0
+  const lost = i => chance(points[i]) - chance(points[i + 1])
+  const slips = mine.filter(i => MARKS[g.log[i].rating])
+  review.points = points; review.slips = slips
+  review.moments = [...slips].sort((a, b) => lost(b) - lost(a)).slice(0, 3).sort((a, b) => a - b)
+  busy = false
+  const good = mine.length - slips.length, turning = [...slips].sort((a, b) => lost(b) - lost(a))[0]
+  tell('Your game in review', `${mine.length === 1 ? `Your move was ${good ? 'good' : 'a slip'}.` : good === mine.length ? `All ${good} of your moves were good.` : `${good} of your ${mine.length} moves were good.`}` +
+    (turning === undefined ? '' : ` The costliest was move ${parseInt(number(turning))}, ${g.log[turning].san}.`), 'Step through the moves, or pick a point on the graph.')
+  save(); draw()
+}
+/** Shows the game after `i` moves. */
+const go = async i => {
+  if (!review?.points) return
+  review.at = Math.max(0, Math.min(g.log.length, i)); i = review.at
+  const t = ++turn, m = g.log[i - 1]
+  arrows = []
+  if (!m) tell('The start', 'Press Next to go through the game.')
+  else if (own(i - 1)) {
+    const {text, better, best} = m.seen, cut = text.indexOf('. '), slip = MARKS[m.rating] && best !== m.squares
+    if (slip) arrows = [[best, '#ffe08a']]
+    tell(cut < 0 ? text : text.slice(0, cut), cut < 0 ? '' : text.slice(cut + 2), slip ? `${better} It's the yellow arrow, played from the position before this move.` : '')
+  } else tell(`The computer played ${m.san}`, in_words(review.points[i]))
+  const v = await ask('view', now())
+  if (t !== turn) return
+  if (!v || v.error) return trouble()
+  view = v; draw()
+}
+const draw_review = () => {
+  const on = !!review?.points, n = g.log.length
+  $('steps').hidden = !review
+  $('report').hidden = !on
+  for (const id of ['prev', 'forth', 'slip', 'retry']) $(id).hidden = !on
+  if (!on) return
+  const {at, points, moments, slips} = review, x = i => 100 * i / n, y = i => 4 + .92 * (100 - chance(points[i]))
+  const line = points.map((_, i) => `${x(i)} ${y(i)}`).join('L')
+  fill('plot', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50L${line}L100 50z" fill="#fff3ec" fill-opacity=".16"/><path d="M0 50H100" stroke="#dcbdb8" stroke-opacity=".5" vector-effect="non-scaling-stroke"/><path d="M${line}" fill="none" stroke="#fff3ec" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` +
+    moments.map(i => `<i style="left:${x(i + 1)}%;top:${y(i + 1)}%"></i>`).join(''))
+  $('here').style.left = x(at) + '%'
+  $('scrub').max = n; $('scrub').value = at
+  const words = in_words(points[at])
+  $('weight').textContent = `${at ? `${number(at - 1)} ${g.log[at - 1].san}: ` : 'Start: '}${words}`
+  $('scrub').setAttribute('aria-valuetext', $('weight').textContent)
+  $('key-moments').hidden = !moments.length
+  fill('moments', moments.map(i => { const m = g.log[i]; return `<button type="button" data-at="${i + 1}"><b>${number(i)} ${m.san} ${MARKS[m.rating]}</b><small>${m.seen.better.split(' is stronger')[0]} was better</small></button>` }).join(''))
+  $('prev').disabled = !at; $('forth').disabled = at === n
+  $('slip').disabled = !slips.length
+  $('retry').disabled = turn_back() < 0
+}
+/** Where trying again would start: before the player's move on show, or here if it is their turn. */
+const turn_back = () => review.at && own(review.at - 1) ? review.at - 1 : review.at < g.log.length && own(review.at) ? review.at : -1
+const close_review = () => { forget(); review = null; open() }
+$('review').onclick = $('recap').onclick = () => { start_review(); $('leave').focus({preventScroll: true}) }
+$('leave').onclick = () => { close_review(); to_board() }
+$('prev').onclick = () => go(review.at - 1)
+$('forth').onclick = () => go(review.at + 1)
+$('slip').onclick = () => { const s = review.slips; go((s.find(i => i + 1 > review.at) ?? s[0]) + 1) }
+$('retry').onclick = () => {
+  const k = turn_back(), {whole, ...played} = g
+  if (k < 0) return
+  g = {...played, fens: g.fens.slice(0, k + 1), log: g.log.slice(0, k), paused: null, note: null, guide: null, whole: whole || played}
+  close_review(); save(); to_board()
+}
+$('whole').onclick = () => { forget(); g = g.whole; open(); save(); to_board() }
+$('moments').onclick = $('moves').onclick = e => { const at = e.target.closest('[data-at]')?.dataset.at; if (at && review) go(+at) }
+$('scrub').oninput = () => go(+$('scrub').value)
+const scrub = e => { const r = $('graph').getBoundingClientRect(), i = Math.round((e.clientX - r.left) / r.width * g.log.length); if (i !== review?.at) go(i) }
+$('graph').onpointerdown = e => { if (e.button) return; $('graph').setPointerCapture(e.pointerId); scrub(e) }
+$('graph').onpointermove = e => { if ($('graph').hasPointerCapture(e.pointerId)) scrub(e) }
+addEventListener('keydown', e => {
+  if (!review?.points || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest?.('input, select')) return
+  const to = {ArrowLeft: review.at - 1, ArrowRight: review.at + 1, Home: 0, End: g.log.length}[e.key]
+  if (to !== undefined) { e.preventDefault(); go(to) }
+})
+
 const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', win: 'Find the move that wins material'}
 const listed = () => PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
 const colour = () => g.side === 'w' ? 'White' : 'Black'
@@ -527,6 +680,7 @@ const progress = () => {
 /** Opens a puzzle by id, or the first unsolved one of the chosen kind. */
 const open_puzzle = async id => {
   forget()
+  review = null
   const all = listed()
   const p = all.find(p => p.id === id) || all.find(p => !done.won[p.id]) || all[0]
   const side = p.fen.split(' ')[1]
@@ -708,6 +862,7 @@ addEventListener('pointerup', e => {
 addEventListener('pointercancel', () => { end_drag(); drag = null; draw() })
 
 board.addEventListener('keydown', e => {
+  if (review) return
   if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
   if (e.key === 'Escape' && chosen) { chosen = null; return draw() }
   const by = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]
@@ -779,7 +934,7 @@ $('level').onchange = () => { g.level = $('level').value; save() }
 $('setup').onsubmit = e => { e.preventDefault(); new_game($('side').value) }
 const new_game = (side, guide = null) => {
   forget()
-  choosing = false
+  choosing = false; review = null
   g = {fens: [START], log: [], side, level: $('level').value, flip: side === 'b', paused: null, note: null, guide}
   focused = side === 'w' ? 'e2' : 'e7'
   $('promo').hidden = true; save(); open()

@@ -4,6 +4,7 @@
 ///   view   earlier positions, one per line     -> the board, its legal moves and whether it ended
 ///   play   a move such as g1f3                 -> the position after it
 ///   judge  a move                              -> the coach's advice
+///   weigh                                      -> the score for the side to move
 ///   hint                                       -> a nudge, and the move itself
 ///   explain  a move                            -> a nudge towards it, and what it achieves
 ///   reply  a level, then a seed                -> the computer's move
@@ -26,7 +27,14 @@ pub struct Judged {
     pub better: str
     pub best: str
     pub answer: str
+    /// Scores for the mover in hundredths of a pawn: with the best move, and with this one.
+    pub before: i64
+    pub after: i64
 }
+
+@derive(std.Json)
+@derive(Copy)
+pub struct Weighed { pub score: i64 }
 
 @derive(std.Json)
 pub struct Hinted { pub squares: str, pub nudge: str, pub answer: str }
@@ -60,6 +68,7 @@ pub fn answer(question: str) -> str {
         if state == "playing" { for m in chess.legal_moves(pos) { moves.push(choice(pos, m)) } }
         return std.json.encode(View { check: chess.in_check(pos, pos.white), status: state, moves })
     }
+    if word == "weigh" { return std.json.encode(Weighed { score: coach.weigh(pos) }) }
     if word == "hint" {
         let .Some(m) = coach.best(pos) else { return refuse("the game is over") }
         return std.json.encode(Hinted {
@@ -90,6 +99,7 @@ pub fn answer(question: str) -> str {
         let better: str = if a.best is .Some(b) { coach.suggest(pos, b) } else { "" }
         return std.json.encode(Judged {
             rating, bad: a.is_bad(), text: a.text.clone(), better, best: code(a.best), answer: code(a.answer)
+            before: a.before, after: a.after
         })
     }
     refuse("unknown question")

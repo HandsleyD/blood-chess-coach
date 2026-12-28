@@ -13,6 +13,9 @@ pub struct Advice {
     /// Centipawns given away compared with the best move.
     pub loss: i64
     pub text: str
+    /// The mover's score with the best move, and with the move played.
+    pub before: i64
+    pub after: i64
     pub best: Option<chess.Move>
     /// The opponent's strongest answer.
     pub answer: Option<chess.Move> = .None
@@ -201,7 +204,7 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     let brain = engine.Brain.new()
     let ideal = engine.think(mut brain, pos, DEPTH)
     if chess.legal_moves(next).is_empty() && chess.in_check(next, next.white) {
-        return Advice { rating: .Best, loss: 0, text: "Checkmate! Well played.", best: .Some(m) }
+        return Advice { rating: .Best, loss: 0, text: "Checkmate! Well played.", before: ideal.score, after: engine.MATE, best: .Some(m) }
     }
     let answer = engine.think(mut brain, next, DEPTH - 1)
     let got = engine.before_move(answer.score)
@@ -221,7 +224,7 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     if rating == .Best || rating == .Good {
         let why = because(pos, m)
         text.push(if why == "" { " A sound move." } else { why })
-        return Advice { rating, loss, text, best: ideal.best, answer: answer.best }
+        return Advice { rating, loss, text, before: ideal.score, after: got, best: ideal.best, answer: answer.best }
     }
     let reason = ""
     if walks_into_mate {
@@ -250,11 +253,17 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     }
     text.push(" ")
     text.push(reason)
-    Advice { rating, loss, text, best: ideal.best, answer: answer.best }
+    Advice { rating, loss, text, before: ideal.score, after: got, best: ideal.best, answer: answer.best }
 }
 
 /// Names a better move and says why.
 pub fn suggest(pos: chess.Pos, m: chess.Move) -> str { "${chess.san(pos, m)} is stronger.${because(pos, m)}" }
+
+/// The score for the side to move.
+pub fn weigh(pos: chess.Pos) -> i64 {
+    let brain = engine.Brain.new()
+    engine.think(mut brain, pos, DEPTH).score
+}
 
 /// The move to suggest. It has no verdict to compare with, so it can afford to look one further.
 pub fn best(pos: chess.Pos) -> Option<chess.Move> {

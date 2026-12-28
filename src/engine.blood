@@ -3,7 +3,7 @@ namespace engine
 
 /// Scores beyond this mean a forced checkmate.
 pub const MATE_ZONE: i64 = 90_000
-const MATE: i64 = 100_000
+pub const MATE: i64 = 100_000
 const INFINITE: i64 = 1_000_000
 
 pub fn worth(kind: u8) -> i64 {

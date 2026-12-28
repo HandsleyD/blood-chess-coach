@@ -20,6 +20,10 @@ Enter. The game is saved in your browser.
 **Learn an opening** appears at the start of a game. It teaches ten openings, five for each colour, with the reason for
 every move. If you leave the line, it offers to take you back. At the end you can play it again from memory.
 
+**Review game** goes back over your moves, during or after a game. A graph shows who was ahead, and the key moments list
+your costliest moves with better ones. You can try again from any point, and the full game stays available until you start
+a new one.
+
 **Puzzles** has 57 positions: checkmate in one, checkmate in two, and winning material. They come from
 computer-played games, and Stockfish checked that each has one clearly best answer. A wrong move goes back with a
 comment. Seeing the answer means the puzzle doesn't count as solved until you do it unaided.
@@ -80,7 +84,7 @@ pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond 
 | `blood test --release` | The rules, against [published move counts](https://www.chessprogramming.org/Perft_Results), and the advice |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
-| `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, puzzles and saved games |
+| `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, review, puzzles and saved games |
 | `node test/speed.mjs` | How long the engine takes. Run it with nothing else running |
 | `node test/fluid.mjs` | How fast the page responds and how smoothly it moves. Run it on its own too |
 
