@@ -9,6 +9,7 @@ start 1-blood sh -c 'blood check && blood lint && blood test --release'
 start 2-lessons node test/lessons.mjs
 start 3-accuracy node test/accuracy.mjs
 start 4-page node test/ui.mjs
+start 4-offline node test/offline.mjs
 wait
 start 5-speed node test/speed.mjs; wait
 start 6-feel node test/fluid.mjs; wait

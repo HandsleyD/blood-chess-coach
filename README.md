@@ -37,6 +37,10 @@ comment. Seeing the answer means the puzzle doesn't count as solved until you do
 one. The computer defends as well as possible. Blood works out each of these endings completely, so the verdicts are
 exact: the page says how many moves are left, and puts back any move that throws the result away.
 
+**Offline:** the live site keeps itself on your device after the first visit, so it opens without a connection. To install
+it on an iPhone, open it in Safari and choose Share, then Add to Home Screen. On Android and in desktop Chrome, use Install
+in the browser's menu. A new version downloads in the background and appears the next time you open it.
+
 After changing the Blood code, run `./build-web.sh` to rebuild `web/coach-wasm.js`. That needs `wasm-ld`, which comes
 with LLVM's `lld`.
 
@@ -82,6 +86,7 @@ pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond 
 | `src/main.blood` | The terminal program |
 | `src/web.blood` | What the browser can ask the coach |
 | `web/index.html` | The browser board |
+| `web/sw.js`, `web/manifest.json` | Offline use and installing |
 | `web/puzzles.js` | The puzzles |
 | `web/openings.js` | The openings and their explanations |
 | `web/endgames.js` | The endgame lessons |
@@ -96,6 +101,7 @@ pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond 
 | `blood test --release` | The rules, against [published move counts](https://www.chessprogramming.org/Perft_Results), and the advice |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
+| `node test/offline.mjs` | The site without a connection, and updating to a new version |
 | `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, endgames, review, practice, puzzles and saved games |
 | `node test/speed.mjs` | How long the engine takes. Run it with nothing else running |
 | `node test/fluid.mjs` | How fast the page responds and how smoothly it moves. Run it on its own too |

@@ -21,9 +21,9 @@ for (const [kind, name, limit] of [['q', 'queen', 200], ['r', 'rook', 140], ['p'
   ok(`works out every ${name} ending: ${Math.round(runs[1])} ms, at most ${limit}`, runs[1] <= limit)
 }
 ok(`the coach is awake in ${Math.round(start)} ms, at most 150`, start <= 150)
-const web = new URL('../web/', import.meta.url), files = readdirSync(web), kb = n => Math.round(n / 1024)
+const web = new URL('../web/', import.meta.url), files = readdirSync(web, {recursive: true}).filter(f => /\.\w+$/.test(f) && !/icons|LICENSE/.test(f)), kb = n => Math.round(n / 1024)
 const whole = files.reduce((n, f) => n + statSync(new URL(f, web)).size, 0), sent = files.reduce((n, f) => n + gzipSync(readFileSync(new URL(f, web))).length, 0)
-ok(`the whole page is ${kb(whole)} KB, or ${kb(sent)} KB as sent, at most 230`, sent <= 230 * 1024)
+ok(`the whole page is ${kb(whole)} KB, or ${kb(sent)} KB as sent, at most 260`, sent <= 260 * 1024)
 const before = ask.memory()
 for (let i = 0; i < 300; i++) ask('view', START)
 for (const p of some) ask('judge', p.fen, p.move)

@@ -19,6 +19,10 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Give this version its name, so that browsers fetch it
+        run: |
+          sed -i "s/^const VERSION = 'local'$/const VERSION = '$GITHUB_SHA'/" web/sw.js
+          grep -q "$GITHUB_SHA" web/sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

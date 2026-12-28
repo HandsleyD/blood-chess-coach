@@ -5,8 +5,15 @@
 <title>Blood Chess</title>
 <meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. Your own mistakes come back as puzzles until you get them right. After a game, a review shows a graph of who was ahead, the key moments and better moves. Openings can be learned move by move, with the reason for each, and played again from memory. Near-black page, blood red board and drop motifs, cream and black pieces, hints, three levels and a move list. Also: chess coach, opening trainer, chess trainer, chess tutor, learn chess, blunder checker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="description" content="A free chess game that coaches you on every move, with puzzles, openings and endgame lessons.">
+<meta name="theme-color" content="#0c0909">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
+@font-face{font-family:Anton;src:url(fonts/anton.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:300 900;src:url(fonts/figtree.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;src:url(fonts/jetbrainsmono.woff2) format("woff2");font-display:swap}
 :root{color-scheme:dark;--bg:#0c0909;--deep:#1b1113;--line:#54303a;--ink:#fff3ec;--soft:#dcbdb8;--light:#f3e4db;--dark:#a62a40;--accent:#ffe6a3;--drop:polygon(50% 0,57% 9%,72% 34%,88% 56%,93% 71%,88% 85%,73% 96%,50% 100%,27% 96%,12% 85%,7% 71%,12% 56%,28% 34%,43% 9%);--blood:#dc1f3a;--tall:Anton,Impact,"Arial Narrow Bold",sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -157,8 +164,8 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="endgames.js"></script>
 <script>
 {
-// Added from here so that a slow font server never holds up the board.
-document.head.append(Object.assign(document.createElement('link'), {rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap'}))
+// Keeps the site on the device for use without a connection (see sw.js). Not from disk, nor inside another site's frame.
+if (/^http/.test(location.protocol) && self === top) navigator.serviceWorker?.register('sw.js').catch(() => {})
 const $ = id => document.getElementById(id)
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const NAMES = {p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king'}
