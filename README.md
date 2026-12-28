@@ -17,6 +17,9 @@ You might want to take that back. Type y to try again, n to play on, or hint to 
 Open `web/index.html`. It needs no install and works from disk. You can click, drag, tap or use the arrow keys and
 Enter. The game is saved in your browser.
 
+**Learn an opening** appears at the start of a game. It teaches ten openings, five for each colour, with the reason for
+every move. If you leave the line, it offers to take you back. At the end you can play it again from memory.
+
 **Puzzles** has 57 positions: checkmate in one, checkmate in two, and winning material. They come from
 computer-played games, and Stockfish checked that each has one clearly best answer. A wrong move goes back with a
 comment. Seeing the answer means the puzzle doesn't count as solved until you do it unaided.
@@ -65,7 +68,13 @@ lost 2 pawns or more, and on 2 of 86 moves that were fine. Quiet long-term plans
 | `src/web.blood` | What the browser can ask the coach |
 | `web/index.html` | The browser board |
 | `web/puzzles.js` | The puzzles |
-| `check-puzzles.mjs` | Plays every puzzle through the Blood rules |
+| `web/openings.js` | The openings and their explanations |
+| `check-lessons.mjs` | Plays every puzzle and opening through the Blood rules |
 
-Run `blood test --release`, and `node check-puzzles.mjs` after changing puzzles. The move generator is tested against
+Run `blood test --release`, and `node check-lessons.mjs` after changing puzzles or openings. The move generator is tested against
 [published move counts](https://www.chessprogramming.org/Perft_Results).
+
+## Look
+
+The drop, the red and the rough marker style nod to the [Blood](https://github.com/anomalyco/blood) language. The artwork
+is this project's own, and the project isn't affiliated with Blood's makers.

@@ -3,75 +3,90 @@
 <head>
 <meta charset="utf-8">
 <title>Chess coach</title>
-<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. Deep red board with cream and black pieces, hints, three levels and a move list. Also: chess trainer, chess tutor, learn chess, blunder checker.">
+<meta name="claude:search" content="A chess game against the computer that coaches the player. It comments on every move, stops after a bad one to explain the problem, and offers to take it back. A second tab has chess puzzles: checkmate in one or two, and winning material. Openings can be learned move by move, with the reason for each, and played again from memory. Near-black page, blood red board and drop motifs, cream and black pieces, hints, three levels and a move list. Also: opening trainer, chess trainer, chess tutor, learn chess, blunder checker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#47101d;--deep:#340a14;--line:#7d3643;--ink:#fff3ea;--soft:#eec9bf;--light:#f3dccd;--dark:#b24a4d;--accent:#ffd34d}
+:root{color-scheme:dark;--bg:#0c0909;--deep:#1b1113;--line:#54303a;--ink:#fff3ec;--soft:#dcbdb8;--light:#f3e4db;--dark:#a62a40;--accent:#ffe6a3;--drop:polygon(50% 0,57% 9%,72% 34%,88% 56%,93% 71%,88% 85%,73% 96%,50% 100%,27% 96%,12% 85%,7% 71%,12% 56%,28% 34%,43% 9%);--blood:#dc1f3a;--tall:Anton,Impact,"Arial Narrow Bold",sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1180px;margin:auto;padding:16px;display:grid;gap:16px 32px;grid-template-columns:minmax(0,1fr)}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
-h1{font-size:28px;line-height:1.05;font-weight:800;margin:0}
+h1{font:400 26px/1.05 var(--tall);letter-spacing:.02em;text-transform:uppercase;color:var(--blood);margin:0;display:flex;align-items:center;gap:10px}
+h1 svg{width:24px;height:30px;flex:none}
 h2{font-size:16px;font-weight:600;margin:0 0 6px;color:var(--soft)}
 p{margin:0}
 form,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button,select{font:600 16px/1.2 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;margin:0}
 button{display:inline-flex;align-items:center;justify-content:center;text-align:center}
-select{appearance:none;-webkit-appearance:none;padding-right:38px;background:var(--deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23eec9bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.500l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}
+select{appearance:none;-webkit-appearance:none;padding-right:38px;background:var(--deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23dcbdb8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.500l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}
 label{display:flex}
 #mode{display:flex;border:1px solid var(--line);border-radius:8px;background:var(--deep)}
 #mode button{border:0;min-height:42px;background:none}
-#mode button[aria-pressed=true]{background:var(--light);color:#2a0710}
+#mode button[aria-pressed=true]{background:var(--light);color:#190b0e}
 #dots{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:10px 0 0;padding:0}
 #dots button{width:44px;padding:0;font-size:15px}
-#dots .won{background:var(--light);color:#2a0710}
+#dots .won{background:var(--light);color:#190b0e}
 #dots [aria-current]{outline:3px solid var(--accent);outline-offset:-3px}
 button:hover:not(:disabled),select:hover{border-color:var(--soft)}
 button:disabled{opacity:.45;cursor:default}
-button.main{background:var(--accent);color:#2a0710;border-color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.frame{background:var(--deep);padding:12px 12px 24px 24px;border-radius:12px;box-shadow:0 10px 0 #25060d;width:100%;max-width:min(100%,calc(100dvh - 310px));min-width:min(100%,300px);justify-self:center;align-self:start}
+.frame{background:var(--deep);padding:12px 12px 24px 24px;border-radius:12px;border:1px solid var(--line);width:100%;max-width:min(100%,calc(100dvh - 310px));min-width:min(100%,300px);justify-self:center;align-self:start}
 #wrap{position:relative;aspect-ratio:1}
 #board{display:grid;grid-template:repeat(8,1fr)/1fr;height:100%;border-radius:4px;overflow:hidden}
 #board>div{display:grid;grid-template-columns:repeat(8,1fr)}
 .sq{position:relative;margin:0;padding:0;border:0;border-radius:0;min-height:0;display:block;background:var(--light);color:#7c2630;touch-action:manipulation}
 .sq.d{background:var(--dark);color:#ffe9dd}
-.sq.last{box-shadow:inset 0 0 0 100px #ffd34d73}
-.sq.sel{box-shadow:inset 0 0 0 100px #ffd34dcc}
+.sq.last{box-shadow:inset 0 0 0 100px #ffe08a80}
+.sq.sel{box-shadow:inset 0 0 0 100px #ffe08ad9}
 .sq.check{box-shadow:inset 0 0 0 5px #16080b}
 .sq:focus-visible{outline:4px solid #16080b;outline-offset:-4px;z-index:2}
 .sq svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none}
-.sq.go::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#2a0710a6}
-.sq.go.full::after{inset:5%;background:none;border:5px solid #2a0710a6}
+.sq.go::after{content:"";position:absolute;inset:32% 36%;background:#0c0909b3;clip-path:var(--drop)}
+.sq.go.full::after{inset:5%;background:none;clip-path:none;border-radius:50%;border:5px solid #0c0909b3}
+.splash{position:absolute;width:12.5%;height:12.5%;pointer-events:none;z-index:3}
+.splash b{position:absolute;left:41%;top:30%;width:18%;height:26%;background:var(--blood);clip-path:var(--drop);animation:fall .6s ease-in forwards;animation-delay:calc(var(--i)*50ms)}
+@keyframes fall{from{transform:translate(0,-60%)}60%{opacity:1}to{transform:translate(calc((var(--i) - 1.500)*110%),190%) scale(.5);opacity:0}}
+@media(prefers-reduced-motion:reduce){.splash{display:none}}
 #ranks,#files{position:absolute;display:flex;font-size:13px;line-height:1;color:var(--soft)}
 #ranks{flex-direction:column;inset:0 100% 0 -20px}#files{inset:100% 0 -22px 0}
 #ranks span,#files span{flex:1;display:grid;place-items:center}
 .sq.drag svg{opacity:.3}
 #ghost{position:fixed;pointer-events:none;z-index:9;transform:translate(-50%,-55%)}
 #arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-#promo{position:absolute;inset:0;display:grid;place-content:center;gap:12px;background:#25060de0;z-index:4;text-align:center;border-radius:4px}
+#promo{position:absolute;inset:0;display:grid;place-content:center;gap:12px;background:#0c0909e6;z-index:4;text-align:center;border-radius:4px}
 #promo .row{justify-content:center}#promo button{width:64px;height:64px;padding:4px;background:var(--light)}
 [hidden]{display:none!important}
 aside{display:grid;gap:16px;align-content:start}
-#coach{background:var(--light);color:#2a0710;border-radius:12px;padding:16px;min-height:148px;display:grid;gap:10px;align-content:start}
-#coach h2{color:#2a0710;font-size:22px;line-height:1.15;font-weight:800;margin:0}
-#coach button{background:#fff8f2;color:#2a0710;border-color:#a87a70}
-#coach button.main{background:#47101d;color:#fff3ea;border-color:#47101d}
-#coach :focus-visible{outline-color:#b24a4d}
-#key{font-size:14px;color:#6b2a33}
+#coach{position:relative;background:var(--light);color:#190b0e;border-radius:12px;padding:16px;min-height:148px;display:grid;gap:10px;align-content:start}
+#coach h2{color:#190b0e;font:400 24px/1.25 var(--tall);letter-spacing:.02em;margin:0 0 6px}
+#coach h2 span{position:relative;display:inline-block;padding:1px 10px;margin-left:-4px;isolation:isolate}
+#coach h2 span::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--blood);filter:url(#rough)}
+#coach.bad{padding-top:40px}
+#drips{position:absolute;inset:0 0 auto;width:100%;height:34px;fill:var(--blood);border-radius:12px 12px 0 0}
+#coach button{background:#fff8f2;color:#190b0e;border-color:#a87a70}
+#coach button.main{background:var(--blood);color:#fff;border-color:var(--blood)}
+#guide{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font:700 14px/1.4 var(--mono)}
+#guide svg{width:22px;height:28px;flex:none}
+#book{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 12px}
+#book h3{grid-column:1/-1;margin:6px 0 0;font-size:16px}
+#coach #book button{display:block;text-align:start}
+#book small{display:block;font:400 14px/1.4 Figtree,system-ui,sans-serif;margin-top:3px}
+#coach :focus-visible{outline-color:#190b0e}
+#key{font-size:15px;color:#7a1f30}
 #moves{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 16px}
-#moves li{display:grid;grid-template-columns:32px 1fr 1fr;padding:4px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#moves li{display:grid;grid-template-columns:32px 1fr 1fr;padding:4px 0;border-bottom:1px solid var(--line);font:500 15px/1.5 var(--mono)}
 #moves li>:first-child{color:var(--soft)}
-#moves b{color:var(--accent)}
+#moves b{color:#ff5f73}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(min-width:860px){main{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}header{grid-column:1/-1}h1{font-size:34px}#coach{min-height:210px}.frame{max-width:min(100%,calc(100dvh - 130px))}}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}header{grid-column:1/-1}h1{font-size:42px}h1 svg{width:32px;height:40px}#coach{min-height:210px}.frame{max-width:min(100%,calc(100dvh - 130px))}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-5%" y="-15%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".04 .09" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <main>
 <header>
-  <h1>Chess coach</h1>
+  <h1><svg viewBox="0 0 100 120" aria-hidden="true"><path fill="currentColor" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z"/><g fill="#0c0909"><circle cx="50" cy="56" r="11"/><path d="M36 67h28v5H36zM43 72h14q1 14 9 21H34q8-7 9-21zM31 94h38v7H31z"/></g></svg>Chess coach</h1>
   <div id="mode" role="group" aria-label="What to do"><button type="button" id="to-play" aria-pressed="true">Play</button><button type="button" id="to-puzzles" aria-pressed="false">Puzzles</button></div>
   <form id="setup">
     <label><span class="sr">Your pieces</span><select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
@@ -90,7 +105,9 @@ aside{display:grid;gap:16px;align-content:start}
 </div></div>
 <aside>
   <section id="coach" aria-label="Coach">
-    <div role="status"><h2 id="head">Setting up the board</h2><p id="say"></p></div>
+    <svg id="drips" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true" hidden><path d="M0 0H400V9C388 9 387 20 380 20S373 11 362 11 350 32 342 32 335 10 318 10 296 8 270 9 252 22 244 22 238 9 214 9 170 7 142 9 130 27 122 27 114 10 98 10 84 18 77 18 70 9 52 9 38 30 30 30 22 9 0 9Z"/></svg>
+    <p id="guide" hidden></p>
+    <div role="status"><h2 id="head"><span>Setting up the board</span></h2><p id="say"></p></div>
     <p id="key" hidden></p>
     <div class="row" id="choices" hidden>
       <button class="main" id="retract">Take it back</button>
@@ -98,6 +115,8 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="better">Show a better move</button>
     </div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button id="again">Try it again</button></div>
+    <div class="row" id="lesson" hidden><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div id="book" hidden></div>
   </section>
   <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button></div>
   <section id="progress" hidden><h2 id="tally"></h2><ol id="dots"></ol></section>
@@ -106,6 +125,7 @@ aside{display:grid;gap:16px;align-content:start}
 </main>
 <script src="coach-wasm.js"></script>
 <script src="puzzles.js"></script>
+<script src="openings.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id)
@@ -174,7 +194,7 @@ const ask = (...lines) => new Promise(done => {
 })
 
 /** The whole game. `fens` has one more entry than `log`. This is what gets saved. */
-let g = {fens: [START], log: [], side: 'w', level: '2', flip: false, paused: null, note: null}
+let g = {fens: [START], log: [], side: 'w', level: '2', flip: false, paused: null, note: null, guide: null}
 let view = {moves: [], check: false, status: 'playing'}
 let turn = 0          // goes up whenever the game changes, so that late answers are dropped
 let busy = true, chosen = null, focused = 'e2', arrows = [], hint = null, drag = null
@@ -195,6 +215,46 @@ const pieces = fen => {
   return out
 }
 
+// The opening guide: `g.guide` names an opening. Where the lesson stands follows from the moves,
+// so undo and reload need nothing special. `quiet` hides the moves, to play from memory.
+let choosing = false
+const opening = () => !puzzle && g.guide && OPENINGS.find(o => o.id === g.guide.id) || null
+const strip = san => san.replace(/[+#]/, '')
+/** The guide's next move, or none when it is finished or the game has left it. */
+const lesson = () => {
+  const o = opening(), n = g.log.length
+  return o && n < o.line.length && g.log.every((m, i) => strip(m.san) === o.line[i][0]) ? o.line[n] : null
+}
+const finished = () => { const o = opening(); return !!o && g.log.length === o.line.length && g.log.every((m, i) => strip(m.san) === o.line[i][0]) }
+const squares_of = san => view.moves.find(m => strip(m.san) === san)?.squares
+const teach = () => {
+  const o = opening(), next = lesson(), n = g.log.length, foe = g.side === 'w' ? 'Black' : 'White'
+  const last = n && !(mover() === 'w' && n < 2) ? `${foe} played ${o.line[n - 1][0]}. ${o.line[n - 1][1]}` : ''
+  if (finished()) {
+    arrows = []
+    tell(g.guide.quiet ? 'You remembered it all' : 'That\'s the opening', `${o.plan} The guide ends here, so play on and I'll comment as usual.`, last)
+  } else if (g.guide.quiet) tell('What comes next?', `Play the ${o.name} from memory. Hint helps if you're stuck.`, last)
+  else { arrows = [[squares_of(next[0]), '#ffe08a']]; tell(`Play ${next[0]}`, next[1], last) }
+}
+const show_guide = () => {
+  const o = opening(), next = lesson(), end = finished(), fresh = !puzzle && !g.guide && !g.paused && g.log.length < 2 && !g.log.some((m, i) => i % 2 === (g.side === 'b') * 1)
+  const on = !!(o && (next || end || g.paused?.off))
+  $('guide').hidden = !on
+  if (on) {
+    const own = o.line.filter((_, i) => i % 2 === (o.side === 'b') * 1).length
+    const made = Math.min(own, g.log.filter((m, i) => i % 2 === (o.side === 'b') * 1 && strip(m.san) === o.line[i]?.[0]).length)
+    const top = 116 - 112 * made / own
+    $('guide').innerHTML = `<svg viewBox="0 0 100 120" aria-hidden="true"><clipPath id="level-clip"><rect y="${top}" width="100" height="120"/></clipPath><path d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="none" stroke="#190b0e" stroke-width="7"/><path clip-path="url(#level-clip)" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="#dc1f3a"/></svg><span></span>`
+    $('guide').lastElementChild.textContent = `${o.name}: ${made} of ${own} moves`
+  }
+  $('learn').hidden = !(fresh && !choosing)
+  $('recall').hidden = !end
+  $('show').hidden = !(next && g.guide.quiet && !g.paused)
+  $('stop').hidden = !(next && !g.paused)
+  $('lesson').hidden = [...$('lesson').children].every(b => b.hidden)
+  $('book').hidden = !(fresh && choosing)
+}
+
 const save = () => {
   try {
     localStorage.setItem('chess-coach', JSON.stringify(kept || g))
@@ -202,7 +262,7 @@ const save = () => {
   } catch {}
 }
 const tell = (head, text = '', key = '') => {
-  $('head').textContent = head; $('say').textContent = text
+  $('head').firstElementChild.textContent = head; $('say').textContent = text
   $('key').textContent = key; $('key').hidden = !key
 }
 
@@ -246,6 +306,9 @@ const draw = () => {
   $('solve').disabled = !mine()
   $('solved').hidden = !puzzle?.over
   if (puzzle) progress()
+  show_guide()
+  $('coach').classList.toggle('bad', !!g.paused && !g.paused.off)
+  $('drips').toggleAttribute('hidden', !g.paused || !!g.paused.off)
   const rows = []
   const first = now() && g.fens[0].split(' ')
   const skip = first[1] === 'b' ? 1 : 0
@@ -282,11 +345,20 @@ const finish = () => {
   } else tell(...ENDS[view.status])
   save(); draw()
 }
+/** A few drops where a piece was taken. */
+const splash = s => {
+  const x = 'abcdefgh'.indexOf(s[0]), y = 8 - s[1], d = document.createElement('div')
+  d.className = 'splash'
+  d.style.left = (g.flip ? 7 - x : x) * 12.5 + '%'; d.style.top = (g.flip ? 7 - y : y) * 12.5 + '%'
+  d.innerHTML = [0, 1, 2, 3].map(i => `<b style="--i:${i}"></b>`).join('')
+  $('wrap').append(d); setTimeout(() => d.remove(), 900)
+}
 const step = async (squares, rating) => {
   const t = turn, r = await ask('play', now(), squares)
   if (t !== turn) return false
   if (!r || r.error) { trouble(); return false }
   g.fens.push(r.fen); g.log.push({squares, san: r.san, rating})
+  if (r.san.includes('x')) splash(squares.slice(2, 4))
   chosen = null; hint = null; arrows = []
   return look()
 }
@@ -294,12 +366,14 @@ const step = async (squares, rating) => {
 const reply = async () => {
   busy = true; draw()
   const t = turn
-  const [m] = await Promise.all([ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), new Promise(r => setTimeout(r, 500))])
+  const book = lesson() && squares_of(lesson()[0])
+  const [m] = await Promise.all([book ? {squares: book, san: lesson()[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), new Promise(r => setTimeout(r, book ? 700 : 500))])
   if (t !== turn) return
   if (!m || m.error) return trouble()
   if (!await step(m.squares)) return
   if (view.status !== 'playing') return finish()
   busy = false
+  if (lesson() || finished()) { teach(); save(); return draw() }
   const next = g.side === 'w' ? 'Black' : 'White'
   const line = `${next} played ${m.san}.${view.check ? ' You are in check.' : ''} Your move.`
   if (g.note) tell(g.note[0], g.note[1], line); else tell('Your move', line)
@@ -308,10 +382,14 @@ const reply = async () => {
 
 const play = async squares => {
   if (puzzle) return attempt_puzzle(squares)
-  const before = now()
-  busy = true; chosen = null
+  const before = now(), taught = lesson(), wanted = taught && squares_of(taught[0])
+  busy = true; chosen = null; choosing = false
   const t = ++turn
-  if (!await step(squares)) return
+  if (!await step(squares, squares === wanted ? 'book' : undefined)) return
+  if (squares === wanted) {
+    tell(`${taught[0]} is right`, taught[1]); g.note = null
+    return reply()
+  }
   tell(`You played ${g.log.at(-1).san}`, 'Looking at your move.')
   draw()
   const a = await ask('judge', before, squares)
@@ -321,6 +399,13 @@ const play = async squares => {
   if (view.status !== 'playing') return finish()
   const cut = a.text.indexOf('. ')
   g.note = cut < 0 ? [a.text, ''] : [a.text.slice(0, cut), a.text.slice(cut + 2)]
+  if (taught && !a.bad) {
+    busy = false
+    g.note = [`${g.log.at(-1).san} leaves the opening`, `The ${opening().name} goes ${taught[0]} here. ${taught[1]}`]
+    g.paused = {off: true, better: '', best: '', answer: ''}
+    pause(); save(); draw()
+    return $('retract').focus({preventScroll: true})
+  }
   if (a.bad) {
     busy = false
     g.paused = {better: a.best && a.best !== squares ? a.better : '', best: a.best, answer: a.answer}
@@ -332,7 +417,8 @@ const play = async squares => {
   reply()
 }
 const pause = () => {
-  arrows = g.paused.answer ? [[g.paused.answer, '#ff5a4f']] : []
+  if (g.paused.off) return tell(...g.note, 'Your move is playable too. Take it back to stay with the guide, or play on without it.')
+  arrows = g.paused.answer ? [[g.paused.answer, '#ff4258']] : []
   tell(...g.note, g.paused.answer ? 'The red arrow is your opponent\'s best answer. Do you want to take your move back?' : 'Do you want to take your move back?')
 }
 
@@ -347,7 +433,8 @@ const back = async () => {
   g.paused = g.note = chosen = hint = null; arrows = []
   if (!await look()) return
   busy = false
-  tell('Your move again', 'Take your time. Hint gives you a nudge if you want one.')
+  if (lesson()) teach()
+  else tell('Your move again', 'Take your time. Hint gives you a nudge if you want one.')
   save(); draw()
 }
 
@@ -369,7 +456,7 @@ const open_puzzle = async id => {
   const side = p.fen.split(' ')[1]
   if (!puzzle) kept = g
   puzzle = {...p, at: 0, helped: false, over: false}
-  g = {fens: [p.fen], log: [], side, level: g.level, flip: side === 'b', paused: null, note: null}
+  g = {fens: [p.fen], log: [], side, level: g.level, flip: side === 'b', paused: null, note: null, guide: null}
   done.at = p.id
   focused = side === 'w' ? 'e2' : 'e7'
   turn++; busy = true; chosen = hint = null; arrows = []
@@ -471,7 +558,8 @@ const open = async () => {
   if (g.paused) { busy = false; pause(); return draw() }
   if (mover() !== g.side) { tell('The computer is thinking'); return reply() }
   busy = false
-  tell(g.log.length ? 'Your move' : 'Your move first', g.log.length ? 'Carry on where you left off.' : 'Drag a piece, or pick it and then pick a square. I\'ll comment on every move.')
+  if (lesson() || finished()) teach()
+  else tell(g.log.length ? 'Your move' : 'Your move first', g.log.length ? 'Carry on where you left off.' : 'Drag a piece, or pick it and then pick a square. I\'ll comment on every move.')
   draw()
 }
 
@@ -555,11 +643,11 @@ const to_board = () => board.querySelector(`[data-s=${focused}]`).focus({prevent
 $('retract').onclick = () => { to_board(); back() }
 $('undo').onclick = back
 $('keep').onclick = () => {
-  g.paused = null; arrows = []; turn++
+  g.paused = null; g.guide = finished() ? g.guide : null; arrows = []; turn++
   to_board(); tell(...g.note, 'Playing on. The computer is thinking.'); reply()
 }
 $('better').onclick = () => {
-  arrows = [[g.paused.best, '#ffd34d']]
+  arrows = [[g.paused.best, '#ffe08a']]
   tell(...g.note, g.paused.better + ' It\'s the yellow arrow, played from the position before your move.'); draw()
 }
 $('hint').onclick = async () => {
@@ -570,20 +658,44 @@ $('hint').onclick = async () => {
     if (t !== turn) return
     busy = false
     if (!h || h.error) return trouble()
+    if (lesson()) {
+      const [san, why] = lesson()
+      const e = await ask('explain', now(), squares_of(san))
+      if (t !== turn) return
+      if (!e || e.error) return trouble()
+      h.squares = e.squares; h.nudge = e.nudge; h.answer = `Play ${san}. ${why}`
+    }
     hint = h; tell('A nudge', h.nudge, 'Press Hint again to see the move.')
   } else {
     if (puzzle) puzzle.helped = true
-    arrows = [[hint.squares, '#ffd34d']]; tell('Here is the move', hint.answer)
+    arrows = [[hint.squares, '#ffe08a']]; tell('Here is the move', hint.answer)
   }
   draw(); $('hint').focus({preventScroll: true})
 }
 $('flip').onclick = () => { g.flip = !g.flip; save(); draw() }
+$('book').innerHTML = [['w', 'With the white pieces'], ['b', 'With the black pieces']].map(([side, title]) =>
+  `<h3>${title}</h3>` + OPENINGS.filter(o => o.side === side).map(o => `<button type="button" data-id="${o.id}">${o.name}<small>${o.about}</small></button>`).join('')).join('') + '<button type="button">No thanks, just play</button>'
+$('learn').onclick = () => { choosing = true; tell('Choose an opening', 'I\'ll show you each move and why it\'s played.'); draw(); $('book').querySelector('button').focus() }
+$('book').onclick = e => {
+  const b = e.target.closest('button'), o = b && OPENINGS.find(o => o.id === b.dataset.id)
+  if (o) { new_game(o.side, {id: o.id, quiet: false}); to_board() }
+  else if (b) { choosing = false; tell('Your move', 'I\'ll comment on every move.'); draw(); to_board() }
+}
+$('recall').onclick = () => { new_game(g.side, {id: g.guide.id, quiet: true}); to_board() }
+const free = change => {
+  if (!mine()) return
+  change(); arrows = []; hint = null
+  if (lesson()) teach(); else tell('Your move', 'The guide is off. I\'ll comment on every move.')
+  save(); draw(); to_board()
+}
+$('show').onclick = () => free(() => g.guide.quiet = false)
+$('stop').onclick = () => free(() => g.guide = null)
 $('level').onchange = () => { g.level = $('level').value; save() }
-$('setup').onsubmit = e => {
-  e.preventDefault()
+$('setup').onsubmit = e => { e.preventDefault(); new_game($('side').value) }
+const new_game = (side, guide = null) => {
   if (busy) hire()
-  const side = $('side').value
-  g = {fens: [START], log: [], side, level: $('level').value, flip: side === 'b', paused: null, note: null}
+  choosing = false
+  g = {fens: [START], log: [], side, level: $('level').value, flip: side === 'b', paused: null, note: null, guide}
   focused = side === 'w' ? 'e2' : 'e7'
   $('promo').hidden = true; save(); open()
 }

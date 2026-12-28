@@ -1,7 +1,7 @@
-// Plays every puzzle through the Blood rules: node check-puzzles.mjs
+// Plays every puzzle and opening through the Blood rules: node check-lessons.mjs
 import {readFileSync} from 'node:fs'
 const load = (file, name) => new Function(`${readFileSync(new URL(`web/${file}`, import.meta.url), 'utf8')}; return ${name}`)()
-const PUZZLES = load('puzzles.js', 'PUZZLES')
+const PUZZLES = load('puzzles.js', 'PUZZLES'), OPENINGS = load('openings.js', 'OPENINGS')
 const {instance: {exports: e}} = await WebAssembly.instantiate(Buffer.from(load('coach-wasm.js', 'COACH_WASM'), 'base64'), {})
 e.__wasm_call_ctors?.()
 const ROOM = 65536
@@ -26,5 +26,15 @@ for (const p of PUZZLES) {
   if (why) { bad++; console.log(p.id, why) }
 }
 if (new Set(PUZZLES.map(p => p.id)).size !== PUZZLES.length) { bad++; console.log('duplicate ids') }
-console.log(`${PUZZLES.length} puzzles, ${bad} bad`)
+for (const o of OPENINGS) {
+  let fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', why = ''
+  for (const [san, reason] of o.line) {
+    const r = ask('play', fen, san)
+    if (r.error || r.san.replace(/[+#]/, '') !== san || !reason) { why = `${san}: ${r.error || r.san}`; break }
+    fen = r.fen
+  }
+  if (!why && fen.split(' ')[1] !== o.side) why = 'must stop on the player\'s turn'
+  if (why) { bad++; console.log(o.id, why) }
+}
+console.log(`${PUZZLES.length} puzzles, ${OPENINGS.length} openings, ${bad} bad`)
 process.exitCode = bad ? 1 : 0
