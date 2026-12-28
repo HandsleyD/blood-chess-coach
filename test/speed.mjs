@@ -1,6 +1,9 @@
 // Times the coach on every sixth position. Run it with nothing else running.
+import {statSync, readFileSync, readdirSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
 import {POSITIONS, START, coach, ok} from './lib.mjs'
-const ask = await coach(), some = POSITIONS.filter((_, i) => i % 6 === 0)
+const woken = performance.now()
+const ask = await coach(), start = performance.now() - woken, some = POSITIONS.filter((_, i) => i % 6 === 0)
 for (const p of some.slice(0, 5)) ask('judge', p.fen, p.move)   // lets the browser engine finish compiling
 const time = (name, limits, run) => {
   const ms = some.map(p => { const t = performance.now(); run(p); return performance.now() - t }).sort((a, b) => a - b)
@@ -8,11 +11,20 @@ const time = (name, limits, run) => {
   ok(`${name}: usually ${f(mid)} ms, slowest ${f(ms.at(-1))} ms (limits: ${limits[0]} usually, ${limits[1]} for 95%)`, mid <= limits[0] && slow <= limits[1])
 }
 time('lists the legal moves', [5, 15], p => ask('view', p.fen))
-time('judges a move', [90, 350], p => ask('judge', p.fen, p.move))
-time('finds a hint', [220, 900], p => ask('hint', p.fen))
+time('judges a move', [50, 170], p => ask('judge', p.fen, p.move))
+time('finds a hint', [90, 450], p => ask('hint', p.fen))
 time('replies on Easy', [5, 20], p => ask('reply', p.fen, 1, 7))
 time('replies on Medium', [8, 40], p => ask('reply', p.fen, 2, 7))
-time('replies on Hard', [25, 120], p => ask('reply', p.fen, 3, 7))
+time('replies on Hard', [15, 70], p => ask('reply', p.fen, 3, 7))
+for (const [kind, name, limit] of [['q', 'queen', 200], ['r', 'rook', 140], ['p', 'pawn', 80]]) {
+  const runs = [0, 0, 0].map(() => { const t = performance.now(); ask('table', kind); return performance.now() - t }).sort((a, b) => a - b)
+  ok(`works out every ${name} ending: ${Math.round(runs[1])} ms, at most ${limit}`, runs[1] <= limit)
+}
+ok(`the coach is awake in ${Math.round(start)} ms, at most 150`, start <= 150)
+const web = new URL('../web/', import.meta.url), files = readdirSync(web), kb = n => Math.round(n / 1024)
+const whole = files.reduce((n, f) => n + statSync(new URL(f, web)).size, 0), sent = files.reduce((n, f) => n + gzipSync(readFileSync(new URL(f, web))).length, 0)
+ok(`the whole page is ${kb(whole)} KB, or ${kb(sent)} KB as sent, at most 230`, sent <= 230 * 1024)
 const before = ask.memory()
 for (let i = 0; i < 300; i++) ask('view', START)
-ok(`memory stays level: ${Math.round(ask.memory() / 1048576)} MB`, ask.memory() === before && before < 64 * 1048576)
+for (const p of some) ask('judge', p.fen, p.move)
+ok(`memory stays level: ${Math.round(ask.memory() / 1048576)} MB`, ask.memory() === before && before < 16 * 1048576)

@@ -1,5 +1,6 @@
 // Openings for the guide. `line` alternates White and Black, starting with White: [move, why].
-// Each line stops when it is the player's turn. Keep ids stable: saved games name them.
+// Each line stops when it is the player's turn. `also` holds other replies: each branch keeps the first `from` moves
+// of `line` and then goes its own way, always with a move by the computer. Keep ids stable: saved games name them.
 const OPENINGS = [
   {id: 'italian', name: 'Italian Game', side: 'w', about: 'Quick, natural development aimed at f7. A great first opening.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
@@ -14,7 +15,26 @@ const OPENINGS = [
     ['d6', 'Black does the same.'],
     ['O-O', 'Gets your king safe and brings the rook closer to the centre.'],
     ['O-O', 'Black castles too.'],
-  ], plan: 'Bring your knight from b1 to d2, put a rook on e1, and look for the right moment to push d4.'},
+  ], plan: 'Bring your knight from b1 to d2, put a rook on e1, and look for the right moment to push d4.', also: [
+    {from: 5, name: 'Two Knights', line: [
+      ['Nf6', 'This time Black attacks e4 instead of copying your bishop.'],
+      ['d3', 'Protects e4 calmly and frees your other bishop.'],
+      ['Be7', 'Black prepares to castle.'],
+      ['O-O', 'Gets your king safe.'],
+      ['O-O', 'Black castles too.'],
+      ['Re1', 'Backs up e4 and the centre.'],
+      ['d6', 'Black makes e5 solid.'],
+    ], plan: 'Play c3 and a4 to give your bishop a way back. Then bring the knight from b1 round to d2 and f1.'},
+    {from: 5, name: 'Hungarian Defence', line: [
+      ['Be7', 'A quiet choice. Black avoids the sharp lines and prepares to castle.'],
+      ['d4', 'Black isn\'t fighting for d4, so take the centre.'],
+      ['d6', 'Black holds on to e5.'],
+      ['Nc3', 'Develops and protects e4.'],
+      ['Nf6', 'Black attacks e4.'],
+      ['h3', 'Stops a pin on your knight from g4.'],
+      ['O-O', 'Black castles.'],
+    ], plan: 'Castle and enjoy your extra space. Be3 and Qd2 or Re1 finish your development.'},
+  ]},
   {id: 'ruy-lopez', name: 'Ruy Lopez', side: 'w', about: 'Steady pressure on the centre. One of the oldest and most respected openings.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -30,7 +50,26 @@ const OPENINGS = [
     ['b5', 'Black pushes the bishop away before it can take on c6.'],
     ['Bb3', 'The bishop steps back to a good diagonal, aimed at f7.'],
     ['d6', 'Black secures the pawn on e5.'],
-  ], plan: 'Play c3, then d4 to build a strong centre. Adding h3 first stops an annoying pin on g4.'},
+  ], plan: 'Play c3, then d4 to build a strong centre. Adding h3 first stops an annoying pin on g4.', also: [
+    {from: 5, name: 'Berlin', line: [
+      ['Nf6', 'Black attacks e4 straight away.'],
+      ['d3', 'Protects it and avoids the early queen trade that Black is hoping for.'],
+      ['Bc5', 'Black develops to an active square.'],
+      ['c3', 'Prepares d4, which would also hit the bishop.'],
+      ['O-O', 'Black castles.'],
+      ['O-O', 'So do you.'],
+      ['d6', 'Black protects e5.'],
+    ], plan: 'Bring your knight through d2 and f1 to g3, and prepare d4. There\'s no hurry.'},
+    {from: 5, name: 'Steinitz', line: [
+      ['d6', 'Black protects e5 with a pawn, but pins the knight on c6 to the king.'],
+      ['d4', 'Uses the pin to attack e5 at once.'],
+      ['Bd7', 'Black breaks the pin.'],
+      ['Nc3', 'Develops and protects e4.'],
+      ['Nf6', 'Black attacks e4 again.'],
+      ['O-O', 'Gets your king safe.'],
+      ['Be7', 'Black prepares to castle.'],
+    ], plan: 'Play Re1 and keep the tension in the centre. You have more space, so trades help Black more than you.'},
+  ]},
   {id: 'scotch', name: 'Scotch Game', side: 'w', about: 'Opens the centre on move three, for active pieces and clear plans.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -44,7 +83,17 @@ const OPENINGS = [
     ['Qf6', 'Black attacks the knight a third time.'],
     ['c3', 'Gives the knight solid support.'],
     ['Nge7', 'Black finishes bringing out the knights and can castle soon.'],
-  ], plan: 'Develop with Bc4 and castle. You have a bit more space, so keep your pieces active.'},
+  ], plan: 'Develop with Bc4 and castle. You have a bit more space, so keep your pieces active.', also: [
+    {from: 7, name: 'Mieses', line: [
+      ['Nf6', 'Black attacks e4 instead of your knight.'],
+      ['Nxc6', 'Trades, so that you can push your e-pawn.'],
+      ['bxc6', 'Black takes back towards the centre.'],
+      ['e5', 'Chases the knight.'],
+      ['Qe7', 'Black pins the pawn to your king.'],
+      ['Qe2', 'Protects the pawn and unpins it. The queen blocks your bishop for a moment, but Black\'s queen has the same problem.'],
+      ['Nd5', 'The knight finds a central square.'],
+    ], plan: 'Play c4 to push the knight again, then untangle with b3 and Bb2.'},
+  ]},
   {id: 'queens-gambit', name: 'Queen\'s Gambit', side: 'w', about: 'Offers a side pawn to win the centre. Solid, with lasting pressure.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['d5', 'Black blocks it.'],
@@ -58,7 +107,26 @@ const OPENINGS = [
     ['O-O', 'Black castles.'],
     ['Nf3', 'Develops the last knight towards the centre.'],
     ['Nbd7', 'Black completes the knights.'],
-  ], plan: 'Put a rook on c1, develop the bishop to d3 and castle. Then press along the c-file.'},
+  ], plan: 'Put a rook on c1, develop the bishop to d3 and castle. Then press along the c-file.', also: [
+    {from: 3, name: 'Slav', line: [
+      ['c6', 'Black supports d5 and keeps the bishop on c8 free.'],
+      ['Nf3', 'Develops and controls e5.'],
+      ['Nf6', 'Black defends d5 again.'],
+      ['e3', 'Protects c4 and frees your bishop.'],
+      ['Bf5', 'Black gets the bishop outside the pawns.'],
+      ['Nc3', 'Adds pressure on d5.'],
+      ['e6', 'Black makes the centre solid.'],
+    ], plan: 'Play Nh4 to trade your knight for that good bishop. Then castle and prepare e4.'},
+    {from: 3, name: 'Albin Counter-Gambit', line: [
+      ['e5', 'A surprise. Black offers a pawn for active play.'],
+      ['dxe5', 'Take it.'],
+      ['d4', 'Black\'s pawn cramps you. Don\'t attack it with e3 yet, because that runs into Bb4+.'],
+      ['Nf3', 'Develops and attacks d4.'],
+      ['Nc6', 'Black protects it.'],
+      ['g3', 'Prepares a strong diagonal for your bishop.'],
+      ['Bg4', 'Black develops and eyes your knight.'],
+    ], plan: 'Play Bg2, castle, and bring the other knight to d2 and b3 to press on d4. You\'re a pawn up.'},
+  ]},
   {id: 'london', name: 'London System', side: 'w', about: 'The same sound setup against almost anything. Little to memorise.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['d5', 'Black blocks it.'],
@@ -74,7 +142,33 @@ const OPENINGS = [
     ['Bd6', 'Black offers to trade your best bishop.'],
     ['Bg3', 'Steps back. If Black takes, your h-pawn recaptures and opens a file for your rook.'],
     ['O-O', 'Black castles.'],
-  ], plan: 'Play Bd3, then look to put a knight on e5 and attack the king.'},
+  ], plan: 'Play Bd3, then look to put a knight on e5 and attack the king.', also: [
+    {from: 7, name: 'Queen to b6', line: [
+      ['Qb6', 'Black attacks b2, the pawn your bishop left behind.'],
+      ['Qb3', 'Protects it and offers to trade queens.'],
+      ['c4', 'Black pushes your queen away.'],
+      ['Qc2', 'Steps back. Black has given up the pressure on d4.'],
+      ['Nc6', 'Black develops.'],
+    ], plan: 'Play Nd2 and Nf3, then break up Black\'s pawns with b3 or push e4.'},
+    {from: 5, name: 'Quiet setup', line: [
+      ['e6', 'Black keeps things solid.'],
+      ['Nf3', 'Develops and watches e5.'],
+      ['Bd6', 'Black offers to trade your best bishop.'],
+      ['Bg3', 'Steps back. If Black takes, your h-pawn recaptures and opens a file for your rook.'],
+      ['O-O', 'Black castles.'],
+    ], plan: 'Play Bd3 and Nbd2, then put a knight on e5. Push h4 only if you want a sharp attack.'},
+    {from: 1, name: 'King\'s Indian setup', line: [
+      ['Nf6', 'Black keeps the centre pawns at home.'],
+      ['Bf4', 'The same London move works here too.'],
+      ['g6', 'Black prepares a bishop for g7.'],
+      ['Nf3', 'Develops and watches e5.'],
+      ['Bg7', 'Black looks down the long diagonal.'],
+      ['e3', 'Holds d4 firmly against that bishop.'],
+      ['O-O', 'Black castles.'],
+      ['Be2', 'Clears the way to castle.'],
+      ['d6', 'Black prepares e5.'],
+    ], plan: 'Play h3 so that your bishop can hide on h2, then castle. A pawn push to c4 gains space.'},
+  ]},
   {id: 'sicilian', name: 'Sicilian Defence', side: 'b', about: 'Fights for the win from move one. This is the Najdorf, its most famous form.', line: [
     ['e4', 'White takes the centre.'],
     ['c5', 'Controls d4 from the side, so the game is unbalanced from the start.'],
@@ -87,7 +181,31 @@ const OPENINGS = [
     ['Nc3', 'White protects it.'],
     ['a6', 'The Najdorf move. It keeps White\'s pieces off b5 and prepares b5 for you.'],
     ['Be2', 'White develops calmly.'],
-  ], plan: 'Push e5 to chase the knight, then develop with Be7 and castle. Your open c-file is the place for a rook.'},
+  ], plan: 'Push e5 to chase the knight, then develop with Be7 and castle. Your open c-file is the place for a rook.', also: [
+    {from: 10, name: 'Bg5 attack', line: [
+      ['Bg5', 'The sharpest try. White plans f4 and a quick attack.'],
+      ['e6', 'Lets your queen take back on f6, so that your pawns stay sound.'],
+      ['f4', 'White threatens to push e5.'],
+      ['Be7', 'Breaks the pin.'],
+      ['Qf3', 'White prepares to castle long.'],
+    ], plan: 'Play Qc7 and Nbd7, then b5 for a fast counter-attack. Don\'t castle too early, since White\'s pawns are coming.'},
+    {from: 10, name: 'English Attack', line: [
+      ['Be3', 'White plans f3, Qd2 and a pawn storm.'],
+      ['e5', 'Takes space and chases the knight.'],
+      ['Nb3', 'The knight steps back.'],
+      ['Be6', 'Develops and watches d5.'],
+      ['f3', 'White makes e4 solid and prepares g4.'],
+    ], plan: 'Play Be7 and Nbd7, castle, and start your own push with b5. The race on opposite sides is what this line is about.'},
+    {from: 2, name: 'Alapin', line: [
+      ['c3', 'White wants to build a full centre with d4.'],
+      ['Nf6', 'Attacks e4 at once, while White\'s knight can\'t use c3.'],
+      ['e5', 'White pushes on.'],
+      ['Nd5', 'A safe central square.'],
+      ['d4', 'White gets the centre.'],
+      ['cxd4', 'Trades a pair of pawns.'],
+      ['Nf3', 'White develops before taking back.'],
+    ], plan: 'Play Nc6 and d6 to attack the pawn on e5. White\'s centre is big, but you can chip away at it.'},
+  ]},
   {id: 'french', name: 'French Defence', side: 'b', about: 'A solid wall first, then a counter-attack on White\'s centre.', line: [
     ['e4', 'White takes the centre.'],
     ['e6', 'Prepares to challenge the centre with d5.'],
@@ -102,7 +220,35 @@ const OPENINGS = [
     ['Bxe7', 'White trades bishops.'],
     ['Qxe7', 'Takes back and develops the queen.'],
     ['f4', 'White props up e5.'],
-  ], plan: 'Castle, then strike at the base of White\'s centre with c5. Your light-squared bishop is the piece to improve.'},
+  ], plan: 'Castle, then strike at the base of White\'s centre with c5. Your light-squared bishop is the piece to improve.', also: [
+    {from: 6, name: 'Steinitz', line: [
+      ['e5', 'White skips the pin and gains space at once.'],
+      ['Nfd7', 'Steps back, ready to help attack the centre.'],
+      ['f4', 'White props up e5.'],
+      ['c5', 'Attacks the base of White\'s centre.'],
+      ['Nf3', 'White supports d4.'],
+      ['Nc6', 'Adds pressure on d4.'],
+      ['Be3', 'White protects it again.'],
+    ], plan: 'Trade on d4 and develop with Bc5, or gain space with a6 and b5. Then castle.'},
+    {from: 4, name: 'Advance', line: [
+      ['e5', 'White gains space and takes f6 from your knight.'],
+      ['c5', 'Attack the base of the pawn chain straight away.'],
+      ['c3', 'White supports d4.'],
+      ['Nc6', 'Adds pressure on d4.'],
+      ['Nf3', 'White protects it again.'],
+      ['Qb6', 'Attacks d4 a third time and eyes b2.'],
+      ['Be2', 'White prepares to castle.'],
+    ], plan: 'Trade on d4, then bring your other knight to f5 through h6 or e7. All your pieces aim at d4.'},
+    {from: 4, name: 'Exchange', line: [
+      ['exd5', 'White trades and opens the position.'],
+      ['exd5', 'Now your bishop on c8 is free, so the French\'s usual problem is gone.'],
+      ['Nf3', 'White develops.'],
+      ['Nf6', 'So do you.'],
+      ['Bd3', 'White develops the bishop.'],
+      ['Bd6', 'You put yours on the matching square.'],
+      ['O-O', 'White castles.'],
+    ], plan: 'Castle, then play Bg4 to pin the knight. The position is even, so active pieces decide it.'},
+  ]},
   {id: 'caro-kann', name: 'Caro-Kann Defence', side: 'b', about: 'Very solid, and your bishop gets out before the pawns close.', line: [
     ['e4', 'White takes the centre.'],
     ['c6', 'Prepares d5, with a pawn ready to recapture.'],
@@ -117,7 +263,26 @@ const OPENINGS = [
     ['h4', 'White threatens to trap the bishop with h5.'],
     ['h6', 'Makes a safe square on h7.'],
     ['Nf3', 'White develops, eyeing e5.'],
-  ], plan: 'Play Nd7 to stop a knight landing on e5. Then e6 and the other knight to f6 give you a position with no weaknesses.'},
+  ], plan: 'Play Nd7 to stop a knight landing on e5. Then e6 and the other knight to f6 give you a position with no weaknesses.', also: [
+    {from: 4, name: 'Advance', line: [
+      ['e5', 'White gains space.'],
+      ['Bf5', 'Gets the bishop out before you close the pawns.'],
+      ['Nf3', 'White develops.'],
+      ['e6', 'Makes a solid chain, with your bishop outside it.'],
+      ['Be2', 'White prepares to castle.'],
+      ['c5', 'Attacks the base of White\'s centre.'],
+      ['Be3', 'White supports d4.'],
+    ], plan: 'Trade on d4 or play Nd7 and Ne7. Your bishop on f5 is better than it would be in the French.'},
+    {from: 4, name: 'Exchange', line: [
+      ['exd5', 'White trades and keeps things simple.'],
+      ['cxd5', 'Takes back with a side pawn, so you get more pawns in the centre.'],
+      ['Bd3', 'White keeps your bishop off f5.'],
+      ['Nc6', 'Develops and attacks d4.'],
+      ['c3', 'White protects it.'],
+      ['Nf6', 'Develops and controls e4.'],
+      ['Bf4', 'White develops.'],
+    ], plan: 'Play Bg4 to get your bishop out, then e6 and Bd6 to trade off White\'s active bishop.'},
+  ]},
   {id: 'kings-indian', name: 'King\'s Indian Defence', side: 'b', about: 'Lets White build a centre, then attacks it. Best against d4.', line: [
     ['d4', 'White takes the centre.'],
     ['Nf6', 'Stops e4 for now.'],
@@ -132,7 +297,20 @@ const OPENINGS = [
     ['Be2', 'White prepares to castle.'],
     ['e5', 'Strikes at the centre. If White takes twice on e5, you can win the pawn back.'],
     ['O-O', 'White castles.'],
-  ], plan: 'Play Nc6 to press on d4. If White closes the centre with d5, move your knight from f6 and push f5 to attack the king.'},
+  ], plan: 'Play Nc6 to press on d4. If White closes the centre with d5, move your knight from f6 and push f5 to attack the king.', also: [
+    {from: 12, name: 'Petrosian: d5', line: [
+      ['d5', 'White closes the centre early.'],
+      ['a5', 'Stops White pushing b4, so that c5 becomes a home for your knight.'],
+      ['O-O', 'White castles.'],
+    ], plan: 'Play Na6 and Nc5 to attack e4. Then move the other knight and push f5.'},
+    {from: 8, name: 'Sämisch: f3', line: [
+      ['f3', 'White makes e4 rock solid and may castle long.'],
+      ['O-O', 'Gets your king safe.'],
+      ['Be3', 'White develops.'],
+      ['e5', 'Strikes at the centre as usual.'],
+      ['d5', 'White closes it.'],
+    ], plan: 'Move your knight to h5 and push f5, or open the queen\'s side with c6. White\'s king may go there.'},
+  ]},
   {id: 'scandinavian', name: 'Scandinavian Defence', side: 'b', about: 'Challenges e4 on move one, so White has little choice.', line: [
     ['e4', 'White takes the centre.'],
     ['d5', 'Challenges it at once.'],
@@ -147,7 +325,22 @@ const OPENINGS = [
     ['Bc4', 'White eyes f7.'],
     ['Bf5', 'Gets the bishop out before you play e6.'],
     ['Bd2', 'White sets up a threat to move the knight and attack your queen.'],
-  ], plan: 'Play e6, develop with Nbd7, and drop the queen back to c7 or d8 when it is chased.'},
+  ], plan: 'Play e6, develop with Nbd7, and drop the queen back to c7 or d8 when it is chased.', also: [
+    {from: 2, name: 'White pushes e5', line: [
+      ['e5', 'White passes your pawn instead of taking.'],
+      ['Bf5', 'Gets the bishop out before you play e6. You have a French with a good bishop.'],
+      ['d4', 'White supports e5.'],
+      ['e6', 'Makes your centre solid.'],
+      ['Nf3', 'White develops.'],
+    ], plan: 'Attack the centre with c5 and Nc6. Bring the other knight to e7, since f6 is taken from you.'},
+    {from: 4, name: 'White plays d4', line: [
+      ['d4', 'White doesn\'t chase your queen yet.'],
+      ['Nc6', 'Develops and attacks d4.'],
+      ['Nf3', 'White protects it.'],
+      ['Bg4', 'Pins the knight that protects d4.'],
+      ['Be2', 'White breaks the pin.'],
+    ], plan: 'Castle long with O-O-O, so that your rook joins the queen against d4.'},
+  ]},
   {id: 'four-knights', name: 'Four Knights Game', side: 'w', about: 'Both sides develop simply and safely. Hard to go wrong.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -161,7 +354,19 @@ const OPENINGS = [
     ['O-O', 'Black castles too.'],
     ['d3', 'Makes e4 solid and opens the way for your other bishop.'],
     ['d6', 'Black does the same.'],
-  ], plan: 'Play Bg5 to pin the knight on f6. Since the position is balanced, look for a good moment to be the first to break the symmetry.'},
+  ], plan: 'Play Bg5 to pin the knight on f6. Since the position is balanced, look for a good moment to be the first to break the symmetry.', also: [
+    {from: 7, name: 'Rubinstein: Nd4', line: [
+      ['Nd4', 'Black breaks the symmetry and attacks your bishop.'],
+      ['Nxd4', 'The simple answer. Trade it.'],
+      ['exd4', 'Black takes back and attacks your knight on c3.'],
+      ['e5', 'Attack theirs in return.'],
+      ['dxc3', 'Black takes.'],
+      ['exf6', 'So do you.'],
+      ['Qxf6', 'Black takes back.'],
+      ['dxc3', 'Takes back and opens lines for your bishop and queen.'],
+      ['Qe5', 'Black gives check.'],
+    ], plan: 'Block with Qe2 and trade queens. The ending is level and safe.'},
+  ]},
   {id: 'vienna', name: 'Vienna Gambit', side: 'w', about: 'Holds back the knight from f3 so that your f-pawn can attack.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -173,7 +378,24 @@ const OPENINGS = [
     ['Nxe4', 'Black takes yours.'],
     ['Nf3', 'Develops, and stops the queen coming to h4 with check.'],
     ['Be7', 'Black prepares to castle.'],
-  ], plan: 'Play d4 or Qe2 to challenge the knight on e4, then castle. The open f-file is where your rook will work.'},
+  ], plan: 'Play d4 or Qe2 to challenge the knight on e4, then castle. The open f-file is where your rook will work.', also: [
+    {from: 3, name: 'Black plays Nc6', line: [
+      ['Nc6', 'Black protects e5 first.'],
+      ['Bc4', 'Develops and points at f7.'],
+      ['Nf6', 'Black attacks e4 again.'],
+      ['d3', 'Protects it and frees your other bishop.'],
+      ['Bb4', 'Black pins your knight.'],
+    ], plan: 'Play Nge2 to support the pinned knight, castle, and then push f4.'},
+    {from: 5, name: 'Black takes on f4', line: [
+      ['exf4', 'Black accepts the gambit.'],
+      ['e5', 'This is the point. The knight has no good square.'],
+      ['Qe7', 'Black pins the pawn to your king.'],
+      ['Qe2', 'Protects it and breaks the pin.'],
+      ['Ng8', 'The knight has to go home.'],
+      ['Nf3', 'Develops and keeps e5 firmly in place.'],
+      ['d6', 'Black attacks the centre.'],
+    ], plan: 'Jump in with Nd5 to attack the queen and c7. Black has gone wrong here, and that jump already wins material.'},
+  ]},
   {id: 'kings-gambit', name: 'King\'s Gambit', side: 'w', about: 'A romantic, risky opening. You give a pawn for fast attack along the f-file.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -187,7 +409,26 @@ const OPENINGS = [
     ['Nxd5', 'Black wins the pawn back.'],
     ['O-O', 'Gets the king safe and puts the rook on the f-file.'],
     ['Be7', 'Black gets ready to castle.'],
-  ], plan: 'Play d4 and look to win back the pawn on f4. Your king is more open than usual, so keep your pieces active.'},
+  ], plan: 'Play d4 and look to win back the pawn on f4. Your king is more open than usual, so keep your pieces active.', also: [
+    {from: 3, name: 'Declined', line: [
+      ['Bc5', 'Black declines. Don\'t take on e5 now, because Qh4+ would be very strong.'],
+      ['Nf3', 'Covers h4, so now you do threaten e5.'],
+      ['d6', 'Black protects it.'],
+      ['c3', 'Prepares d4 with gain of time on the bishop.'],
+      ['Nf6', 'Black attacks e4.'],
+      ['d4', 'Builds the centre and hits the bishop.'],
+      ['exd4', 'Black takes.'],
+      ['cxd4', 'Takes back with a strong pair of pawns.'],
+      ['Bb6', 'The bishop retreats.'],
+    ], plan: 'Play Nc3 to protect e4, then Bd3 or Be2 and castle. Your centre gives you the better game if you keep it safe.'},
+    {from: 5, name: 'Black holds the pawn', line: [
+      ['g5', 'Black hangs on to the extra pawn.'],
+      ['h4', 'Attacks the pawns before they settle.'],
+      ['g4', 'Black chases your knight.'],
+      ['Ne5', 'Jumps into the centre and attacks g4.'],
+      ['Nf6', 'Black develops and attacks e4.'],
+    ], plan: 'Play Bc4 or d4 and develop fast. The game is wild, and an exposed king matters more than a pawn here.'},
+  ]},
   {id: 'evans-gambit', name: 'Evans Gambit', side: 'w', about: 'An attacking twist on the Italian. A pawn buys you time and a big centre.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -203,7 +444,24 @@ const OPENINGS = [
     ['exd4', 'Black takes another pawn.'],
     ['O-O', 'Castling matters more than the pawn. Now your rook can join in.'],
     ['Nge7', 'Black hurries to castle.'],
-  ], plan: 'Take back with cxd4 for a strong centre, or go for f7 with Ng5. Open lines quickly, before Black catches up.'},
+  ], plan: 'Take back with cxd4 for a strong centre, or go for f7 with Ng5. Open lines quickly, before Black catches up.', also: [
+    {from: 7, name: 'Declined', line: [
+      ['Bb6', 'Black leaves the pawn alone.'],
+      ['a4', 'Gains space and threatens to chase the bishop with a5.'],
+      ['a6', 'Black makes room for it.'],
+      ['Nc3', 'Develops and eyes d5.'],
+      ['Nf6', 'Black develops.'],
+    ], plan: 'Play Nd5, or castle and push d3. You\'ve gained space for free.'},
+    {from: 9, name: 'Bishop to e7', line: [
+      ['Be7', 'Black plays safe and gives the pawn back.'],
+      ['d4', 'Takes over the centre.'],
+      ['Na5', 'Black attacks your bishop.'],
+      ['Be2', 'Steps out of reach. The knight on a5 is now out of play.'],
+      ['exd4', 'Black takes.'],
+      ['Qxd4', 'Takes back with a strong queen, which also eyes g7.'],
+      ['Nf6', 'Black blocks that line and attacks e4.'],
+    ], plan: 'Push e5 to chase the knight. Then castle and bring out your other pieces.'},
+  ]},
   {id: 'bishops-opening', name: 'Bishop\'s Opening', side: 'w', about: 'A flexible cousin of the Italian that avoids a lot of theory.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -215,7 +473,17 @@ const OPENINGS = [
     ['d5', 'Black claims the centre and hits your bishop.'],
     ['Bb3', 'Steps back, still pressing on d5.'],
     ['Bd6', 'Black protects e5.'],
-  ], plan: 'Castle and play Nc3 to put more pressure on d5. A rook on e1 then adds pressure on e5.'},
+  ], plan: 'Castle and play Nc3 to put more pressure on d5. A rook on e1 then adds pressure on e5.', also: [
+    {from: 3, name: 'Into the Italian', line: [
+      ['Nc6', 'Black protects e5 and waits.'],
+      ['Nf3', 'Now you\'re in the Italian Game, by another road.'],
+      ['Bc5', 'Black mirrors your bishop.'],
+      ['c3', 'Prepares d4.'],
+      ['Nf6', 'Black attacks e4.'],
+      ['d3', 'Protects it.'],
+      ['d6', 'Black does the same.'],
+    ], plan: 'Castle, play Re1 and Nbd2, and look for the right moment to push d4.'},
+  ]},
   {id: 'fried-liver', name: 'Fried Liver Attack', side: 'w', about: 'A famous knight sacrifice that drags the king into the open.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -233,7 +501,28 @@ const OPENINGS = [
     ['Ke6', 'The king steps forward to protect its knight.'],
     ['Nc3', 'Attacks the pinned knight on d5 again.'],
     ['Nb4', 'Black protects it once more.'],
-  ], plan: 'Castle quickly and open the centre with d4. You\'re a knight down, so keep attacking and don\'t trade queens.'},
+  ], plan: 'Castle quickly and open the centre with d4. You\'re a knight down, so keep attacking and don\'t trade queens.', also: [
+    {from: 9, name: 'Black avoids it', line: [
+      ['Na5', 'The better move. Black attacks your bishop instead of taking back.'],
+      ['Bb5', 'Gives check, to win a second pawn.'],
+      ['c6', 'Black blocks and offers it.'],
+      ['dxc6', 'Take it.'],
+      ['bxc6', 'Black takes back and attacks your bishop.'],
+      ['Be2', 'A safe retreat.'],
+      ['h6', 'Black chases your knight.'],
+      ['Nf3', 'Steps back.'],
+      ['e4', 'And again.'],
+      ['Ne5', 'The centre is the best place for it.'],
+      ['Bd6', 'Black attacks it.'],
+    ], plan: 'Support it with d4 or f4, then castle. You\'re a pawn up, while Black has the more active pieces.'},
+    {from: 7, name: 'Traxler', line: [
+      ['Bc5', 'A wild trap. Black ignores your threat and aims at f2.'],
+      ['Bxf7', 'Take with the bishop. Taking with the knight walks into a big attack.'],
+      ['Ke7', 'Black\'s king has to move and can\'t castle any more.'],
+      ['Bd5', 'Steps out of reach and stays strong.'],
+      ['Rf8', 'Black lines up a rook on the f-file.'],
+    ], plan: 'Castle quickly to cover f2. You\'re a pawn up and Black\'s king is stuck in the middle.'},
+  ]},
   {id: 'ponziani', name: 'Ponziani Opening', side: 'w', about: 'A less common choice that builds a pawn centre at once.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e5', 'Black claims an equal share.'],
@@ -247,7 +536,19 @@ const OPENINGS = [
     ['Ne7', 'Black steps back.'],
     ['Nxe5', 'Wins your pawn back.'],
     ['Ng6', 'Black challenges your strong knight.'],
-  ], plan: 'Play Qd4 to hit the knight on e4 and support your own. Then develop your bishops and castle.'},
+  ], plan: 'Play Qd4 to hit the knight on e4 and support your own. Then develop your bishops and castle.', also: [
+    {from: 5, name: 'Black plays d5', line: [
+      ['d5', 'The sharpest answer. Black opens the centre at once.'],
+      ['Qa4', 'Pins the knight on c6 to the king and protects e4 along the row.'],
+      ['dxe4', 'Black takes.'],
+      ['Nxe5', 'Attacks the pinned knight.'],
+      ['Qd5', 'Black protects it and attacks yours.'],
+      ['Nxc6', 'Trades it.'],
+      ['bxc6', 'Black takes back.'],
+      ['Bc4', 'Develops and chases the queen.'],
+      ['Qd7', 'It steps back.'],
+    ], plan: 'Castle, then play d3 or Re1 to go after e4. Black\'s pawns on the queen\'s side are weak.'},
+  ]},
   {id: 'alapin', name: 'Alapin Sicilian', side: 'w', about: 'A simple way to meet the Sicilian. You build a classical centre.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['c5', 'The Sicilian. Black controls d4 from the side.'],
@@ -261,7 +562,26 @@ const OPENINGS = [
     ['Nc6', 'Black develops too.'],
     ['cxd4', 'Takes back, with two strong pawns in the centre.'],
     ['d6', 'Black starts to attack them.'],
-  ], plan: 'Play Bc4 to challenge the knight on d5, then castle. Your extra space gives your pieces good squares.'},
+  ], plan: 'Play Bc4 to challenge the knight on d5, then castle. Your extra space gives your pieces good squares.', also: [
+    {from: 3, name: 'Black plays d5', line: [
+      ['d5', 'Black attacks e4 straight away.'],
+      ['exd5', 'Takes.'],
+      ['Qxd5', 'The queen comes out early, but you can\'t hit it with Nc3, since your pawn is there.'],
+      ['d4', 'Takes the centre.'],
+      ['Nf6', 'Black develops.'],
+      ['Nf3', 'So do you.'],
+      ['Bg4', 'Black pins your knight.'],
+    ], plan: 'Play Be2 and castle. If Black takes on d4, take back with the pawn and enjoy open lines.'},
+    {from: 3, name: 'Black plays e6', line: [
+      ['e6', 'Black prepares d5.'],
+      ['d4', 'Builds the centre.'],
+      ['d5', 'Black attacks e4.'],
+      ['e5', 'Gains space. This is now a French Defence, Advance Variation.'],
+      ['Nc6', 'Black attacks d4.'],
+      ['Nf3', 'Protects it.'],
+      ['Qb6', 'Black attacks it again.'],
+    ], plan: 'Play a3 or Bd3 and keep d4 safe. Your space gives you chances on the king\'s side.'},
+  ]},
   {id: 'smith-morra', name: 'Smith-Morra Gambit', side: 'w', about: 'Gives the Sicilian player a pawn, and yourself open lines.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['c5', 'The Sicilian. Black controls d4 from the side.'],
@@ -277,7 +597,17 @@ const OPENINGS = [
     ['e6', 'Black blocks your bishop.'],
     ['O-O', 'Gets your king safe and frees the rook.'],
     ['Nf6', 'Black develops towards castling.'],
-  ], plan: 'Play Qe2 and put your rooks on d1 and c1. You\'re a pawn down, so use your lead in development before Black untangles.'},
+  ], plan: 'Play Qe2 and put your rooks on d1 and c1. You\'re a pawn down, so use your lead in development before Black untangles.', also: [
+    {from: 5, name: 'Declined with Nf6', line: [
+      ['Nf6', 'Black declines and attacks e4.'],
+      ['e5', 'Pushes on and chases the knight.'],
+      ['Nd5', 'It settles in the centre.'],
+      ['Nf3', 'Develops before taking back.'],
+      ['Nc6', 'Black develops too.'],
+      ['cxd4', 'Takes back with a good centre. You\'re no longer a pawn down.'],
+      ['d6', 'Black attacks it.'],
+    ], plan: 'Play Bc4 and castle. You\'ve reached a line of the Alapin with plenty of space.'},
+  ]},
   {id: 'closed-sicilian', name: 'Closed Sicilian', side: 'w', about: 'Keeps the centre shut and builds slowly for an attack on the king.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['c5', 'The Sicilian. Black controls d4 from the side.'],
@@ -291,7 +621,17 @@ const OPENINGS = [
     ['d6', 'Black does the same.'],
     ['Be3', 'Develops and eyes d4 and c5.'],
     ['e6', 'Black prepares to bring the knight to e7.'],
-  ], plan: 'Play Qd2, then f4 and Nf3. After castling, push your pawns on the king\'s side.'},
+  ], plan: 'Play Qd2, then f4 and Nf3. After castling, push your pawns on the king\'s side.', also: [
+    {from: 3, name: 'Black plays d5', line: [
+      ['e6', 'Black prepares to open the centre.'],
+      ['g3', 'Keeps to your setup.'],
+      ['d5', 'Black strikes.'],
+      ['exd5', 'Trade, so that your knight isn\'t pushed around.'],
+      ['exd5', 'Black takes back.'],
+      ['Bg2', 'Aims straight at d5.'],
+      ['Nf6', 'Black protects it.'],
+    ], plan: 'Play Nge2 and castle. The pawn on d5 is a target for your bishop and both knights.'},
+  ]},
   {id: 'french-advance', name: 'French: Advance Variation', side: 'w', about: 'Meets the French by grabbing space, then defends the centre.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['e6', 'Black prepares d5.'],
@@ -305,7 +645,15 @@ const OPENINGS = [
     ['Qb6', 'Black attacks d4 a third time and eyes b2.'],
     ['a3', 'Prepares b4 to gain space and ease the pressure on d4.'],
     ['Nh6', 'Black heads for f5, to attack d4 once more.'],
-  ], plan: 'Push b4, then develop with Bb2 or Be2. As long as d4 holds, you have more space.'},
+  ], plan: 'Push b4, then develop with Bb2 or Be2. As long as d4 holds, you have more space.', also: [
+    {from: 9, name: 'Bishop to d7', line: [
+      ['Bd7', 'Black develops quietly and may aim for b5.'],
+      ['Be2', 'Clears the way to castle.'],
+      ['Nge7', 'Black heads for f5 or g6.'],
+      ['O-O', 'Gets your king safe.'],
+      ['Ng6', 'Black eyes e5.'],
+    ], plan: 'Support the centre with Be3 or Re1. Then you can take on c5 at a good moment, or gain space.'},
+  ]},
   {id: 'caro-advance', name: 'Caro-Kann: Advance Variation', side: 'w', about: 'Takes space against the Caro-Kann and develops calmly.', line: [
     ['e4', 'Takes a share of the centre and opens lines for your queen and bishop.'],
     ['c6', 'Black prepares d5.'],
@@ -319,7 +667,17 @@ const OPENINGS = [
     ['c5', 'Black attacks your centre.'],
     ['Be3', 'Supports d4.'],
     ['Nd7', 'Black develops.'],
-  ], plan: 'Castle, then consider c4 to open the centre while Black\'s king is still in the middle.'},
+  ], plan: 'Castle, then consider c4 to open the centre while Black\'s king is still in the middle.', also: [
+    {from: 5, name: 'Black plays c5', line: [
+      ['c5', 'Black attacks your centre before developing the bishop.'],
+      ['dxc5', 'Takes. Black will need time to win it back.'],
+      ['Nc6', 'Black attacks e5.'],
+      ['Nf3', 'Protects it.'],
+      ['Bg4', 'Black pins your knight.'],
+      ['c3', 'Prepares b4 to keep the pawn.'],
+      ['e6', 'Black goes after c5.'],
+    ], plan: 'Play b4 to hold on to your extra pawn, then Be3 and Be2.'},
+  ]},
   {id: 'catalan', name: 'Catalan Opening', side: 'w', about: 'A quiet-looking opening with a powerful bishop on g2.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['Nf6', 'Black stops e4 for now.'],
@@ -333,7 +691,17 @@ const OPENINGS = [
     ['O-O', 'Black castles.'],
     ['O-O', 'Gets your king safe too.'],
     ['dxc4', 'Black takes the pawn, which opens the diagonal for your bishop.'],
-  ], plan: 'Play Qc2 and win the pawn back on c4. Your bishop on g2 will press on Black\'s queen\'s side for a long time.'},
+  ], plan: 'Play Qc2 and win the pawn back on c4. Your bishop on g2 will press on Black\'s queen\'s side for a long time.', also: [
+    {from: 5, name: 'Bishop check', line: [
+      ['Bb4', 'Black gives check to disturb your setup.'],
+      ['Bd2', 'Blocks it and offers a trade.'],
+      ['Be7', 'Black steps back. Your bishop stands a little awkwardly on d2.'],
+      ['Bg2', 'Takes the long diagonal.'],
+      ['d5', 'Black takes a share of the centre.'],
+      ['Nf3', 'Develops.'],
+      ['O-O', 'Black castles.'],
+    ], plan: 'Castle and play Qc2. You can move the bishop from d2 later to free the d-file.'},
+  ]},
   {id: 'qga-white', name: 'Queen\'s Gambit Accepted', side: 'w', about: 'What to do when Black takes your pawn on c4.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['d5', 'Black blocks it.'],
@@ -347,7 +715,19 @@ const OPENINGS = [
     ['c5', 'Black attacks your centre.'],
     ['O-O', 'Gets your king safe before the centre opens.'],
     ['a6', 'Black prepares b5 to chase your bishop.'],
-  ], plan: 'Play Qe2 and put a rook on d1. Then aim for e4 to open the game for your better-developed pieces.'},
+  ], plan: 'Play Qe2 and put a rook on d1. Then aim for e4 to open the game for your better-developed pieces.', also: [
+    {from: 5, name: 'Black holds the pawn', line: [
+      ['b5', 'Black tries to keep the pawn. This usually goes wrong.'],
+      ['a4', 'Attacks the chain at once.'],
+      ['c6', 'Black props it up.'],
+      ['e3', 'Now your bishop joins the attack on c4.'],
+      ['e6', 'Black develops a little.'],
+      ['axb5', 'Opens the a-file.'],
+      ['cxb5', 'Black takes back.'],
+      ['b3', 'Breaks up the last support of the chain.'],
+      ['cxb3', 'Black takes.'],
+    ], plan: 'Play Bxb5+ and then take on b3 with the queen. You win the pawn back and Black\'s queen\'s side is full of holes.'},
+  ]},
   {id: 'colle', name: 'Colle System', side: 'w', about: 'One easy setup, with a single clear aim: pushing e4.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['d5', 'Black blocks it.'],
@@ -363,7 +743,15 @@ const OPENINGS = [
     ['Bd6', 'Black develops.'],
     ['O-O', 'Gets your king safe before opening the centre.'],
     ['O-O', 'Black castles.'],
-  ], plan: 'Take on c5, then push e4. That frees your bishop on c1 and starts an attack.'},
+  ], plan: 'Take on c5, then push e4. That frees your bishop on c1 and starts an attack.', also: [
+    {from: 5, name: 'Early bishop', line: [
+      ['Bf5', 'Black stops your bishop reaching its best square alone.'],
+      ['Bd3', 'Offers a trade.'],
+      ['Bxd3', 'Black accepts.'],
+      ['Qxd3', 'Takes back. Your queen now supports e4.'],
+      ['e6', 'Black makes the centre solid.'],
+    ], plan: 'Look at Qb5+ first: it also attacks b7, which Black can\'t easily protect. Otherwise castle, play Nbd2 and push e4.'},
+  ]},
   {id: 'trompowsky', name: 'Trompowsky Attack', side: 'w', about: 'A bishop move on turn two that takes Black out of the usual systems.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['Nf6', 'Black stops e4 for now.'],
@@ -375,7 +763,22 @@ const OPENINGS = [
     ['c5', 'Black attacks your centre.'],
     ['Bd3', 'Develops and challenges the knight on e4.'],
     ['Nf6', 'Black steps back.'],
-  ], plan: 'Support d4 with c3, bring out your knights and castle. You have a London setup with a comfortable position.'},
+  ], plan: 'Support d4 with c3, bring out your knights and castle. You have a London setup with a comfortable position.', also: [
+    {from: 3, name: 'Black plays d5', line: [
+      ['d5', 'Black lets you spoil the pawns.'],
+      ['Bxf6', 'Take the chance.'],
+      ['exf6', 'Black opens a path for the bishop, but has doubled pawns.'],
+      ['e3', 'Frees your bishop.'],
+      ['Bd6', 'Black develops.'],
+    ], plan: 'Play c4 to attack d5, then Nc3. In the long run, your better pawns count.'},
+    {from: 3, name: 'Black plays e6', line: [
+      ['e6', 'Black protects the knight from a pin by getting the bishop ready.'],
+      ['e4', 'Black isn\'t stopping it, so take the whole centre.'],
+      ['h6', 'Black asks your bishop to decide.'],
+      ['Bxf6', 'Trades it for the knight, which guarded e4.'],
+      ['Qxf6', 'Black takes back.'],
+    ], plan: 'Play Nc3 and Nf3, then Qd2 and castle. You have more space, and Black has two bishops.'},
+  ]},
   {id: 'stonewall-attack', name: 'Stonewall Attack', side: 'w', about: 'A wall of pawns and a knight on e5. A clear plan of attack for beginners.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['d5', 'Black blocks it.'],
@@ -389,7 +792,15 @@ const OPENINGS = [
     ['e6', 'Black frees a bishop.'],
     ['Nf3', 'Heads for e5.'],
     ['Bd6', 'Black tries to cover e5.'],
-  ], plan: 'Castle, then plant a knight on e5. Your bishop on c1 is shut in by your own pawns, so find it a job later.'},
+  ], plan: 'Castle, then plant a knight on e5. Your bishop on c1 is shut in by your own pawns, so find it a job later.', also: [
+    {from: 5, name: 'Black plays g6', line: [
+      ['g6', 'Black blocks your bishop\'s diagonal to h7.'],
+      ['f4', 'Completes the wall anyway, and controls e5.'],
+      ['Bg7', 'Black watches the centre.'],
+      ['Nf3', 'Heads for e5.'],
+      ['O-O', 'Black castles.'],
+    ], plan: 'Castle, play Ne5 and Nd2. Your attack is slower here, because g6 blunts your bishop.'},
+  ]},
   {id: 'blackmar-diemer', name: 'Blackmar-Diemer Gambit', side: 'w', about: 'A bold gambit for quick attacks. Fun, but not fully sound against good defence.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['d5', 'Black blocks it.'],
@@ -401,7 +812,15 @@ const OPENINGS = [
     ['exf3', 'Black accepts.'],
     ['Nxf3', 'Takes back with a developed knight.'],
     ['g6', 'Black prepares to put a bishop on g7.'],
-  ], plan: 'Play Bc4 and castle, so that your rook and bishop both aim at f7. You\'re a pawn down, so attack quickly.'},
+  ], plan: 'Play Bc4 and castle, so that your rook and bishop both aim at f7. You\'re a pawn down, so attack quickly.', also: [
+    {from: 7, name: 'Declined with e3', line: [
+      ['e3', 'Black gives the pawn back, so that you don\'t get the f-file.'],
+      ['Bxe3', 'Takes it with a developed bishop.'],
+      ['e6', 'Black plays it solid.'],
+      ['Bd3', 'Points at the king\'s side.'],
+      ['Be7', 'Black prepares to castle.'],
+    ], plan: 'Play Qd2 and Nge2, then castle long and push your pawns on the king\'s side.'},
+  ]},
   {id: 'jobava', name: 'Jobava London', side: 'w', about: 'A sharper London, with a knight on c3 and an eye on c7.', line: [
     ['d4', 'Takes the centre with a pawn your queen already protects.'],
     ['d5', 'Black blocks it.'],
@@ -415,7 +834,15 @@ const OPENINGS = [
     ['Be7', 'Black prepares to castle.'],
     ['Nf3', 'Develops the last knight.'],
     ['O-O', 'Black castles.'],
-  ], plan: 'Play c3 so that your knight can go back through a3 if it\'s chased. Then develop your last bishop and castle.'},
+  ], plan: 'Play c3 so that your knight can go back through a3 if it\'s chased. Then develop your last bishop and castle.', also: [
+    {from: 5, name: 'Black plays c5', line: [
+      ['c5', 'Black attacks your centre at once.'],
+      ['e3', 'Supports d4.'],
+      ['cxd4', 'Black trades.'],
+      ['exd4', 'Takes back and opens the e-file.'],
+      ['a6', 'Black keeps your knight off b5.'],
+    ], plan: 'Play Nf3 and Bd3, castle, and put a rook on e1. The square e5 is good for your knight.'},
+  ]},
   {id: 'english', name: 'English Opening', side: 'w', about: 'Controls the centre from the side. Flexible and strategic.', line: [
     ['c4', 'Controls d5 from the side.'],
     ['e5', 'Black takes space in the centre.'],
@@ -429,7 +856,32 @@ const OPENINGS = [
     ['Nxd5', 'Black takes back.'],
     ['Bg2', 'The bishop looks down the long diagonal.'],
     ['Nb6', 'Black takes the knight off that diagonal.'],
-  ], plan: 'Castle and play d3. Then gain space on the queen\'s side with a3 and b4. The c-file is good for a rook.'},
+  ], plan: 'Castle and play d3. Then gain space on the queen\'s side with a3 and b4. The c-file is good for a rook.', also: [
+    {from: 1, name: 'Symmetrical', line: [
+      ['c5', 'Black copies you.'],
+      ['Nc3', 'Adds to your grip on d5.'],
+      ['Nc6', 'Black does the same with d4.'],
+      ['g3', 'Prepares the bishop for g2.'],
+      ['g6', 'Black copies again.'],
+      ['Bg2', 'Takes the long diagonal.'],
+      ['Bg7', 'So does Black.'],
+      ['Nf3', 'Prepares d4.'],
+      ['Nf6', 'Black develops.'],
+    ], plan: 'Castle and push d4. Being first to open the centre is your advantage in a symmetrical position.'},
+    {from: 1, name: 'Knight to f6', line: [
+      ['Nf6', 'Black develops and waits.'],
+      ['Nc3', 'Prepares e4.'],
+      ['e6', 'Black prepares d5.'],
+      ['e4', 'Takes the whole centre while you can.'],
+      ['d5', 'Black hits back.'],
+      ['e5', 'Chases the knight.'],
+      ['d4', 'Black attacks yours in return.'],
+      ['exf6', 'Takes.'],
+      ['dxc3', 'So does Black.'],
+      ['bxc3', 'Takes back.'],
+      ['Qxf6', 'Black\'s queen is out early.'],
+    ], plan: 'Play d4 and Nf3 for a strong centre. Then develop with gain of time on the queen.'},
+  ]},
   {id: 'reti', name: 'Réti Opening', side: 'w', about: 'Develop first, and attack the centre from a distance.', line: [
     ['Nf3', 'Develops and controls d4 and e5.'],
     ['d5', 'Black takes the centre.'],
@@ -441,7 +893,24 @@ const OPENINGS = [
     ['Be7', 'Black prepares to castle.'],
     ['O-O', 'Gets your king safe.'],
     ['O-O', 'Black castles too.'],
-  ], plan: 'Play b3 and Bb2, so that both bishops point at the centre. Then choose between d4 and slower play.'},
+  ], plan: 'Play b3 and Bb2, so that both bishops point at the centre. Then choose between d4 and slower play.', also: [
+    {from: 3, name: 'Black pushes d4', line: [
+      ['d4', 'Black gains space instead of defending.'],
+      ['g3', 'Prepares the bishop for g2, where it has a clear diagonal.'],
+      ['Nc6', 'Black supports d4.'],
+      ['Bg2', 'Looks down the long diagonal.'],
+      ['e5', 'Black builds a big centre.'],
+      ['d3', 'Stops it going further.'],
+      ['Nf6', 'Black develops.'],
+    ], plan: 'Castle, then chip at d4 with e3 or gain space with b4. You have a Benoni with an extra move.'},
+    {from: 3, name: 'Black takes on c4', line: [
+      ['dxc4', 'Black takes, and can\'t easily keep the pawn.'],
+      ['e3', 'Attacks it with your bishop.'],
+      ['Nf6', 'Black develops.'],
+      ['Bxc4', 'Wins it back.'],
+      ['e6', 'Black frees a bishop.'],
+    ], plan: 'Castle and play d4 or b3. You have a sound position with easy development.'},
+  ]},
   {id: 'kings-indian-attack', name: 'King\'s Indian Attack', side: 'w', about: 'The same comfortable setup against nearly anything.', line: [
     ['Nf3', 'Develops and controls d4 and e5.'],
     ['d5', 'Black takes the centre.'],
@@ -457,7 +926,19 @@ const OPENINGS = [
     ['c5', 'Black gains space.'],
     ['e4', 'The push you were preparing.'],
     ['Nc6', 'Black develops.'],
-  ], plan: 'Play Re1, then e5 to drive the knight from f6. After that, move your pieces towards Black\'s king.'},
+  ], plan: 'Play Re1, then e5 to drive the knight from f6. After that, move your pieces towards Black\'s king.', also: [
+    {from: 1, name: 'Sicilian setup', line: [
+      ['c5', 'Black takes space on the queen\'s side.'],
+      ['g3', 'The same setup as always.'],
+      ['Nc6', 'Black develops.'],
+      ['Bg2', 'Takes the long diagonal.'],
+      ['g6', 'Black prepares to oppose it.'],
+      ['O-O', 'Gets your king safe.'],
+      ['Bg7', 'Black does so.'],
+      ['d3', 'Prepares e4.'],
+      ['d6', 'Black keeps the centre firm.'],
+    ], plan: 'Play e4, then Nbd2 or Nc3 and h3. Later, push f4 to attack.'},
+  ]},
   {id: 'bird', name: 'Bird\'s Opening', side: 'w', about: 'An unusual first move that grabs control of e5.', line: [
     ['f4', 'Controls e5 from the side.'],
     ['d5', 'Black takes the centre.'],
@@ -469,7 +950,17 @@ const OPENINGS = [
     ['Bg7', 'Black looks at the long diagonal.'],
     ['O-O', 'Gets your king safe. That matters, since the f-pawn has moved.'],
     ['O-O', 'Black castles too.'],
-  ], plan: 'Play d3 and aim for e4. The queen can go to e1 and then h4 to join an attack.'},
+  ], plan: 'Play d3 and aim for e4. The queen can go to e1 and then h4 to join an attack.', also: [
+    {from: 1, name: 'From\'s Gambit', line: [
+      ['e5', 'A trap-filled gambit. Black offers a pawn for quick attack.'],
+      ['fxe5', 'Take it.'],
+      ['d6', 'Black wants open lines.'],
+      ['exd6', 'Take again.'],
+      ['Bxd6', 'Now Black threatens Qh4+, which leads to checkmate.'],
+      ['Nf3', 'Stops the queen coming to h4.'],
+      ['Nf6', 'Black develops.'],
+    ], plan: 'Play g3 to block the attack, then Bg2, d4 and castle. If you stay careful, you\'re simply a pawn up.'},
+  ]},
   {id: 'larsen', name: 'Larsen\'s Opening', side: 'w', about: 'A bishop on b2 from the start. Little theory and plenty of ideas.', line: [
     ['b3', 'Makes room for the bishop on b2.'],
     ['e5', 'Black takes the centre.'],
@@ -479,7 +970,17 @@ const OPENINGS = [
     ['Nf6', 'Black develops.'],
     ['Bb5', 'Puts pressure on the knight that defends e5.'],
     ['Bd6', 'Black protects e5 again.'],
-  ], plan: 'Play Na3 and Nc4 to attack the bishop on d6, or push f4 to challenge e5.'},
+  ], plan: 'Play Na3 and Nc4 to attack the bishop on d6, or push f4 to challenge e5.', also: [
+    {from: 1, name: 'Black plays d5', line: [
+      ['d5', 'Black takes the centre from the other side.'],
+      ['Bb2', 'Takes the long diagonal, with an eye on e5.'],
+      ['Nf6', 'Black develops.'],
+      ['e3', 'Frees your other bishop.'],
+      ['e6', 'Black does the same.'],
+      ['Nf3', 'Develops and guards e5.'],
+      ['Be7', 'Black prepares to castle.'],
+    ], plan: 'Play Be2 or Bd3, castle, and push c4. A knight on e5 fits well with your bishop.'},
+  ]},
   {id: 'petrov', name: 'Petrov Defence', side: 'b', about: 'Answers an attack with an attack. Very solid.', line: [
     ['e4', 'White takes the centre.'],
     ['e5', 'Claims an equal share and opens a path for your bishop.'],
@@ -492,7 +993,22 @@ const OPENINGS = [
     ['d4', 'White takes the centre.'],
     ['d5', 'Supports your knight on e4.'],
     ['Bd3', 'White develops and challenges the knight.'],
-  ], plan: 'Develop with Bd6 or Nc6 and castle. Your knight on e4 is strong, so support it for as long as you can.'},
+  ], plan: 'Develop with Bd6 or Nc6 and castle. Your knight on e4 is strong, so support it for as long as you can.', also: [
+    {from: 4, name: 'Steinitz: d4', line: [
+      ['d4', 'White opens the centre instead of taking.'],
+      ['Nxe4', 'Takes the pawn.'],
+      ['Bd3', 'White attacks your knight.'],
+      ['d5', 'Supports it.'],
+      ['Nxe5', 'White wins the pawn back.'],
+    ], plan: 'Play Nd7 to challenge that knight, then Bd6 and castle. The position is level.'},
+    {from: 4, name: 'Four Knights', line: [
+      ['Nc3', 'White protects e4.'],
+      ['Nc6', 'Protects e5. You\'ve reached the Four Knights Game.'],
+      ['Bb5', 'White puts pressure on your knight.'],
+      ['Bb4', 'Copy it, with the same pressure.'],
+      ['O-O', 'White castles.'],
+    ], plan: 'Castle and play d6. Stop copying as soon as you see something better.'},
+  ]},
   {id: 'two-knights', name: 'Two Knights Defence', side: 'b', about: 'Meets the Italian actively, and gives a pawn for the initiative.', line: [
     ['e4', 'White takes the centre.'],
     ['e5', 'Claims an equal share and opens a path for your bishop.'],
@@ -509,7 +1025,24 @@ const OPENINGS = [
     ['dxc6', 'White takes another pawn.'],
     ['bxc6', 'Takes back and attacks the bishop.'],
     ['Be2', 'White retreats.'],
-  ], plan: 'Play h6 to chase the knight, then e4 to chase it again. You\'re a pawn down, but you\'re developing much faster.'},
+  ], plan: 'Play h6 to chase the knight, then e4 to chase it again. You\'re a pawn down, but you\'re developing much faster.', also: [
+    {from: 6, name: 'Quiet: d3', line: [
+      ['d3', 'White protects e4 and avoids complications.'],
+      ['Be7', 'Prepares to castle.'],
+      ['O-O', 'White castles.'],
+      ['O-O', 'So do you.'],
+      ['Re1', 'White backs up e4.'],
+    ], plan: 'Play d6, then Na5 to trade off White\'s strong bishop, or Be6 to challenge it.'},
+    {from: 6, name: 'White opens with d4', line: [
+      ['d4', 'White opens the centre at once.'],
+      ['exd4', 'Takes.'],
+      ['e5', 'White attacks your knight.'],
+      ['d5', 'The key move. Hit the bishop instead of retreating.'],
+      ['Bb5', 'White steps aside and pins your other knight.'],
+      ['Ne4', 'Jumps to a strong square.'],
+      ['Nxd4', 'White wins the pawn back and attacks c6 again.'],
+    ], plan: 'Play Bd7 or Bc5 to deal with the threat to c6, then castle. Your knight on e4 is excellent.'},
+  ]},
   {id: 'berlin', name: 'Berlin Defence', side: 'b', about: 'A famously tough defence to the Ruy Lopez. Queens come off early.', line: [
     ['e4', 'White takes the centre.'],
     ['e5', 'Claims an equal share and opens a path for your bishop.'],
@@ -528,7 +1061,26 @@ const OPENINGS = [
     ['Qxd8', 'White trades queens.'],
     ['Kxd8', 'You can\'t castle any more, but without queens your king is safe enough.'],
     ['Nc3', 'White develops.'],
-  ], plan: 'Tuck your king away on c8 or e8 and use your two bishops. The position is hard for White to break.'},
+  ], plan: 'Tuck your king away on c8 or e8 and use your two bishops. The position is hard for White to break.', also: [
+    {from: 6, name: 'Quiet: d3', line: [
+      ['d3', 'White protects e4 and keeps the queens on.'],
+      ['Bc5', 'Takes an active square, now that d4 is slower to arrive.'],
+      ['c3', 'White prepares d4.'],
+      ['O-O', 'Gets your king safe.'],
+      ['O-O', 'White castles.'],
+    ], plan: 'Play d6 or d5 and Re8. Drop your bishop back to b6 if d4 comes.'},
+    {from: 8, name: 'Rook to e1', line: [
+      ['Re1', 'White wins the pawn back the simple way.'],
+      ['Nd6', 'Steps back and attacks the bishop.'],
+      ['Nxe5', 'White takes the pawn.'],
+      ['Be7', 'Blocks the open file in front of your king.'],
+      ['Bf1', 'White saves the bishop.'],
+      ['Nxe5', 'Trades knights.'],
+      ['Rxe5', 'White takes back.'],
+      ['O-O', 'Gets your king safe.'],
+      ['d4', 'White takes the centre.'],
+    ], plan: 'Play Bf6 to chase the rook. The position is level and easy to play.'},
+  ]},
   {id: 'philidor', name: 'Philidor Defence', side: 'b', about: 'A compact setup that keeps the centre solid.', line: [
     ['e4', 'White takes the centre.'],
     ['e5', 'Claims an equal share and opens a path for your bishop.'],
@@ -541,7 +1093,17 @@ const OPENINGS = [
     ['Bc4', 'White points at f7.'],
     ['Be7', 'Prepares to castle.'],
     ['O-O', 'White castles.'],
-  ], plan: 'Castle, then play c6 to give your queen room and take squares from White\'s pieces. Hold on to e5.'},
+  ], plan: 'Castle, then play c6 to give your queen room and take squares from White\'s pieces. Hold on to e5.', also: [
+    {from: 6, name: 'White takes on e5', line: [
+      ['dxe5', 'White trades and tries to use the open centre.'],
+      ['Nxe4', 'Takes your pawn back.'],
+      ['Qd5', 'White attacks the knight and eyes f7.'],
+      ['Nc5', 'The knight steps back, and can go to e6 later.'],
+      ['Bg5', 'White develops and attacks your queen.'],
+      ['Qd7', 'Steps aside. It looks clumsy, but it\'s safe.'],
+      ['Nc3', 'White develops.'],
+    ], plan: 'Play Be7 to trade bishops, then castle and bring out your other knight.'},
+  ]},
   {id: 'dragon', name: 'Sicilian Dragon', side: 'b', about: 'Sharp and exciting. Your bishop on g7 breathes fire down the long diagonal.', line: [
     ['e4', 'White takes the centre.'],
     ['c5', 'Controls d4 from the side, so the game is unbalanced from the start.'],
@@ -556,7 +1118,24 @@ const OPENINGS = [
     ['Be3', 'White develops and eyes a kingside attack.'],
     ['Bg7', 'The bishop looks down the long diagonal.'],
     ['f3', 'White protects e4 and stops your knight coming to g4.'],
-  ], plan: 'Castle, play Nc6 and put a rook on c8. White often attacks your king, so be quick on the other side.'},
+  ], plan: 'Castle, play Nc6 and put a rook on c8. White often attacks your king, so be quick on the other side.', also: [
+    {from: 10, name: 'Classical', line: [
+      ['Be2', 'White develops quietly.'],
+      ['Bg7', 'The bishop looks down the long diagonal.'],
+      ['O-O', 'White castles on the same side as you will.'],
+      ['O-O', 'Gets your king safe.'],
+      ['Be3', 'White supports the knight on d4.'],
+    ], plan: 'Play Nc6 and Bd7 or Be6, with a rook on c8. With both kings on one side, the game is calmer.'},
+    {from: 2, name: 'Closed Sicilian', line: [
+      ['Nc3', 'White keeps the centre closed.'],
+      ['Nc6', 'Takes control of d4.'],
+      ['g3', 'White prepares a bishop for g2.'],
+      ['g6', 'Your Dragon bishop is just as good here.'],
+      ['Bg2', 'White takes the long diagonal.'],
+      ['Bg7', 'So do you, with d4 as your target.'],
+      ['d3', 'White keeps the centre firm.'],
+    ], plan: 'Play d6, e6 and Nge7, then castle. Push your b-pawn to gain space on the queen\'s side.'},
+  ]},
   {id: 'sveshnikov', name: 'Sicilian Sveshnikov', side: 'b', about: 'Gives up the d5 square for activity. A modern favourite.', line: [
     ['e4', 'White takes the centre.'],
     ['c5', 'Controls d4 from the side, so the game is unbalanced from the start.'],
@@ -573,7 +1152,15 @@ const OPENINGS = [
     ['Bg5', 'White pins your knight to the queen, to gain control of d5.'],
     ['a6', 'Asks the knight to leave.'],
     ['Na3', 'It has to go to the edge.'],
-  ], plan: 'Play b5 to keep that knight out of the game. Later, use f5 to attack White\'s centre.'},
+  ], plan: 'Play b5 to keep that knight out of the game. Later, use f5 to attack White\'s centre.', also: [
+    {from: 4, name: 'Rossolimo: Bb5', line: [
+      ['Bb5', 'White avoids the main lines and may damage your pawns.'],
+      ['g6', 'Prepares a bishop for g7.'],
+      ['O-O', 'White castles.'],
+      ['Bg7', 'Takes the long diagonal.'],
+      ['Re1', 'White supports e4 and may push e5.'],
+    ], plan: 'Play e5 or Nf6 and castle. If White takes on c6, take back with the d-pawn to free your bishop.'},
+  ]},
   {id: 'kan', name: 'Sicilian Kan', side: 'b', about: 'A flexible Sicilian with few forced lines to learn.', line: [
     ['e4', 'White takes the centre.'],
     ['c5', 'Controls d4 from the side, so the game is unbalanced from the start.'],
@@ -586,7 +1173,22 @@ const OPENINGS = [
     ['Nc3', 'White develops.'],
     ['Qc7', 'A good square for the queen, watching e5 and the open c-file.'],
     ['Bd3', 'White develops and protects e4.'],
-  ], plan: 'Play Nf6, then d6 and Be7. The push b5 gives your other bishop a good home on b7.'},
+  ], plan: 'Play Nf6, then d6 and Be7. The push b5 gives your other bishop a good home on b7.', also: [
+    {from: 8, name: 'Bishop to d3', line: [
+      ['Bd3', 'White develops before committing the knight.'],
+      ['Nf6', 'Develops and attacks e4.'],
+      ['O-O', 'White castles.'],
+      ['Qc7', 'Watches e5 and the open c-file.'],
+      ['Qe2', 'White protects e4 and prepares to push it.'],
+    ], plan: 'Play d6 to stop e5, then Be7 and castle. Later, b5 and Bb7 aim at e4.'},
+    {from: 8, name: 'White plays c4', line: [
+      ['c4', 'White takes a firm hold of d5.'],
+      ['Nf6', 'Attacks e4.'],
+      ['Nc3', 'White protects it.'],
+      ['Bb4', 'Pins the knight, so e4 is under real pressure.'],
+      ['Bd3', 'White protects it again.'],
+    ], plan: 'Play Nc6 to challenge the knight on d4, then castle.'},
+  ]},
   {id: 'winawer', name: 'French: Winawer', side: 'b', about: 'The sharpest French. You damage White\'s pawns and accept a fight.', line: [
     ['e4', 'White takes the centre.'],
     ['e6', 'Prepares to challenge the centre with d5.'],
@@ -601,7 +1203,24 @@ const OPENINGS = [
     ['bxc3', 'White takes back.'],
     ['Ne7', 'Develops without blocking your c-pawn, and can go to f5.'],
     ['Nf3', 'White develops.'],
-  ], plan: 'Play Nbc6 and Qa5 to press on the weak pawns. Look after your dark squares, since that bishop is gone.'},
+  ], plan: 'Play Nbc6 and Qa5 to press on the weak pawns. Look after your dark squares, since that bishop is gone.', also: [
+    {from: 12, name: 'Poisoned pawn: Qg4', line: [
+      ['Qg4', 'White goes straight for g7.'],
+      ['Qc7', 'Let it go. You get open lines in return.'],
+      ['Qxg7', 'White takes.'],
+      ['Rg8', 'Attacks the queen.'],
+      ['Qxh7', 'White takes another.'],
+      ['cxd4', 'Now White\'s centre falls apart.'],
+      ['Ne2', 'White protects c3.'],
+    ], plan: 'Play Nbc6 and Bd7, and castle long. You\'re a pawn down, but White\'s king has no safe place.'},
+    {from: 6, name: 'Exchange', line: [
+      ['exd5', 'White takes the tension out of the centre.'],
+      ['exd5', 'Your bishop on c8 is free now.'],
+      ['Bd3', 'White develops.'],
+      ['Nc6', 'Attacks d4.'],
+      ['a3', 'White asks your bishop to decide.'],
+    ], plan: 'Take on c3 to spoil White\'s pawns, then play Nge7 and castle.'},
+  ]},
   {id: 'pirc', name: 'Pirc Defence', side: 'b', about: 'Lets White take the centre, then chips away at it.', line: [
     ['e4', 'White takes the centre.'],
     ['d6', 'Guards e5 and prepares your knight.'],
@@ -614,7 +1233,22 @@ const OPENINGS = [
     ['Be2', 'White prepares to castle.'],
     ['O-O', 'Gets your king safe.'],
     ['O-O', 'White castles.'],
-  ], plan: 'Play c6 or Nc6, then strike at the centre with e5. Don\'t wait too long, or White\'s space will tell.'},
+  ], plan: 'Play c6 or Nc6, then strike at the centre with e5. Don\'t wait too long, or White\'s space will tell.', also: [
+    {from: 6, name: 'Austrian Attack', line: [
+      ['f4', 'The sharpest try. White takes even more space.'],
+      ['Bg7', 'The bishop looks at the centre.'],
+      ['Nf3', 'White supports e5.'],
+      ['O-O', 'Gets your king safe.'],
+      ['Bd3', 'White aims at your king\'s side.'],
+    ], plan: 'Attack the centre soon, with Nc6 and e5 or Na6 and c5. If you wait, White pushes e5 first.'},
+    {from: 6, name: 'White plays Be3', line: [
+      ['Be3', 'White prepares Qd2 and an attack on your king.'],
+      ['c6', 'Hold back on castling. First prepare b5.'],
+      ['Qd2', 'White wants to trade your bishop with Bh6.'],
+      ['Nbd7', 'Develops and supports e5.'],
+      ['Nf3', 'White develops.'],
+    ], plan: 'Play b5 to gain space and chase the knight, then Qc7 and e5.'},
+  ]},
   {id: 'alekhine', name: 'Alekhine\'s Defence', side: 'b', about: 'Tempts White\'s pawns forward so that you can attack them.', line: [
     ['e4', 'White takes the centre.'],
     ['Nf6', 'Attacks e4 and dares White to push.'],
@@ -627,7 +1261,24 @@ const OPENINGS = [
     ['Be2', 'White breaks the pin.'],
     ['e6', 'Supports your knight and frees a bishop.'],
     ['O-O', 'White castles.'],
-  ], plan: 'Play Be7 and castle. If c4 comes, drop your knight to b6. Keep up the pressure on d4 and e5.'},
+  ], plan: 'Play Be7 and castle. If c4 comes, drop your knight to b6. Keep up the pressure on d4 and e5.', also: [
+    {from: 2, name: 'White plays Nc3', line: [
+      ['Nc3', 'White protects e4 instead of chasing you.'],
+      ['d5', 'Strikes in the centre.'],
+      ['exd5', 'White trades.'],
+      ['Nxd5', 'Takes back.'],
+      ['Bc4', 'White attacks your knight.'],
+    ], plan: 'Play Nb6 to attack the bishop, then Nc6 and develop freely.'},
+    {from: 6, name: 'Four Pawns Attack', line: [
+      ['c4', 'White chases you again.'],
+      ['Nb6', 'A safe square.'],
+      ['f4', 'White builds a huge centre. It\'s impressive, but needs a lot of protection.'],
+      ['dxe5', 'Opens it up.'],
+      ['fxe5', 'White takes back.'],
+      ['Nc6', 'Attacks d4.'],
+      ['Be3', 'White protects it.'],
+    ], plan: 'Play Bf5 and e6, then Be7 and castle. Strike with f6 to break up the centre.'},
+  ]},
   {id: 'nimzo-indian', name: 'Nimzo-Indian Defence', side: 'b', about: 'One of the best answers to d4. You control e4 with pieces, not pawns.', line: [
     ['d4', 'White takes the centre.'],
     ['Nf6', 'Stops e4 for now.'],
@@ -640,7 +1291,22 @@ const OPENINGS = [
     ['Bd3', 'White eyes your king\'s side.'],
     ['d5', 'Now take your share of the centre.'],
     ['Nf3', 'White develops.'],
-  ], plan: 'Play c5 to attack the centre. Trading your bishop for the knight can leave White with doubled pawns to aim at.'},
+  ], plan: 'Play c5 to attack the centre. Trading your bishop for the knight can leave White with doubled pawns to aim at.', also: [
+    {from: 6, name: 'Queen to c2', line: [
+      ['Qc2', 'White avoids doubled pawns and prepares e4.'],
+      ['O-O', 'Gets your king safe.'],
+      ['a3', 'White asks your bishop to decide.'],
+      ['Bxc3', 'Takes, which slows White down.'],
+      ['Qxc3', 'The queen takes back, so White\'s other pieces are still at home.'],
+    ], plan: 'Play d5 or b6 and Bb7. You\'re ahead in development, so open the game soon.'},
+    {from: 6, name: 'White plays a3', line: [
+      ['a3', 'White forces the matter at once.'],
+      ['Bxc3', 'Takes, and leaves White with doubled pawns.'],
+      ['bxc3', 'White takes back.'],
+      ['c5', 'Fixes the pawn on c4 as a target.'],
+      ['e3', 'White develops slowly.'],
+    ], plan: 'Play Nc6, b6 and Ba6, with a knight on a5. Everything attacks c4.'},
+  ]},
   {id: 'queens-indian', name: 'Queen\'s Indian Defence', side: 'b', about: 'Calm and reliable. Your bishop on b7 controls the centre from afar.', line: [
     ['d4', 'White takes the centre.'],
     ['Nf6', 'Stops e4 for now.'],
@@ -653,7 +1319,22 @@ const OPENINGS = [
     ['Bg2', 'White opposes it.'],
     ['Be7', 'Prepares to castle.'],
     ['O-O', 'White castles.'],
-  ], plan: 'Castle, then put a knight on e4. Choose d5 or c5 to challenge the centre.'},
+  ], plan: 'Castle, then put a knight on e4. Choose d5 or c5 to challenge the centre.', also: [
+    {from: 6, name: 'Petrosian: a3', line: [
+      ['a3', 'White stops your bishop coming to b4.'],
+      ['Bb7', 'Takes the long diagonal.'],
+      ['Nc3', 'White prepares e4.'],
+      ['d5', 'Stops it.'],
+      ['cxd5', 'White trades.'],
+    ], plan: 'Take back with the knight to keep your bishop\'s diagonal open. Then play Be7 and castle.'},
+    {from: 6, name: 'White plays e3', line: [
+      ['e3', 'White develops simply.'],
+      ['Bb7', 'Takes the long diagonal.'],
+      ['Bd3', 'White fights for e4.'],
+      ['d5', 'Takes a share of the centre.'],
+      ['O-O', 'White castles.'],
+    ], plan: 'Play Bd6 and castle. Then put a knight on e4 or push c5.'},
+  ]},
   {id: 'grunfeld', name: 'Grünfeld Defence', side: 'b', about: 'Hands White a big centre, then attacks it with everything.', line: [
     ['d4', 'White takes the centre.'],
     ['Nf6', 'Stops e4 for now.'],
@@ -668,7 +1349,22 @@ const OPENINGS = [
     ['bxc3', 'White takes back.'],
     ['Bg7', 'The bishop presses on d4.'],
     ['Nf3', 'White supports d4.'],
-  ], plan: 'Play c5 and Nc6 to pile up on d4, and castle. The whole opening is about making that centre a target.'},
+  ], plan: 'Play c5 and Nc6 to pile up on d4, and castle. The whole opening is about making that centre a target.', also: [
+    {from: 6, name: 'White plays Nf3 and Qb3', line: [
+      ['Nf3', 'White develops and keeps the tension.'],
+      ['Bg7', 'Takes the long diagonal.'],
+      ['Qb3', 'White attacks d5 a third time.'],
+      ['dxc4', 'Gives up the pawn\'s post to gain time on the queen.'],
+      ['Qxc4', 'White takes back.'],
+    ], plan: 'Castle. White will play e4, and you can attack that centre with Bg4 and Nc6, or with a6 and b5.'},
+    {from: 6, name: 'White plays Bf4', line: [
+      ['Bf4', 'White develops and eyes c7.'],
+      ['Bg7', 'Takes the long diagonal.'],
+      ['e3', 'White supports d4.'],
+      ['c5', 'Attacks the centre right away.'],
+      ['dxc5', 'White takes.'],
+    ], plan: 'Play Qa5, which pins the knight and will win the pawn back. Then castle.'},
+  ]},
   {id: 'slav', name: 'Slav Defence', side: 'b', about: 'Solid like the Caro-Kann, but against d4.', line: [
     ['d4', 'White takes the centre.'],
     ['d5', 'Blocks the centre.'],
@@ -681,7 +1377,22 @@ const OPENINGS = [
     ['a4', 'White stops b5.'],
     ['Bf5', 'Gets the bishop out and guards e4.'],
     ['e3', 'White prepares to win the pawn back.'],
-  ], plan: 'Play e6 and Bb4, then castle. Your position is sound, and your bishop is already outside the pawns.'},
+  ], plan: 'Play e6 and Bb4, then castle. Your position is sound, and your bishop is already outside the pawns.', also: [
+    {from: 4, name: 'Exchange', line: [
+      ['cxd5', 'White trades and heads for a quiet game.'],
+      ['cxd5', 'Takes back.'],
+      ['Nc3', 'White develops.'],
+      ['Nf6', 'Defends d5.'],
+      ['Bf4', 'White gets the bishop out.'],
+    ], plan: 'Play Nc6 and Bf5, then e6. Match White\'s moves, and the symmetry keeps you level.'},
+    {from: 6, name: 'White plays e3', line: [
+      ['e3', 'White protects c4 and shuts in a bishop.'],
+      ['Bf5', 'Yours gets out.'],
+      ['Nc3', 'White adds pressure on d5.'],
+      ['e6', 'Makes the centre solid.'],
+      ['Nh4', 'White goes after your bishop.'],
+    ], plan: 'Drop it to g6 and let White trade there. Your h-pawn takes back and opens a file for your rook.'},
+  ]},
   {id: 'semi-slav', name: 'Semi-Slav Defence', side: 'b', about: 'A sturdy triangle of pawns with a lot of hidden energy.', line: [
     ['d4', 'White takes the centre.'],
     ['d5', 'Blocks the centre.'],
@@ -694,7 +1405,15 @@ const OPENINGS = [
     ['e3', 'White protects c4.'],
     ['Nbd7', 'Develops and supports c5 or e5 later.'],
     ['Bd3', 'White develops.'],
-  ], plan: 'Take on c4 and chase the bishop with b5. Then put your own bishop on b7 and free it with c5.'},
+  ], plan: 'Take on c4 and chase the bishop with b5. Then put your own bishop on b7 and free it with c5.', also: [
+    {from: 8, name: 'White plays Bg5', line: [
+      ['Bg5', 'White pins your knight.'],
+      ['h6', 'Asks the bishop to decide.'],
+      ['Bxf6', 'White trades.'],
+      ['Qxf6', 'Takes back. You now have both bishops.'],
+      ['e3', 'White protects c4 and develops.'],
+    ], plan: 'Play Nd7, then take on c4 and push b5, or play g6 and Bg7. Open the game slowly for your bishops.'},
+  ]},
   {id: 'qgd', name: 'Queen\'s Gambit Declined', side: 'b', about: 'The classic, dependable answer to the Queen\'s Gambit.', line: [
     ['d4', 'White takes the centre.'],
     ['d5', 'Blocks the centre.'],
@@ -707,7 +1426,22 @@ const OPENINGS = [
     ['e3', 'White supports the centre.'],
     ['O-O', 'Gets your king safe.'],
     ['Nf3', 'White develops.'],
-  ], plan: 'Play h6 to question the bishop and Nbd7 to develop. The push c5 will free your game.'},
+  ], plan: 'Play h6 to question the bishop and Nbd7 to develop. The push c5 will free your game.', also: [
+    {from: 6, name: 'Exchange', line: [
+      ['cxd5', 'White trades to fix the pawns.'],
+      ['exd5', 'Takes back and frees your bishop on c8.'],
+      ['Bg5', 'White pins your knight.'],
+      ['c6', 'Makes d5 solid.'],
+      ['e3', 'White frees a bishop.'],
+    ], plan: 'Play Be7, castle, and bring your knight through d7 to f8. A knight on e4 is your main idea.'},
+    {from: 6, name: 'White plays Bf4', line: [
+      ['Nf3', 'White develops first.'],
+      ['Be7', 'Prepares to castle.'],
+      ['Bf4', 'White picks a square outside the pawns.'],
+      ['O-O', 'Gets your king safe.'],
+      ['e3', 'White supports d4.'],
+    ], plan: 'Play c5 straight away. It frees your position and challenges White\'s centre.'},
+  ]},
   {id: 'qga', name: 'Queen\'s Gambit Accepted', side: 'b', about: 'Takes the pawn, then gives it back for easy development.', line: [
     ['d4', 'White takes the centre.'],
     ['d5', 'Blocks the centre.'],
@@ -720,7 +1454,22 @@ const OPENINGS = [
     ['Bxc4', 'White wins the pawn back.'],
     ['c5', 'Attacks the centre right away.'],
     ['O-O', 'White castles.'],
-  ], plan: 'Play a6 and b5 to gain time on the bishop. Then put your own bishop on b7.'},
+  ], plan: 'Play a6 and b5 to gain time on the bishop. Then put your own bishop on b7.', also: [
+    {from: 4, name: 'White plays e4', line: [
+      ['e4', 'White takes the whole centre.'],
+      ['e5', 'Hit back at once, before it settles.'],
+      ['Nf3', 'White develops and attacks e5.'],
+      ['exd4', 'Takes.'],
+      ['Bxc4', 'White wins one pawn back and develops quickly.'],
+    ], plan: 'Play Nc6 to hold d4 for now, then develop fast and castle. Watch f7.'},
+    {from: 4, name: 'White plays e3', line: [
+      ['e3', 'White goes straight for the pawn.'],
+      ['e5', 'White\'s knight isn\'t on f3 yet, so this is possible.'],
+      ['Bxc4', 'White wins the pawn back.'],
+      ['exd4', 'Trades.'],
+      ['exd4', 'White takes back and gets a lonely pawn on d4.'],
+    ], plan: 'Play Nf6, Be7 or Bd6, and castle. Then put a piece on d5, right in front of that pawn.'},
+  ]},
   {id: 'tarrasch', name: 'Tarrasch Defence', side: 'b', about: 'Accepts a lonely centre pawn in return for free, active pieces.', line: [
     ['d4', 'White takes the centre.'],
     ['d5', 'Blocks the centre.'],
@@ -735,7 +1484,15 @@ const OPENINGS = [
     ['g3', 'White prepares a bishop to attack d5.'],
     ['Nf6', 'Defends d5.'],
     ['Bg2', 'White aims at d5.'],
-  ], plan: 'Play Be7 and castle. Your pawn on d5 may end up alone, but your pieces get open lines.'},
+  ], plan: 'Play Be7 and castle. Your pawn on d5 may end up alone, but your pieces get open lines.', also: [
+    {from: 6, name: 'White plays e3', line: [
+      ['e3', 'White keeps the tension.'],
+      ['Nf6', 'Develops and defends d5.'],
+      ['Nf3', 'White develops.'],
+      ['Nc6', 'Adds pressure on d4.'],
+      ['a3', 'White prepares to take on c5 and push b4.'],
+    ], plan: 'Play a6 or trade on d4, then develop your bishop and castle. The position is close to even.'},
+  ]},
   {id: 'benoni', name: 'Modern Benoni', side: 'b', about: 'Unbalanced and combative. You attack on the queen\'s side.', line: [
     ['d4', 'White takes the centre.'],
     ['Nf6', 'Stops e4 for now.'],
@@ -750,7 +1507,24 @@ const OPENINGS = [
     ['e4', 'White builds a broad centre.'],
     ['g6', 'Makes a home for your bishop.'],
     ['Nf3', 'White develops.'],
-  ], plan: 'Play Bg7, castle, and put a rook on e8 to press on e4. Your extra pawns on the queen\'s side can advance with b5.'},
+  ], plan: 'Play Bg7, castle, and put a rook on e8 to press on e4. Your extra pawns on the queen\'s side can advance with b5.', also: [
+    {from: 6, name: 'White plays Bf4', line: [
+      ['Nf3', 'White develops first.'],
+      ['exd5', 'Opens the e-file.'],
+      ['cxd5', 'White takes back.'],
+      ['d6', 'Stops White\'s d-pawn and guards e5.'],
+      ['Nc3', 'White develops.'],
+      ['g6', 'Makes a home for your bishop.'],
+      ['Bf4', 'White goes after d6.'],
+    ], plan: 'Play Bg7 and castle, and use a6 to prepare b5. Keep an eye on d6.'},
+    {from: 4, name: 'White plays Nf3', line: [
+      ['Nf3', 'White avoids the Benoni.'],
+      ['cxd4', 'Trades a side pawn for a centre pawn.'],
+      ['Nxd4', 'White takes back.'],
+      ['e6', 'Frees your bishop.'],
+      ['Nc3', 'White prepares e4.'],
+    ], plan: 'Play Bb4 to pin the knight, then castle and push d5.'},
+  ]},
   {id: 'benko', name: 'Benko Gambit', side: 'b', about: 'A pawn for lasting pressure on the a and b files.', line: [
     ['d4', 'White takes the centre.'],
     ['Nf6', 'Stops e4 for now.'],
@@ -763,7 +1537,15 @@ const OPENINGS = [
     ['bxa6', 'White takes that too.'],
     ['g6', 'There\'s no hurry to take back. First, a home for your bishop.'],
     ['Nc3', 'White develops.'],
-  ], plan: 'Take on a6 with the bishop, play Bg7 and castle. Your rooks then press down the open a and b files.'},
+  ], plan: 'Take on a6 with the bishop, play Bg7 and castle. Your rooks then press down the open a and b files.', also: [
+    {from: 8, name: 'White gives the pawn back', line: [
+      ['b6', 'White returns the pawn to keep the a and b files closed.'],
+      ['Qxb6', 'Takes it. The queen presses down the b-file.'],
+      ['Nc3', 'White prepares e4.'],
+      ['d6', 'Stops e5.'],
+      ['e4', 'White builds the centre.'],
+    ], plan: 'Play g6 and Bg7, then castle. You have level material and easy play on the queen\'s side.'},
+  ]},
   {id: 'budapest', name: 'Budapest Gambit', side: 'b', about: 'A tricky surprise. You give a pawn and win it back with active pieces.', line: [
     ['d4', 'White takes the centre.'],
     ['Nf6', 'Stops e4 for now.'],
@@ -776,7 +1558,17 @@ const OPENINGS = [
     ['Bf4', 'White protects it again.'],
     ['Bb4', 'Develops with check.'],
     ['Nbd2', 'White blocks.'],
-  ], plan: 'Play Qe7 to attack e5 a third time and win the pawn back. Then castle.'},
+  ], plan: 'Play Qe7 to attack e5 a third time and win the pawn back. Then castle.', also: [
+    {from: 6, name: 'White plays e4', line: [
+      ['e4', 'White gives the pawn back for space.'],
+      ['Nxe5', 'Takes it.'],
+      ['f4', 'White chases your knight.'],
+      ['Nec6', 'Steps back and controls d4.'],
+      ['Be3', 'White covers the weak dark squares.'],
+      ['Bb4', 'Gives check to disturb White.'],
+      ['Nc3', 'White blocks.'],
+    ], plan: 'Play Qe7 to attack e4, or d6 and Nd7. White\'s pawns look big but leave holes behind them.'},
+  ]},
   {id: 'dutch', name: 'Dutch Defence: Leningrad', side: 'b', about: 'Fights for e4 with a pawn and builds towards e5.', line: [
     ['d4', 'White takes the centre.'],
     ['f5', 'Controls e4 and signals an attack.'],
@@ -789,7 +1581,24 @@ const OPENINGS = [
     ['O-O', 'White castles.'],
     ['O-O', 'Gets your king safe, which matters once the f-pawn has moved.'],
     ['c4', 'White gains space.'],
-  ], plan: 'Play d6 and aim for e5. Your queen can go to e8 to support it and later swing over to attack.'},
+  ], plan: 'Play d6 and aim for e5. Your queen can go to e8 to support it and later swing over to attack.', also: [
+    {from: 2, name: 'White plays Bg5', line: [
+      ['Bg5', 'White makes it awkward to develop your knight.'],
+      ['g6', 'Prepares a bishop for g7.'],
+      ['Nc3', 'White threatens to push e4.'],
+      ['d5', 'Stops it.'],
+      ['e3', 'White frees a bishop.'],
+    ], plan: 'Play Bg7 and Nf6, then castle. Your grip on e4 is firm.'},
+    {from: 2, name: 'Staunton Gambit', line: [
+      ['e4', 'White offers a pawn to open your king\'s side.'],
+      ['fxe4', 'Take it.'],
+      ['Nc3', 'White attacks it.'],
+      ['Nf6', 'Protects it.'],
+      ['Bg5', 'White puts pressure on your knight.'],
+      ['Nc6', 'Develops. Don\'t cling to the pawn, or you\'ll fall behind.'],
+      ['d5', 'White chases your knight.'],
+    ], plan: 'Play Ne5, a fine central square. If White takes time to win the pawn back, catch up in development.'},
+  ]},
   {id: 'dutch-stonewall', name: 'Dutch Defence: Stonewall', side: 'b', about: 'Locks the centre and plants a knight on e4.', line: [
     ['d4', 'White takes the centre.'],
     ['f5', 'Controls e4.'],
@@ -802,7 +1611,15 @@ const OPENINGS = [
     ['Nf3', 'White eyes e5.'],
     ['c6', 'Completes the wall and makes d5 solid.'],
     ['O-O', 'White castles.'],
-  ], plan: 'Play Bd6 to cover e5, castle, and put a knight on e4. Your other bishop needs a route out, often by b6 and b7.'},
+  ], plan: 'Play Bd6 to cover e5, castle, and put a knight on e4. Your other bishop needs a route out, often by b6 and b7.', also: [
+    {from: 4, name: 'White plays e3', line: [
+      ['Nc3', 'White develops the knight first.'],
+      ['e6', 'Prepares the wall.'],
+      ['e3', 'White shuts in a bishop.'],
+      ['d5', 'Takes a firm hold of e4.'],
+      ['Nf3', 'White eyes e5.'],
+    ], plan: 'Play c6 and Bd6, castle, and put a knight on e4. White has no bishop on g2 to challenge it.'},
+  ]},
   {id: 'against-london', name: 'Against the London', side: 'b', about: 'A sound, active way to meet the London System.', line: [
     ['d4', 'White takes the centre.'],
     ['d5', 'Blocks the centre.'],
@@ -817,7 +1634,15 @@ const OPENINGS = [
     ['Ngf3', 'White develops.'],
     ['Bd6', 'Offers to trade White\'s best bishop.'],
     ['Bg3', 'White steps back.'],
-  ], plan: 'Castle, then play b6 and Bb7. Watch out for a white knight on e5, and challenge it when it comes.'},
+  ], plan: 'Castle, then play b6 and Bb7. Watch out for a white knight on e5, and challenge it when it comes.', also: [
+    {from: 6, name: 'White takes on c5', line: [
+      ['dxc5', 'White grabs a pawn and leaves the centre to you.'],
+      ['e5', 'Take over the centre and attack the bishop.'],
+      ['Bg3', 'It steps back.'],
+      ['Bxc5', 'Wins the pawn back.'],
+      ['Nf3', 'White attacks e5.'],
+    ], plan: 'Protect it with f6 or Qe7, then play Nge7 and castle. Your two centre pawns give you the easier game.'},
+  ]},
   {id: 'reversed-sicilian', name: 'Against the English: e5', side: 'b', about: 'Takes the centre that White\'s first move left open.', line: [
     ['c4', 'White controls d5 from the side.'],
     ['e5', 'Takes space in the centre.'],
@@ -830,7 +1655,17 @@ const OPENINGS = [
     ['cxd5', 'White takes.'],
     ['Nxd5', 'Takes back.'],
     ['Bg2', 'White aims at your knight.'],
-  ], plan: 'Drop the knight to b6, away from the bishop. Then play Be7 and castle, with a little more space than White.'},
+  ], plan: 'Drop the knight to b6, away from the bishop. Then play Be7 and castle, with a little more space than White.', also: [
+    {from: 2, name: 'White plays g3', line: [
+      ['g3', 'White prepares the bishop first.'],
+      ['Nf6', 'Prepares d5.'],
+      ['Bg2', 'White watches d5.'],
+      ['d5', 'Opens the centre anyway.'],
+      ['cxd5', 'White takes.'],
+      ['Nxd5', 'Takes back.'],
+      ['Nc3', 'White attacks your knight.'],
+    ], plan: 'Drop it to b6, away from the bishop. Then play Nc6 and Be7, and castle.'},
+  ]},
   {id: 'symmetrical-english', name: 'Against the English: c5', side: 'b', about: 'Copies White\'s setup and stays flexible.', line: [
     ['c4', 'White controls d5 from the side.'],
     ['c5', 'Controls d4 the same way.'],
@@ -841,5 +1676,13 @@ const OPENINGS = [
     ['Bg2', 'White takes the long diagonal.'],
     ['Bg7', 'So do you, with d4 as your target.'],
     ['Nf3', 'White prepares d4.'],
-  ], plan: 'Play e6 and Nge7, then castle. The push d5 will open the game when you\'re ready.'},
+  ], plan: 'Play e6 and Nge7, then castle. The push d5 will open the game when you\'re ready.', also: [
+    {from: 2, name: 'White opens with d4', line: [
+      ['Nf3', 'White prepares d4.'],
+      ['Nf6', 'Develops and controls e4.'],
+      ['d4', 'White opens the centre.'],
+      ['cxd4', 'Trades a side pawn for a centre pawn.'],
+      ['Nxd4', 'White takes back.'],
+    ], plan: 'Play e6 and Bb4, or e5 to chase the knight. Then castle and push d5.'},
+  ]},
 ]

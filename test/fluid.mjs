@@ -72,4 +72,11 @@ for (let i = 0; i < 60; i++) { await page.mouse.move(x + 90 * Math.sin(i / 6), y
 const gaps = await page.evaluate(() => gaps.slice(3)), late = gaps.filter(g => g > 34).length
 await page.mouse.up()
 ok(`dragging is smooth: ${late} of ${gaps.length} frames late, at most 5%`, late <= .05 * gaps.length)
+await page.waitForFunction(() => !document.getElementById('hint').disabled)
+
+// The endgame tab works out a whole ending before it starts.
+const opened = await page.evaluate(async () => { const t = performance.now(); document.getElementById('to-end').click(); while (!/best play/.test(document.getElementById('key').innerText)) await new Promise(r => setTimeout(r, 5)); return performance.now() - t })
+ok(`an endgame lesson is ready ${f(opened)} ms after the tap, at most 400`, opened <= 400)
+const book = await page.evaluate(async () => { document.getElementById('to-play').click(); document.getElementById('new').click(); while (document.getElementById('learn').hidden || document.getElementById('lesson').hidden) await new Promise(r => setTimeout(r, 5)); const t = performance.now(); document.getElementById('learn').click(); document.getElementById('book').getBoundingClientRect(); return performance.now() - t })
+ok(`the list of openings opens in ${f(book)} ms, at most 100`, book <= 100)
 await browser.close()

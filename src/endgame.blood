@@ -10,6 +10,30 @@ priv fn index(white: bool, wk: u64, bk: u64, p: u64) -> u64 {
     (if white { 0 } else { BLACK }) + wk * 4096 + bk * 64 + p
 }
 
+/// The board can be mirrored left to right without changing who wins, and without pawns also top to bottom.
+/// Adding one of these to an entry's number (with xor) gives the entry of its mirror image.
+const ACROSS: u64 = 7 * 4096 + 7 * 64 + 7
+const UPSIDE: u64 = 56 * 4096 + 56 * 64 + 56
+
+/// The one mirror image that has White's king on files a to d, and on ranks 1 to 4 when there is no pawn.
+priv fn canon(kind: u8, i: u64) -> u64 {
+    let wk = i / 4096 % 64
+    let out = i
+    if chess.file_of(wk) > 3 { out = out ^ ACROSS }
+    if kind != chess.PAWN && chess.rank_of(wk) > 3 { out = out ^ UPSIDE }
+    out
+}
+
+/// Notes an entry's value together with those of its mirror images.
+priv fn note(kind: u8, mut known: Vec<u8>, i: u64, n: u8) {
+    known[i] = n
+    known[i ^ ACROSS] = n
+    if kind != chess.PAWN {
+        known[i ^ UPSIDE] = n
+        known[i ^ UPSIDE ^ ACROSS] = n
+    }
+}
+
 priv fn apart(a: u64, b: u64) -> i64 {
     let f = chess.file_of(a).to_i64() - chess.file_of(b).to_i64()
     let r = chess.rank_of(a).to_i64() - chess.rank_of(b).to_i64()
@@ -54,6 +78,17 @@ priv fn no_escape(kind: u8, known: Vec<u8>, wk: u64, bk: u64, p: u64) -> bool {
     any || hits(kind, p, bk, wk, wk)
 }
 
+/// Whether a new queen or rook on `p` is there to stay: Black, to move, can't take it and isn't stalemated.
+priv fn holds(kind: u8, wk: u64, bk: u64, p: u64) -> bool {
+    if apart(bk, p) <= 1 && apart(wk, p) > 1 { return false }
+    if hits(kind, p, bk, wk, wk) { return true }
+    for d in 0..8u64 {
+        let to = chess.step(bk, chess.step_f(d), chess.step_r(d))
+        if to != chess.NONE && apart(wk, to) > 1 && !hits(kind, p, to, wk, wk) { return true }
+    }
+    false
+}
+
 /// The squares White's piece could have come from.
 priv fn origins(kind: u8, wk: u64, bk: u64, p: u64) -> Vec<u64> {
     let out: Vec<u64> = []
@@ -78,22 +113,20 @@ pub fn table(kind: u8) -> Vec<u8> {
     let whites: Vec<u64> = []
     let n: u8 = 1
     if kind == chess.PAWN {
-        let queen = table(chess.QUEEN)
-        let rook = table(chess.ROOK)
         for wk in 0..64u64 { for bk in 0..64u64 { for p in 48..56u64 {
-            if !possible(kind, true, wk, bk, p) || p + 8 == wk || p + 8 == bk { continue }
-            let after = index(false, wk, bk, p + 8)
-            if queen[after] == 0 && rook[after] == 0 { continue }
-            known[index(true, wk, bk, p)] = 1
+            if chess.file_of(wk) > 3 || !possible(kind, true, wk, bk, p) || p + 8 == wk || p + 8 == bk { continue }
+            // A new queen or rook wins unless it is lost at once or leaves Black without a move.
+            if !holds(chess.QUEEN, wk, bk, p + 8) && !holds(chess.ROOK, wk, bk, p + 8) { continue }
+            note(kind, mut known, index(true, wk, bk, p), 1)
             whites.push(index(true, wk, bk, p))
         } } }
     } else {
-        for wk in 0..64u64 { for bk in 0..64u64 { for p in 0..64u64 {
+        for wk in 0..32u64 { for bk in 0..64u64 { for p in 0..64u64 {
             // Nothing is known yet, so only checkmates pass.
-            if !possible(kind, false, wk, bk, p) || !no_escape(kind, known, wk, bk, p) { continue }
+            if chess.file_of(wk) > 3 || !possible(kind, false, wk, bk, p) || !no_escape(kind, known, wk, bk, p) { continue }
             blacks.push(index(false, wk, bk, p))
         } } }
-        for i in blacks { known[i] = 1 }
+        for i in blacks { note(kind, mut known, i, 1) }
     }
     while !blacks.is_empty() || !whites.is_empty() {
         n += 1
@@ -105,17 +138,17 @@ pub fn table(kind: u8) -> Vec<u8> {
                 for d in 0..8u64 {
                     let from = chess.step(wk, chess.step_f(d), chess.step_r(d))
                     if from == chess.NONE || !possible(kind, true, from, bk, p) { continue }
-                    let j = index(true, from, bk, p)
+                    let j = canon(kind, index(true, from, bk, p))
                     if known[j] == 0 {
-                        known[j] = n
+                        note(kind, mut known, j, n)
                         whites.push(j)
                     }
                 }
                 for from in origins(kind, wk, bk, p) {
                     if !possible(kind, true, wk, bk, from) { continue }
-                    let j = index(true, wk, bk, from)
+                    let j = canon(kind, index(true, wk, bk, from))
                     if known[j] == 0 {
-                        known[j] = n
+                        note(kind, mut known, j, n)
                         whites.push(j)
                     }
                 }
@@ -129,9 +162,9 @@ pub fn table(kind: u8) -> Vec<u8> {
                 for d in 0..8u64 {
                     let from = chess.step(bk, chess.step_f(d), chess.step_r(d))
                     if from == chess.NONE || !possible(kind, false, wk, from, p) { continue }
-                    let j = index(false, wk, from, p)
+                    let j = canon(kind, index(false, wk, from, p))
                     if known[j] == 0 && no_escape(kind, known, wk, from, p) {
-                        known[j] = n
+                        note(kind, mut known, j, n)
                         blacks.push(j)
                     }
                 }

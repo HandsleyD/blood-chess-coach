@@ -144,11 +144,21 @@ const parts = {
     for (const [m, next] of [['g1f3', 'Play Bc4'], ['f1c4', 'Play c3'], ['c2c3', 'Play d3'], ['d2d3', 'Play O-O'], ['e1g1', 'That\'s the opening']]) { await move(p, m); await says(p, next) }
     ok('an opening can be played to its end', /6 of 6/.test(await p.innerText('#guide')))
     await p.click('#recall'); await says(p, 'What comes next')
+    ok('finishing a line remembers it', await p.evaluate(() => JSON.parse(localStorage.getItem('chess-coach-puzzles')).lines.italian === 1))
     ok('from memory, no arrow gives it away', await p.locator('#arrows path').count() === 0)
     await p.click('#hint'); await says(p, 'nudge'); await p.click('#hint'); await says(p, 'Play e4')
     await move(p, 'e2e4'); await says(p, 'Black claims'); await p.click('#show'); await says(p, 'Play Nf3'); await p.click('#stop'); await says(p, 'guide is off')
     await move(p, 'g1f3'); await says(p, 'Black played')
     ok('the guide can be stopped', await p.isHidden('#guide'))
+    // The next time round, the computer picks a line that is still to learn.
+    await p.click('#new'); await says(p, 'Your move first'); await learn('italian')
+    for (const [m, next] of [['e2e4', 'Play Nf3'], ['g1f3', 'Play Bc4'], ['f1c4', 'Play d3']]) { await says(p, m === 'e2e4' ? 'Play e4' : 'Play'); await move(p, m); await says(p, next) }
+    ok('the computer varies its replies', /Two Knights/.test(await p.innerText('#guide')) && await has(p, 'f6'))
+    await p.reload(); await says(p, 'Play d3')
+    for (const [m, next] of [['d2d3', 'Play O-O'], ['e1g1', 'Play Re1'], ['f1e1', 'You know 2 of 3 lines']]) { await move(p, m); await says(p, next) }
+    await p.click('#more'); await says(p, 'Play e4')
+    for (const [m, next] of [['e2e4', 'Play Nf3'], ['g1f3', 'Play Bc4'], ['f1c4', 'Play d4']]) { await move(p, m); await says(p, next) }
+    ok('and goes on to the one after', await has(p, 'e7'))
     await p.click('#new'); await says(p, 'Your move first'); await learn('italian'); await says(p, 'Play e4'); await move(p, 'e2e4'); await says(p, 'Play Nf3')
     await move(p, 'f1a6'); await says(p, 'Blunder'); await p.click('#keep'); await says(p, 'Black played')
     ok('a blunder in the guide still gets advice', await p.isHidden('#guide'))

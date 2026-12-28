@@ -501,7 +501,7 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
         // Nothing on the board explains it, so look one move further before finding fault.
         let ideal_again = engine.think(mut brain, pos, DEPTH + 1)
         let got_again = engine.before_move(engine.think(mut brain, next, DEPTH).score)
-        if capped(ideal_again.score) - capped(got_again) < 40 {
+        if capped(ideal_again.score) - capped(got_again) < 50 {
             let why = because(pos, m)
             return Advice {
                 rating: .Good, loss, text: "Good: ${chess.san(pos, m)}.${if why == "" { " A sound move." } else { why }}"

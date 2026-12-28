@@ -49,25 +49,15 @@ priv fn all_scores(endgame: bool) -> [i64; 1024] {
     }
     out
 }
-priv const MIDDLE: [i64; 1024] = all_scores(false)
-priv const ENDING: [i64; 1024] = all_scores(true)
-priv const HEAVY: [i64; 16] = [0, 0, 320, 330, 500, 900, 0, 0, 0, 0, 320, 330, 500, 900, 0, 0]
+pub const MIDDLE: [i64; 1024] = all_scores(false)
+pub const ENDING: [i64; 1024] = all_scores(true)
+pub const HEAVY: [i64; 16] = [0, 0, 320, 330, 500, 900, 0, 0, 0, 0, 320, 330, 500, 900, 0, 0]
 
 /// The position's score for the side to move, without looking ahead.
 pub fn evaluate(pos: chess.Pos) -> i64 {
-    let heavy: i64 = 0
-    let middle: i64 = 0
-    let ending: i64 = 0
-    for sq in 0..64u64 {
-        let p = pos.board[sq].to_u64()
-        if p == 0 { continue }
-        heavy += HEAVY[p & 15]
-        middle += MIDDLE[(p & 15) * 64 + sq]
-        ending += ENDING[(p & 15) * 64 + sq]
-    }
-    let score = ending
-    if heavy > 2600 {
-        score = middle
+    let score = pos.ending
+    if pos.heavy > 2600 {
+        score = pos.middle
         if pos.castle & 3 != 0 { score += 15 }
         if pos.castle & 12 != 0 { score -= 15 }
     }
@@ -150,18 +140,29 @@ priv fn forget(mut b: Brain, base: u64) {
     b.keys.truncate(base)
 }
 
+/// How much a capture can improve a position beyond the piece it takes.
+const MARGIN: i64 = 150
+
 /// Plays captures out until the position is calm, so that a trade is not scored halfway through.
 priv fn settle(mut b: Brain, pos: chess.Pos, low: i64, high: i64) -> i64 {
-    let best = evaluate(pos)
+    let still = evaluate(pos)
+    let best = still
     if best >= high { return best }
     let alpha = std.num.max(low, best)
     let base = b.moves.len()
     gather(mut b, pos, true, NO_MOVE, 128)
+    let check = chess.in_check(pos, pos.white)
     let end = b.moves.len()
     for i in base..end {
         let m = pick(mut b, i)
+        // Even winning this piece for nothing would not be enough.
+        let hope = still + worth(chess.kind(pos.board[m.to])) + worth(m.promo) + MARGIN
+        if hope <= alpha {
+            if hope > best { best = hope }
+            continue
+        }
         let next = chess.apply(pos, m)
-        if chess.in_check(next, pos.white) { continue }
+        if chess.risky(pos, m, check) && chess.in_check(next, pos.white) { continue }
         let s = -settle(mut b, next, -high, -alpha)
         if s > best { best = s }
         if s > alpha { alpha = s }
@@ -220,8 +221,12 @@ priv fn search(mut b: Brain, pos: chess.Pos, depth: u64, ply: i64, low: i64, hig
     for i in base..end {
         let m = pick(mut b, i)
         let next = chess.apply(pos, m)
-        if chess.in_check(next, pos.white) { continue }
+        if chess.risky(pos, m, check) && chess.in_check(next, pos.white) { continue }
         // Once there is a good move, the others only have to be shown to be no better.
+        // Quiet moves far down the list are rarely best, so they get a shorter look first.
+        if depth >= 3 && i >= base + 12 && best > -INFINITE && !check && b.keys[i] < 8_999 && !chess.in_check(next, next.white) {
+            if -search(mut b, next, left - 1, ply + 1, -alpha - 1, -alpha) <= alpha { continue }
+        }
         let s = -search(mut b, next, left, ply + 1, if best == -INFINITE { -high } else { -alpha - 1 }, -alpha)
         if s > alpha && s < high && best != -INFINITE { s = -search(mut b, next, left, ply + 1, -high, -alpha) }
         if s > best {

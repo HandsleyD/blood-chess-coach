@@ -44,6 +44,11 @@ pub struct Pos {
     pub kings: [u64; 2] = [NONE, NONE]
     /// Identifies the pieces and their squares. `hash` adds the rest of the position.
     pub key: u64 = 0
+    /// Running totals over the pieces, so that scoring a position doesn't have to visit every square: White's
+    /// lead in the middlegame and in the ending, and the value of all pieces that are not pawns or kings.
+    pub middle: i64 = 0
+    pub ending: i64 = 0
+    pub heavy: i64 = 0
 }
 
 pub struct BadFen { pub why: str }
@@ -100,8 +105,20 @@ pub fn hash(pos: Pos) -> u64 {
 @inline
 priv fn put(mut pos: Pos, sq: u64, p: u8) {
     let old = pos.board[sq]
-    if old != 0 { pos.key ^= RANDOM[old.to_u64() * 64 + sq] }
-    if p != 0 { pos.key ^= RANDOM[p.to_u64() * 64 + sq] }
+    if old != 0 {
+        let i = (old & 15).to_u64() * 64 + sq
+        pos.key ^= RANDOM[i]
+        pos.middle -= engine.MIDDLE[i]
+        pos.ending -= engine.ENDING[i]
+        pos.heavy -= engine.HEAVY[(old & 15).to_u64()]
+    }
+    if p != 0 {
+        let i = (p & 15).to_u64() * 64 + sq
+        pos.key ^= RANDOM[i]
+        pos.middle += engine.MIDDLE[i]
+        pos.ending += engine.ENDING[i]
+        pos.heavy += engine.HEAVY[(p & 15).to_u64()]
+    }
     pos.board[sq] = p
     if kind(p) == KING { pos.kings[(p >> 3).to_u64()] = sq }
 }
@@ -147,9 +164,9 @@ pub fn attacked(pos: Pos, sq: u64, by_white: bool) -> bool {
         let n = jumped(sq, i)
         if n != NONE && pos.board[n] == piece(KNIGHT, by_white) { return true }
     }
-    let back: i64 = if by_white { -1 } else { 1 }
-    let left = step(sq, -1, back)
-    let right = step(sq, 1, back)
+    // Directions 4 to 7 are up-right, down-right, up-left and down-left.
+    let left = stepped(sq, if by_white { 7 } else { 6 })
+    let right = stepped(sq, if by_white { 5 } else { 4 })
     if left != NONE && pos.board[left] == piece(PAWN, by_white) { return true }
     if right != NONE && pos.board[right] == piece(PAWN, by_white) { return true }
     for d in 0..8u64 {
@@ -225,18 +242,17 @@ priv fn push_pawn(mut out: Vec<Move>, from: u64, to: u64) {
 }
 
 priv fn pawn_moves(pos: Pos, from: u64, captures: bool, mut out: Vec<Move>) {
-    let up: i64 = if pos.white { 1 } else { -1 }
     let home: u64 = if pos.white { 1 } else { 6 }
-    let one = step(from, 0, up)
+    let one = stepped(from, if pos.white { 2 } else { 3 })
     if one != NONE && pos.board[one] == 0 {
         if !captures || rank_of(one) == 0 || rank_of(one) == 7 { push_pawn(mut out, from, one) }
         if !captures && rank_of(from) == home {
-            let two = step(one, 0, up)
+            let two = stepped(one, if pos.white { 2 } else { 3 })
             if pos.board[two] == 0 { out.push(Move { from, to: two }) }
         }
     }
     for i in 0..2u64 {
-        let to = step(from, if i == 0 { -1 } else { 1 }, up)
+        let to = stepped(from, (if pos.white { 6 } else { 7 }) - i * 2)
         if to != NONE && (is_side(pos.board[to], !pos.white) || to == pos.ep) { push_pawn(mut out, from, to) }
     }
 }
@@ -285,11 +301,25 @@ pub fn pseudo_moves(pos: Pos, captures: bool, mut out: Vec<Move>) {
     }
 }
 
+/// Whether a move could leave its own king open to attack, so that it's worth looking. That takes a king that moves
+/// or is in `check` already, an en passant capture, or a piece leaving a line to its king.
+@inline
+pub fn risky(pos: Pos, m: Move, check: bool) -> bool {
+    let k = king_square(pos, pos.white)
+    if check || k == NONE || m.from == k || m.to == pos.ep { return true }
+    let kf = file_of(k)
+    let kr = rank_of(k)
+    let f = file_of(m.from)
+    let r = rank_of(m.from)
+    kf == f || kr == r || kf + r == f + kr || kf + kr == f + r
+}
+
 pub fn legal_moves(pos: Pos) -> Vec<Move> {
+    let check = in_check(pos, pos.white)
     let all: Vec<Move> = []
     pseudo_moves(pos, false, mut all)
     let out: Vec<Move> = []
-    for m in all { if !in_check(apply(pos, m), pos.white) { out.push(m) } }
+    for m in all { if !risky(pos, m, check) || !in_check(apply(pos, m), pos.white) { out.push(m) } }
     out
 }
 

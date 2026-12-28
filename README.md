@@ -14,11 +14,12 @@ You might want to take that back. Type y to try again, n to play on, or hint to 
 
 ## Play in the browser
 
-Open `web/index.html`. It needs no install and works from disk. You can click, drag, tap or use the arrow keys and
+Play it at **https://handsleyd.github.io/blood-chess-coach/**, or open `web/index.html`. It needs no install and works from disk. You can click, drag, tap or use the arrow keys and
 Enter. The game is saved in your browser.
 
 **Learn an opening** appears at the start of a game. It teaches 60 openings, 29 for White and 31 for Black, with the
-reason for every move. Stockfish checked every line, and the risky gambits say so. If you leave the line, it offers to take you back. At the end you can play it again from memory.
+reason for every move. Stockfish checked every line, and the risky gambits say so. Each opening has two to four lines: the computer varies its replies, and picks
+ones you haven't learned yet first. If you leave the line, it offers to take you back. At the end you can play it again from memory.
 
 **Review game** goes back over your moves, during or after a game. A graph shows who was ahead, and the key moments list
 your costliest moves with better ones. You can try again from any point, and the full game stays available until you start

@@ -15,15 +15,24 @@ for (const p of PUZZLES) {
   if (why) { bad++; console.log(p.id, why) }
 }
 if (new Set(PUZZLES.map(p => p.id)).size !== PUZZLES.length) { bad++; console.log('duplicate ids') }
-for (const o of OPENINGS) {
+let branches = 0
+for (const o of OPENINGS) for (const b of [o, ...(o.also || [])]) {
   let fen = START, why = ''
-  for (const [san, reason] of o.line) {
+  const line = b === o ? o.line : [...o.line.slice(0, b.from), ...b.line]
+  if (b !== o) {
+    branches++
+    // A branch starts with a different move by the computer, and no two branches may start alike.
+    if (b.from % 2 === (o.side === 'b') * 1) why = 'must branch on the computer\'s move'
+    if ([o.line[b.from][0], ...o.also.filter(x => x !== b && x.from === b.from).map(x => x.line[0][0])].includes(b.line[0][0])) why = 'starts like another line'
+    if (!b.name || !b.plan) why = 'needs a name and a plan'
+  }
+  for (const [san, reason] of line) {
     const r = ask('play', fen, san)
     if (r.error || r.san.replace(/[+#]/, '') !== san || !reason) { why = `${san}: ${r.error || r.san}`; break }
     fen = r.fen
   }
   if (!why && fen.split(' ')[1] !== o.side) why = 'must stop on the player\'s turn'
-  if (why) { bad++; console.log(o.id, why) }
+  if (why) { bad++; console.log(o.id, b.name, why) }
 }
 // Endgame lessons: winnable or drawn as they claim, and won or held when both sides play their best.
 const ENDGAMES = load('endgames.js', 'ENDGAMES'), ENDING = load('endgames.js', 'ENDING'), tables = {}
@@ -46,5 +55,5 @@ for (const l of ENDGAMES) {
   if (process.argv[2]) console.log(l.id, start, seen.length - 1, 'half-moves', status)
   if (why) { bad++; console.log(l.id, why) }
 }
-console.log(`${PUZZLES.length} puzzles, ${OPENINGS.length} openings, ${ENDGAMES.length} endgame lessons, ${bad} bad`)
+console.log(`${PUZZLES.length} puzzles, ${OPENINGS.length} openings with ${branches} more branches, ${ENDGAMES.length} endgame lessons, ${bad} bad`)
 process.exitCode = bad ? 1 : 0

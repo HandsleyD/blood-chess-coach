@@ -137,7 +137,7 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="better">Show a better move</button>
     </div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
-    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
   </section>
   <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button><button id="review">Review game</button><button id="whole">Back to the full game</button></div>
@@ -260,7 +260,7 @@ let busy = true, chosen = null, focused = 'e2', arrows = [], hint = null, drag =
 // Puzzles borrow the board: `puzzle` is null in a normal game, and `kept` holds that game meanwhile.
 let puzzle = null, kept = null
 // Endgame lessons work the same way: `done.tab` is then 'end', and `done.last` names the lesson.
-let done = {won: {}, theme: 'all', at: '', tab: '', last: ''}
+let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: ''}
 const ending = () => puzzle?.theme === 'end'
 
 // Looking back over a game: `at` counts the moves played on the board, `points` holds the player's score
@@ -283,19 +283,33 @@ const pieces = fen => {
 let choosing = false
 const opening = () => !puzzle && !review && g.guide && OPENINGS.find(o => o.id === g.guide.id) || null
 const strip = san => san.replace(/[+#]/, '')
-/** The guide's next move, or none when it is finished or the game has left it. */
-const lesson = () => {
-  const o = opening(), n = g.log.length
-  return o && n < o.line.length && g.log.every((m, i) => strip(m.san) === o.line[i][0]) ? o.line[n] : null
+/** Every line of an opening: the main one, then those where the computer answers differently. */
+const lines_of = o => o.lines ??= [{key: o.id, name: '', line: o.line, plan: o.plan},
+  ...(o.also || []).map(b => ({key: `${o.id}/${b.from}${b.line[0][0]}`, name: b.name, from: b.from, line: [...o.line.slice(0, b.from), ...b.line], plan: b.plan}))]
+const learned_lines = o => lines_of(o).filter(l => done.lines[l.key]).length
+/** The lines that fit the first `n` moves of the game, those still to learn first. */
+const fitting = (o, n = g.log.length) => {
+  const fits = lines_of(o).filter(l => l.line.length >= n && g.log.slice(0, n).every((m, i) => strip(m.san) === l.line[i][0]))
+  return g.guide.quiet ? fits : fits.sort((a, b) => !!done.lines[a.key] - !!done.lines[b.key])
 }
-const finished = () => { const o = opening(); return !!o && g.log.length === o.line.length && g.log.every((m, i) => strip(m.san) === o.line[i][0]) }
+/** The guide's next move, or none when it is finished or the game has left it. Lines that share their moves so
+ *  far agree on what the player does next, so any of them will do. */
+const lesson = () => { const o = opening(); return o && fitting(o)[0]?.line[g.log.length] || null }
+const finished = () => { const o = opening(), l = o && fitting(o)[0]; return !!l && l.line.length === g.log.length }
+/** The computer's move in the guide: a line still to learn, or any when playing from memory. */
+const book_move = () => {
+  const all = fitting(opening())
+  return all[g.guide.quiet || lines_of(opening()).every(l => done.lines[l.key]) ? Math.floor(Math.random() * all.length) : 0].line[g.log.length]
+}
 const squares_of = san => view.moves.find(m => strip(m.san) === san)?.squares
 const teach = () => {
-  const o = opening(), next = lesson(), n = g.log.length, foe = g.side === 'w' ? 'Black' : 'White'
-  const last = n && !(mover() === 'w' && n < 2) ? `${foe} played ${o.line[n - 1][0]}. ${o.line[n - 1][1]}` : ''
+  const o = opening(), next = lesson(), n = g.log.length, l = fitting(o)[0], foe = g.side === 'w' ? 'Black' : 'White'
+  const last = n && !(mover() === 'w' && n < 2) ? `${foe} played ${l.line[n - 1][0]}. ${l.line[n - 1][1]}` : ''
   if (finished()) {
     arrows = []
-    tell(g.guide.quiet ? 'You remembered it all' : 'That\'s the opening', `${o.plan} The guide ends here, so play on and I'll comment as usual.`, last)
+    done.lines[l.key] = 1
+    const all = lines_of(o).length, known = learned_lines(o)
+    tell(g.guide.quiet ? 'You remembered it all' : 'That\'s the opening', `${l.plan} You know ${known === all ? `all ${all}` : `${known} of ${all}`} lines of this opening. The guide ends here, so play on and I'll comment as usual.`, last)
   } else if (g.guide.quiet) tell('What comes next?', `Play the ${o.name} from memory. Hint helps if you're stuck.`, last)
   else { arrows = [[squares_of(next[0]), '#ffe08a']]; tell(`Play ${next[0]}`, next[1], last) }
 }
@@ -304,14 +318,16 @@ const show_guide = () => {
   const on = !!(o && (next || end || g.paused?.off))
   $('guide').hidden = !on
   if (on) {
-    const own = o.line.filter((_, i) => i % 2 === (o.side === 'b') * 1).length
-    const made = Math.min(own, g.log.filter((m, i) => i % 2 === (o.side === 'b') * 1 && strip(m.san) === o.line[i]?.[0]).length)
+    const n = g.log.length, l = fitting(o)[0] || fitting(o, n - 1)[0], yours = i => i % 2 === (o.side === 'b') * 1
+    const own = l.line.filter((_, i) => yours(i)).length
+    const made = g.log.filter((m, i) => yours(i) && strip(m.san) === l.line[i]?.[0]).length
     const top = 116 - 112 * made / own
     $('guide').innerHTML = `<svg viewBox="0 0 100 120" aria-hidden="true"><clipPath id="level-clip"><rect y="${top}" width="100" height="120"/></clipPath><path d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="none" stroke="#190b0e" stroke-width="7"/><path clip-path="url(#level-clip)" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="#dc1f3a"/></svg><span></span>`
-    $('guide').lastElementChild.textContent = `${o.name}: ${made} of ${own} moves`
+    $('guide').lastElementChild.textContent = `${o.name}${n > l.from ? `, ${l.name.replace(': ', ' ')}` : ''}: ${made} of ${own} moves`
   }
   $('learn').hidden = !(fresh && !choosing)
   $('recall').hidden = !end
+  $('more').hidden = !end || learned_lines(o) === lines_of(o).length
   $('practise').hidden = busy || !!puzzle || !!g.paused || choosing || !(fresh || review?.points || ['checkmate', 'stalemate', 'fifty', 'repetition', 'material'].includes(view.status)) || !due().length
   $('practise').textContent = `Practise my mistakes (${due().length})`
   $('recap').hidden = busy || !!puzzle || !!review || !!g.paused || view.status === 'playing' || view.status === 'error' || !g.log.length
@@ -508,8 +524,8 @@ const step = async (squares, rating) => {
 const reply = async () => {
   busy = true; draw()
   const t = turn
-  const book = lesson() && squares_of(lesson()[0])
-  const [m] = await Promise.all([book ? {squares: book, san: lesson()[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), new Promise(r => setTimeout(r, book ? 450 : 250))])
+  const taught = lesson() && book_move(), book = taught && squares_of(taught[0])
+  const [m] = await Promise.all([book ? {squares: book, san: taught[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), new Promise(r => setTimeout(r, book ? 450 : 250))])
   if (t !== turn) return
   if (!m || m.error) return trouble()
   if (!await step(m.squares)) return
@@ -1084,14 +1100,15 @@ $('flip').onclick = () => { g.flip = !g.flip; save(); draw() }
 const SHELVES = [['White: start with e4', o => o.side === 'w' && o.line[0][0] === 'e4'], ['White: start with d4', o => o.side === 'w' && o.line[0][0] === 'd4'],
   ['White: something else', o => o.side === 'w' && !/^[ed]4$/.test(o.line[0][0])], ['Black: against e4', o => o.side === 'b' && o.line[0][0] === 'e4'],
   ['Black: against d4', o => o.side === 'b' && o.line[0][0] === 'd4'], ['Black: against c4', o => o.side === 'b' && !/^[ed]4$/.test(o.line[0][0])]]
-$('book').innerHTML = SHELVES.map(([title, fits]) => [title, OPENINGS.filter(fits)]).map(([title, all]) =>
-  `<details name="book"><summary>${title} (${all.length})</summary><div>` + all.map(o => `<button type="button" data-id="${o.id}">${o.name}<small>${o.about}</small></button>`).join('') + '</div></details>').join('') + '<button type="button">No thanks, just play</button>'
-$('learn').onclick = () => { choosing = true; for (const d of $('book').querySelectorAll('details')) d.open = false; tell('Choose an opening', 'I\'ll show you each move and why it\'s played.'); draw(); $('book').querySelector('summary').focus({preventScroll: true}) }
+const draw_book = () => $('book').innerHTML = SHELVES.map(([title, fits]) => [title, OPENINGS.filter(fits)]).map(([title, all]) =>
+  `<details name="book"><summary>${title} (${all.length})</summary><div>` + all.map(o => `<button type="button" data-id="${o.id}">${o.name}<small>${o.about} <b>${learned_lines(o) ? `${learned_lines(o)} of ${lines_of(o).length} lines learned` : `${lines_of(o).length} lines`}.</b></small></button>`).join('') + '</div></details>').join('') + '<button type="button">No thanks, just play</button>'
+$('learn').onclick = () => { choosing = true; draw_book(); tell('Choose an opening', 'I\'ll show you each move and why it\'s played.'); draw(); $('book').querySelector('summary').focus({preventScroll: true}) }
 $('book').onclick = e => {
   const b = e.target.closest('button'), o = b && OPENINGS.find(o => o.id === b.dataset.id)
   if (o) { new_game(o.side, {id: o.id, quiet: false}); to_board() }
   else if (b) { choosing = false; tell('Your move', 'I\'ll comment on every move.'); draw(); to_board() }
 }
+$('more').onclick = () => { new_game(g.side, {id: g.guide.id, quiet: false}); to_board() }
 $('recall').onclick = () => { new_game(g.side, {id: g.guide.id, quiet: true}); to_board() }
 const free = change => {
   if (!mine()) return
@@ -1122,6 +1139,7 @@ const start = kept => {
   }
   try { done = {...done, ...JSON.parse(localStorage.getItem('chess-coach-puzzles'))} } catch {}
   if (!done.won || typeof done.won !== 'object') done.won = {}
+  if (!done.lines || typeof done.lines !== 'object') done.lines = {}
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
   show_mine()
   $('theme').value = done.theme
