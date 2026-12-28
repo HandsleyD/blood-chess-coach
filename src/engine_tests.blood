@@ -7,7 +7,7 @@ priv fn best(fen: str, depth: u64) -> str fails { chess.BadFen } {
 }
 
 test "the start is about level, and scores mirror" {
-    assert evaluate(chess.parse_fen(chess.START)?) == 0
+    assert evaluate(chess.parse_fen(chess.START)?) == TURN
     let white = chess.parse_fen("4k3/8/8/3N4/8/8/8/4K3 w - - 0 1")?
     let black = chess.parse_fen("4k3/8/8/8/3n4/8/8/4K3 b - - 0 1")?
     assert evaluate(white) == evaluate(black)

@@ -65,6 +65,19 @@ const parts = {
     ok('hints name the piece, then show the move', await p.locator('#arrows path').count() === 3)
     ok(`no errors ${p.errors}`, !p.errors.length)
   },
+  async expert() {
+    const p = await open(PHONE)
+    await p.selectOption('#level', '4'); await p.click('#new'); await says(p, 'Your move first')
+    for (const [i, m] of ['e2e4', 'g1f3', 'b1c3', 'd2d3', 'c1d2', 'a2a3', 'h2h3'].entries()) {
+      await move(p, m); await p.waitForFunction(n => /Black played|take your move back/.test(document.getElementById('coach').innerText) && document.querySelectorAll('#moves li').length === n, i + 1)
+      if (await p.isVisible('#keep')) { await p.click('#keep') }
+      await says(p, 'Black played'); await p.waitForFunction(() => !document.getElementById('hint').disabled || !document.getElementById('choices').hidden)
+      if (!await has(p, m.slice(2, 4)) || i >= 6) break
+    }
+    ok('Expert plays on past the opening', await moves(p) >= 3)
+    ok('the four levels fit a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
   async motion() {
     const p = await open()
     const sliding = page => page.evaluate(() => document.getElementById('board').getAnimations({subtree: true}).length)

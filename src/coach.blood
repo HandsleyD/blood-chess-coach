@@ -3,7 +3,12 @@
 namespace coach
 
 /// How many half-moves ahead the coach looks.
-pub const DEPTH: u64 = 5
+pub const DEPTH: u64 = 6
+/// In simple positions it goes on, up to `MOST`, until it has seen `BUDGET` positions.
+const MOST: u64 = 12
+const BUDGET: u64 = 20_000
+/// The engine scores pieces a little higher than the plain values that the verdicts are worded in. This evens it out.
+const SCALE: i64 = 110
 
 @derive(Copy, Eq, Show)
 pub enum Rating { Best, Good, Inaccuracy, Mistake, Blunder }
@@ -447,22 +452,29 @@ priv fn amount(loss: i64) -> str {
 }
 
 /// Differences between two crushing scores do not matter to a learner, so scores are capped.
-priv fn capped(score: i64) -> i64 { std.num.clamp(score, -1000, 1000) }
+priv fn capped(score: i64) -> i64 { std.num.clamp(score * SCALE / 100, -1000, 1000) }
 
 /// Judges a legal move. `next` is the position after it.
 pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     let next = chess.apply(pos, m)
     let brain = engine.Brain.new()
-    let ideal = engine.think(mut brain, pos, DEPTH)
+    let ideal = engine.think_on(mut brain, pos, DEPTH, MOST, BUDGET)
+    let depth = ideal.depth
     if chess.legal_moves(next).is_empty() && chess.in_check(next, next.white) {
         return Advice { rating: .Best, loss: 0, text: "Checkmate! Well played.", before: ideal.score, after: engine.MATE, best: .Some(m) }
     }
-    let answer = engine.think(mut brain, next, DEPTH - 1)
+    let answer = engine.think(mut brain, next, depth - 1)
     let got = engine.before_move(answer.score)
     let same = ideal.best == Option<chess.Move>.Some(m)
     let loss: i64 = if same { 0 } else { std.num.max(0, capped(ideal.score) - capped(got)) }
     let missed_mate = ideal.score > engine.MATE_ZONE && got < engine.MATE_ZONE
     let walks_into_mate = got < -engine.MATE_ZONE && ideal.score > -engine.MATE_ZONE
+    if loss >= 150 && !missed_mate && !walks_into_mate {
+        // Before finding fault, get a second opinion from one move further on.
+        let ideal_again = engine.think(mut brain, pos, depth + 1)
+        let got_again = engine.before_move(engine.think(mut brain, next, depth).score)
+        loss = std.num.min(loss, std.num.max(0, capped(ideal_again.score) - capped(got_again)))
+    }
     let rating: Rating = if walks_into_mate { .Blunder }
         else if missed_mate { if got >= 300 { .Inaccuracy } else { .Blunder } }
         else if loss <= 15 { .Best } else if loss < 60 { .Good } else if loss < 150 { .Inaccuracy }
@@ -499,9 +511,9 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     if reason == "" && rating == .Inaccuracy { reason = opening_tip(pos, m) }
     if reason == "" && ideal.best is .Some(b) {
         // Nothing on the board explains it, so look one move further before finding fault.
-        let ideal_again = engine.think(mut brain, pos, DEPTH + 1)
-        let got_again = engine.before_move(engine.think(mut brain, next, DEPTH).score)
-        if capped(ideal_again.score) - capped(got_again) < 50 {
+        let ideal_again = engine.think(mut brain, pos, depth + 1)
+        let got_again = engine.before_move(engine.think(mut brain, next, depth).score)
+        if capped(ideal_again.score) - capped(got_again) < 80 {
             let why = because(pos, m)
             return Advice {
                 rating: .Good, loss, text: "Good: ${chess.san(pos, m)}.${if why == "" { " A sound move." } else { why }}"
@@ -532,7 +544,7 @@ pub fn weigh(pos: chess.Pos) -> i64 {
 /// The move to suggest. It has no verdict to compare with, so it can afford to look one further.
 pub fn best(pos: chess.Pos) -> Option<chess.Move> {
     let brain = engine.Brain.new()
-    engine.think(mut brain, pos, DEPTH + 1).best
+    engine.think_on(mut brain, pos, DEPTH + 1, MOST, BUDGET * 5).best
 }
 
 /// A first hint names only the piece, so that the player can still find the move.

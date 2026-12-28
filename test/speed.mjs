@@ -11,11 +11,12 @@ const time = (name, limits, run) => {
   ok(`${name}: usually ${f(mid)} ms, slowest ${f(ms.at(-1))} ms (limits: ${limits[0]} usually, ${limits[1]} for 95%)`, mid <= limits[0] && slow <= limits[1])
 }
 time('lists the legal moves', [5, 15], p => ask('view', p.fen))
-time('judges a move', [35, 130], p => ask('judge', p.fen, p.move))
-time('finds a hint', [70, 350], p => ask('hint', p.fen))
+time('judges a move', [55, 180], p => ask('judge', p.fen, p.move))
+time('finds a hint', [130, 400], p => ask('hint', p.fen))
 time('replies on Easy', [5, 20], p => ask('reply', p.fen, 1, 7))
 time('replies on Medium', [8, 40], p => ask('reply', p.fen, 2, 7))
 time('replies on Hard', [15, 70], p => ask('reply', p.fen, 3, 7))
+time('replies on Expert', [180, 450], p => ask('reply', p.fen, 4, 7))
 for (const [kind, name, limit] of [['q', 'queen', 200], ['r', 'rook', 140], ['p', 'pawn', 80]]) {
   const runs = [0, 0, 0].map(() => { const t = performance.now(); ask('table', kind); return performance.now() - t }).sort((a, b) => a - b)
   ok(`works out every ${name} ending: ${Math.round(runs[1])} ms, at most ${limit}`, runs[1] <= limit)

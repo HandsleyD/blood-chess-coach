@@ -21,7 +21,7 @@ const BACKUP = {
       mistakes: list(b.mistakes).filter(m => m && is(FEN, m.fen) && is(MOVE, m.best) && is(/^[a-hKQRBNO1-8x=+#-]{2,10}$/, m.san) &&
         ['mistake', 'blunder'].includes(m.rating) && Number.isInteger(m.box) && m.box >= 0 && Number.isFinite(m.due))
         .map(({fen, best, san, rating, box, due}) => ({id: fen.split(' ').slice(0, 4).join(' '), fen, best, san, rating, box, due})),
-      game: moves.length && moves.length < 1000 && is(FEN, m.start) && ['w', 'b'].includes(m.side) && ['1', '2', '3'].includes(m.level) &&
+      game: moves.length && moves.length < 1000 && is(FEN, m.start) && ['w', 'b'].includes(m.side) && ['1', '2', '3', '4'].includes(m.level) &&
         moves.every(x => Array.isArray(x) && is(MOVE, x[0]) && RATINGS.includes(x[1])) ? {start: m.start, side: m.side, level: m.level, moves} : null,
     }
   },

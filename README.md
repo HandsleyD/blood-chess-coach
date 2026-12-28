@@ -26,6 +26,7 @@ problem and offers to take the move back.
 
 - **Coaches every move.** Each verdict comes with a reason that was checked on the board, such as a loose piece, a fork or a pin.
 - **Teaches 60 openings and 96 branches**, with the reason for every move. The computer varies its replies, and picks lines you haven't learned yet.
+- **Plays at four levels**, from Easy to Expert.
 - **Reviews your games** with a graph of who was ahead, the key moments and better moves. You can try again from any point.
 - **Brings your mistakes back as puzzles** after a day and then three days, until you've got each one right three times.
 - **Sets 300 puzzles**: checkmate in one, two or three, and winning material. Stockfish checked that each has one best answer.
@@ -39,15 +40,16 @@ Install in the browser's menu. New versions download in the background and appea
 
 ## How it judges a move
 
-The engine looks 5 half-moves ahead, further where there are captures and checks. It compares your move with the
+The engine looks at least 6 half-moves ahead, and up to 12 in simple positions. It goes further still where there are
+captures and checks. The values it gives pieces and squares were fitted to Stockfish's opinion of 92,000 positions. It compares your move with the
 best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both pause the game.
 
 Reasons are checked on the board: pieces that can be won, forks, pins, threats, protection, open lines and checkmates.
-When none of those fits a slip, the coach looks one move deeper, then follows the likely line and says what is lost.
+Before calling a move bad, the coach looks one step deeper to confirm it. When none of those reasons fits a slip, it looks deeper too, then follows the likely line and says what is lost.
 Small losses are worded as "may". If there is still no clear reason, it says so.
 
-It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 55 of 58 moves that lost 2.5
-pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond it.
+It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 54 of 58 moves that lost 2.5
+pawns or more, and on 4 of 102 that were fine. Quiet long-term plans are beyond it.
 
 ## Written in Blood
 
@@ -69,7 +71,7 @@ blood build app.main -o ./blood-chess
 | Option | Meaning |
 |---|---|
 | `--black` | Play Black |
-| `--level 1`, `2` or `3` | How strong the computer is (default 2) |
+| `--level 1` to `4` | How strong the computer is (default 2) |
 | `--fen "POSITION"` | Start from a position in FEN |
 
 Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back`, `moves`, `board`, `help` and `quit`.
@@ -86,6 +88,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 |---|---|
 | `src/chess.blood` | Rules, legal moves, FEN and move notation |
 | `src/engine.blood` | Scores positions and picks the computer's moves |
+| `src/scores.blood` | What each piece is worth on each square |
 | `src/coach.blood` | Rates and explains moves |
 | `src/endgame.blood` | Works out simple endings completely |
 | `src/game.blood` | A game as text in, text out |
@@ -117,7 +120,8 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `node test/fluid.mjs` | How fast the page responds and how smoothly it moves. Run it on its own too |
 
 The time limits suit an ordinary computer, so a slow one may miss them. `test/make-positions.py` makes a new set of
-graded positions and `test/make-puzzles.py` makes new puzzles. Both need Stockfish.
+graded positions, `test/make-puzzles.py` makes new puzzles, and `test/make-scores.py` fits the piece values.
+All three need Stockfish.
 
 </details>
 

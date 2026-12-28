@@ -3,7 +3,7 @@ namespace app
 priv const USAGE: str = """
     Blood Chess: play a game and get advice on every move.
 
-    blood-chess [--black] [--level 1|2|3] [--fen "POSITION"]
+    blood-chess [--black] [--level 1|2|3|4] [--fen "POSITION"]
     """
 
 /// Reads the next line, or none at the end of the input. `kept` holds what was read past it.
@@ -34,7 +34,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Clock } fails { 
         let value: str = if i + 1 < args.len() { args[i + 1].clone() } else { "" }
         if arg == "--black" {
             white = false
-        } else if arg == "--level" && (value == "1" || value == "2" || value == "3") {
+        } else if arg == "--level" && (value == "1" || value == "2" || value == "3" || value == "4") {
             level = std.num.parse_u64(value) ?? 2
             i += 1
         } else if arg == "--fen" && value != "" {
