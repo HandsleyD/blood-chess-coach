@@ -247,32 +247,44 @@ priv fn because(pos: chess.Pos, m: chess.Move) -> str {
     if why.is_empty() { "" } else { " It ${listed(why)}." }
 }
 
-/// Why the opponent's best answer hurts, or "" when no known reason fits.
-priv fn harm(pos: chess.Pos, m: chess.Move, next: chess.Pos, answer: chess.Move) -> str {
+/// Something that goes wrong on the next move.
+priv struct Harm {
+    /// In words, or "" when no known reason fits.
+    text: str
+    /// The material it takes, in centipawns, or 0 when that isn't certain.
+    cost: i64 = 0
+}
+
+/// Why the opponent's best answer hurts.
+priv fn harm(pos: chess.Pos, m: chess.Move, next: chess.Pos, answer: chess.Move) -> Harm {
     let foe = side(next.white)
     let move_text = chess.san(next, answer)
     let hit = next.board[answer.to]
     // Being recaptured after a fair trade is not a problem in itself.
-    let gained = if answer.to == m.to { engine.worth(chess.kind(pos.board[m.to])) } else { 0 }
-    if hit != 0 && engine.exchange(next, answer.to) - gained >= 100 {
+    let pawn = if m.promo != 0 { engine.worth(m.promo) - 100 } else { 0 }
+    let gained = if answer.to == m.to { engine.worth(chess.kind(pos.board[m.to])) + pawn } else { 0 }
+    let cost = engine.exchange(next, answer.to) - gained
+    if hit != 0 && cost >= 100 {
         let what = "${name(hit)} on ${chess.square_name(answer.to)}"
         let out = if answer.to == m.to { "$foe can take the $what you just moved, with $move_text." }
             else { "$foe can now take your $what with $move_text." }
-        if !chess.attacked(next, answer.to, pos.white) { out.push(" Nothing is protecting it.") }
+        if answer.to == m.to && m.promo != 0 { out.push(" You only lose the pawn it was.") }
+        else if gained >= 300 { out.push(" You only get a ${name(pos.board[m.to])} for it.") }
+        else if !chess.attacked(next, answer.to, pos.white) { out.push(" Nothing is protecting it.") }
         else { out.push(" It is protected, but you would still lose more than you get back.") }
         if answer.to != m.to && engine.exchange(pass(pos), answer.to) >= 100 && !chess.in_check(pos, pos.white) {
             out.push(" It was already in danger before your move.")
         }
-        return out
+        return Harm { text: out, cost }
     }
     let after = chess.apply(next, answer)
     let targets = fork(after, answer.to)
     if !targets.is_empty() {
-        return "$foe can play $move_text, which attacks your ${listed(targets)} at the same time."
+        return Harm { text: "$foe can play $move_text, which attacks your ${listed(targets)} at the same time." }
     }
     if pin(after, answer.to) is .Some(at) {
         if pin(next, answer.from) != Option<u64>.Some(at) {
-            return "$foe can play $move_text, which pins your ${name(after.board[at])} to your king."
+            return Harm { text: "$foe can play $move_text, which pins your ${name(after.board[at])} to your king." }
         }
     }
     // The best answer may be a quiet move, while something of yours is still newly in danger.
@@ -280,9 +292,9 @@ priv fn harm(pos: chess.Pos, m: chess.Move, next: chess.Pos, answer: chess.Move)
         if !chess.is_side(next.board[sq], pos.white) || engine.exchange(next, sq) < 100 { continue }
         if sq == m.to && engine.exchange(next, sq) - gained < 100 { continue }
         if sq != m.to && engine.exchange(pass(pos), sq) >= 100 { continue }
-        return "It leaves your ${name(next.board[sq])} on ${chess.square_name(sq)} in danger."
+        return Harm { text: "It leaves your ${name(next.board[sq])} on ${chess.square_name(sq)} in danger." }
     }
-    ""
+    Harm { text: "" }
 }
 
 /// How a game is likely to go on, up to the point where the material is settled.
@@ -424,6 +436,33 @@ priv fn decline(white: bool, got: chess.Pos, hoped: chess.Pos, loss: i64, better
     if what.contains("unlike") { "$what after $better" } else { "$what than after $better" }
 }
 
+/// Whether a loss is much bigger or smaller than what can be taken at once.
+priv fn uneven(cost: i64, loss: i64) -> bool {
+    cost > 0 && (loss - cost >= 200 || cost - loss >= 200) && amount(cost) != amount(loss)
+}
+
+/// What else to say when the loss as a whole is much bigger or smaller than what can be taken at once, or "" when
+/// there is nothing definite. `missed` means that the player could have taken it, not the opponent.
+priv fn proportion(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m: chess.Move, best: chess.Move, cost: i64, loss: i64, missed: bool) -> str {
+    let mine = follow(mut brain, mut memory, pos, m)
+    let ideal = follow(mut brain, mut memory, pos, best)
+    let gap = ideal.net - mine.net
+    let fits = gap - loss <= 200 && loss - gap <= 200
+    if cost > loss {
+        if missed || !fits { return "" }
+        if ideal.net <= -150 { return " The best move would lose something too, but less." }
+        return if mine.net < 80 && mine.net + cost >= 150 { " You can win some of it back, though." } else { "" }
+    }
+    let lost = pieces(mine.lost)
+    let won = pieces(mine.won)
+    if fits && lost != "" && mine.net <= -150 && (missed || mine.net <= -cost - 150) {
+        return " It gets worse: a few moves later you lose $lost${if won == "" { "" } else { " for $won" }}."
+    }
+    if mine.checks >= 2 && ideal.checks < mine.checks { return " ${side(!pos.white)} can then keep giving check, which leaves your king exposed." }
+    let worse = decline(pos.white, mine.last, ideal.last, loss - cost, chess.san(pos, best))
+    if worse.contains("king is") || worse.contains("passed pawns") { " On top of that, a few moves later $worse." } else { "" }
+}
+
 /// Explains a slip by where it leads, when nothing about the first answer explains it.
 /// `loss` is how much the engine says the move gives away: a line that tells another story is not used.
 priv fn consequence(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m: chess.Move, best: chess.Move, loss: i64) -> str {
@@ -492,6 +531,40 @@ priv fn amount(loss: i64) -> str {
 /// Differences between two crushing scores do not matter to a learner, so scores are capped.
 priv fn capped(score: i64) -> i64 { std.num.clamp(score * SCALE / 100, -1000, 1000) }
 
+/// What a move is worth next to the best one.
+@derive(Copy)
+priv struct Weighed {
+    /// The scores with the best move and with the move played, both from the same depth.
+    hoped: i64
+    got: i64
+    /// The same, as seen one half-move earlier.
+    hoped_before: i64
+    got_before: i64
+    same: bool
+    /// What the move gives away, and what the shallower searches said about that.
+    loss: i64
+    second: i64
+    /// The same, but not evened out when the game is as good as over.
+    plain: i64
+}
+
+priv fn compare(ideal: engine.Found, answer: engine.Found, m: chess.Move) -> Weighed {
+    let mates = ideal.score > engine.MATE_ZONE
+    // The answer may have been studied less deeply than the best move.
+    let depth = std.num.min(31, answer.depth + 1)
+    let hoped = if mates { ideal.score } else { ideal.scores[depth] }
+    let got = engine.before_move(answer.score)
+    let hoped_before = ideal.scores[depth - 1]
+    let got_before = engine.before_move(answer.scores[depth - 2])
+    let same = ideal.best == Option<chess.Move>.Some(m)
+    let second = capped(hoped_before) - capped(got_before)
+    let loss: i64 = if same { 0 } else { std.num.max(0, capped(hoped) - capped(got)) }
+    // Before finding fault, get a second opinion.
+    if loss >= 150 && !mates && got > -engine.MATE_ZONE { loss = std.num.min(loss, std.num.max(0, second)) }
+    let plain = std.num.min(hoped - got, hoped_before - got_before) * SCALE / 100
+    Weighed { hoped, got, hoped_before, got_before, same, loss, second, plain }
+}
+
 /// Judges a legal move. `next` is the position after it.
 pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     let brain = engine.Brain.new()
@@ -511,21 +584,19 @@ pub fn judge_with(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m:
     brain.allow(REPLY_LIMIT)
     let answer = engine.deepen(mut brain, mut memory, next, engine.NOTHING, if mates { ideal.depth - 1 } else { DEPTH - 1 }, ideal.depth - 1, if ideal.best == Option<chess.Move>.Some(m) { 0 } else { REPLY_BUDGET })
     brain.allow(REPLY_LIMIT)
-    let got = engine.before_move(answer.score)
-    // Both sides of the comparison come from the same depth, which may be less than the best move was studied to.
-    let depth = std.num.min(31, answer.depth + 1)
-    let hoped = if mates { ideal.score } else { ideal.scores[depth] }
-    let same = ideal.best == Option<chess.Move>.Some(m)
-    let loss: i64 = if same { 0 } else { std.num.max(0, capped(hoped) - capped(got)) }
+    let sure = compare(ideal, answer, m)
+    let same = sure.same
+    let hoped = sure.hoped
+    let got = sure.got
+    let second = sure.second
+    let loss = sure.loss
     let missed_mate = !same && mates && got < engine.MATE_ZONE
     let walks_into_mate = got < -engine.MATE_ZONE && hoped > -engine.MATE_ZONE
-    // Before finding fault, get a second opinion: what the same searches said one half-move earlier.
-    let hoped_before = ideal.scores[depth - 1]
-    let got_before = engine.before_move(answer.scores[depth - 2])
-    let second = capped(hoped_before) - capped(got_before)
-    if loss >= 150 && !missed_mate && !walks_into_mate { loss = std.num.min(loss, std.num.max(0, second)) }
+    // In a game that is as good as over, a slip no longer matters much, but it is still a slip.
+    let decided = !same && !missed_mate && !walks_into_mate && loss < 60 && sure.plain >= 150 && got < engine.MATE_ZONE
     let rating: Rating = if walks_into_mate { .Blunder }
         else if missed_mate { if got >= 300 { .Inaccuracy } else { .Blunder } }
+        else if decided { .Inaccuracy }
         else if loss <= 15 { .Best } else if loss < 60 { .Good } else if loss < 150 { .Inaccuracy }
         else if loss < 250 { .Mistake } else { .Blunder }
     let label = match rating {
@@ -538,6 +609,10 @@ pub fn judge_with(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m:
         text.push(if why == "" { " A sound move." } else { why })
         return Advice { rating, loss, text, before: hoped, after: got, best: ideal.best, answer: answer.best }
     }
+    // The loss before it is evened out. It is never too small, but in a lopsided game it can be much too big.
+    let whole = std.num.max(loss, sure.plain)
+    // Whether to say that looking further ahead changes the bill: 1 if it grows, -1 if it shrinks.
+    let further: i64 = 0
     let reason = ""
     if walks_into_mate {
         if answer.best is .Some(a) {
@@ -549,33 +624,48 @@ pub fn judge_with(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m:
         let n = engine.mate_in(ideal.score)
         reason = if n <= 1 { "You had checkmate in one move." } else { "You had a forced checkmate in $n moves." }
     } else if answer.best is .Some(a) {
-        reason = harm(pos, m, next, a)
+        let trouble = harm(pos, m, next, a)
+        let missed = trouble.text == ""
+        let cost = trouble.cost
+        reason = trouble.text
         if reason == "" && ideal.best is .Some(b) {
             if chess.is_capture(pos, b) && engine.exchange(pos, b.to) >= 100 {
                 reason = "You missed a chance to win material: the ${name(pos.board[b.to])} on ${chess.square_name(b.to)} can be taken."
+                cost = engine.exchange(pos, b.to)
             }
+        }
+        let bill = if loss > cost { loss } else { std.num.min(cost, whole) }
+        if uneven(cost, bill) && ideal.best is .Some(b) {
+            let more = proportion(mut brain, mut memory, pos, m, b, cost, bill, missed)
+            reason.push(more)
+            if more == "" { further = if bill > cost { 1 } else { -1 } }
         }
     }
     // General advice explains a small slip, never a big loss.
     if reason == "" && rating == .Inaccuracy { reason = opening_tip(pos, m) }
     if reason == "" && ideal.best is .Some(b) {
         // Nothing on the board explains it, so only find fault if the second opinion agrees.
-        if second < 80 {
+        if second < 80 && !decided {
             let why = because(pos, m)
             return Advice {
                 rating: .Good, loss, text: "Good: ${chess.san(pos, m)}.${if why == "" { " A sound move." } else { why }}"
-                before: hoped_before, after: got_before, best: ideal.best, answer: answer.best
+                before: sure.hoped_before, after: sure.got_before, best: ideal.best, answer: answer.best
             }
         }
-        reason = consequence(mut brain, mut memory, pos, m, b, loss)
+        reason = consequence(mut brain, mut memory, pos, m, b, whole)
     }
     if reason == "" {
-        reason = "I can't point to one clear reason, but looking ahead it costs you ${amount(loss)}."
+        reason = "I can't point to one clear reason, but looking ahead it costs you ${amount(whole)}."
     } else if !walks_into_mate && !missed_mate && rating != .Inaccuracy {
-        reason.push(" Overall it costs you ${amount(loss)}.")
+        reason.push(if further > 0 { " Looking further ahead, it costs you ${amount(loss)} in all." }
+            else if further < 0 { " Looking further ahead, though, it costs you only ${amount(whole)}." }
+            else { " Overall it costs you ${amount(loss)}." })
+    } else if further < 0 && !decided {
+        reason.push(" Looking further ahead, though, it makes less of a difference than that.")
     }
     text.push(" ")
     text.push(reason)
+    if decided { text.push(if got > 0 { " You are still winning easily." } else { " You were already losing badly, so it changes little." }) }
     Advice { rating, loss, text, before: hoped, after: got, best: ideal.best, answer: answer.best }
 }
 

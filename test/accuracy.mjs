@@ -24,6 +24,8 @@ if (isMainThread) {
     for (const s of solved.filter(s => !s.right)) console.log('unsolved', s.id, s.got)
   }
   ok(`stops you after serious mistakes: ${share(caught, serious)}, at least 90%`, caught.length >= .9 * serious.length)
+  const praised = serious.filter(r => /best|good/.test(r.rating))
+  ok(`calls serious mistakes good: ${share(praised, serious)}, at most 3%`, praised.length <= .03 * serious.length)
   ok(`stops you after good moves: ${share(alarms, fine)}, at most 4%`, alarms.length <= .04 * fine.length)
   ok(`explains slips: ${share(explained, slips)}, at least 95%`, explained.length >= .95 * slips.length)
   ok(`says "you lose" only when it matters: ${share(fair, claims)}, at least 85%`, fair.length >= .85 * claims.length)   // there are only about ten

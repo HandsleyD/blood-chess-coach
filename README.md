@@ -54,8 +54,8 @@ blunder. Both pause the game.
 Reasons are checked on the board: pieces that can be won, forks, pins, threats, protection, open lines and checkmates.
 Before calling a move bad, the coach compares two depths, and only finds fault if both agree. When none of those
 reasons fits a slip, it follows the likely line and says what is lost, or what got worse: your king's safety, for
-example, or how freely your pieces can move. Small losses are worded as "may". If there is still no clear reason, it
-says so.
+example, or how freely your pieces can move. When much more or much less is at stake than the piece that can be taken,
+it says that too. Small losses are worded as "may". If there is still no clear reason, it says so.
 
 It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 54 of 58 moves that lost 2.5
 pawns or more, and on 4 of 102 that were fine. Quiet long-term plans are beyond it.

@@ -68,3 +68,20 @@ test "quiet ideas are recognised" {
     let .Some(m) = chess.find_move(rook, "Rd1") else { fail NotFound {} }
     assert merits(rook, m)[0].contains("open file")
 }
+
+test "a promoted queen that is taken only costs the pawn" {
+    let a = judged("r2q3r/pnpk1P1n/1pb4p/8/1P1b2pN/P2PP1P1/3B1PBP/R2QK2R w KQ - 0 19", "f8=Q")?
+    assert a.text.contains("You only lose the pawn it was.")
+}
+
+test "a slip in a lost game is still called a slip, without pausing" {
+    let a = judged("2kr4/5p1p/p2qp3/1pn5/BN6/P4QPp/1P3P2/2R2R1K b - - 1 26", "Qd3")?
+    assert a.rating == .Inaccuracy
+    assert a.text.contains("White can take the queen on d3")
+    assert a.text.contains("already losing badly")
+}
+
+test "it says so when much more is lost than what can be taken at once" {
+    let a = judged("2rr2k1/8/2ppb2b/5p1p/PpNR1P1q/6N1/Q1P4P/2K2RB1 w - - 1 28", "Rd3")?
+    assert a.text.contains("It gets worse: a few moves later you lose a knight.")
+}
