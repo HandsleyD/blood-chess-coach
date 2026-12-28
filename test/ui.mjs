@@ -68,13 +68,23 @@ const parts = {
   async expert() {
     const p = await open(PHONE)
     await p.selectOption('#level', '4'); await p.click('#new'); await says(p, 'Your move first')
+    // Plays these moves, or any legal one when the computer has made the planned one impossible.
+    const targets = () => p.evaluate(() => [...document.querySelectorAll('.sq.go')].map(b => b.dataset.s))
+    let over = false
     for (const [i, m] of ['e2e4', 'g1f3', 'b1c3', 'd2d3', 'c1d2', 'a2a3', 'h2h3'].entries()) {
-      await move(p, m); await p.waitForFunction(n => /Black played|take your move back/.test(document.getElementById('coach').innerText) && document.querySelectorAll('#moves li').length === n, i + 1)
-      if (await p.isVisible('#keep')) { await p.click('#keep') }
-      await says(p, 'Black played'); await p.waitForFunction(() => !document.getElementById('hint').disabled || !document.getElementById('choices').hidden)
-      if (!await has(p, m.slice(2, 4)) || i >= 6) break
+      const movable = await p.evaluate(() => [...document.querySelectorAll('.sq.mv')].map(b => b.dataset.s)), [from, to] = [m.slice(0, 2), m.slice(2, 4)]
+      for (const s of [...movable.filter(s => s === from), ...movable.filter(s => s !== from)]) {
+        await p.click(`[data-s=${s}]`)
+        const can = await targets()
+        if (can.length) { await p.click(`[data-s=${s === from && can.includes(to) ? to : can[0]}]`); break }
+      }
+      const ended = () => /Checkmate|Stalemate|draw/i.test(document.getElementById('head').innerText)
+      await p.waitForFunction(n => document.querySelectorAll('#moves li').length === n && /Black played|take your move back|Checkmate/.test(document.getElementById('coach').innerText), i + 1)
+      if (await p.isVisible('#keep')) await p.click('#keep')
+      await p.waitForFunction(() => /Black played|Checkmate/.test(document.getElementById('coach').innerText) && (!document.getElementById('hint').disabled || !document.getElementById('choices').hidden || /Checkmate/.test(document.getElementById('coach').innerText)))
+      if (over = await p.evaluate(ended)) break
     }
-    ok('Expert plays on past the opening', await moves(p) >= 3)
+    ok('Expert plays on past the opening', over || await moves(p) >= 6)
     ok('the four levels fit a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     ok(`no errors ${p.errors}`, !p.errors.length)
   },
