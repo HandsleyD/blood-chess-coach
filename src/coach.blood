@@ -85,6 +85,117 @@ priv fn pin(pos: chess.Pos, sq: u64) -> Option<u64> {
     .None
 }
 
+/// How many empty or enemy squares a sliding piece reaches.
+priv fn room(pos: chess.Pos, sq: u64) -> u64 {
+    let n: u64 = 0
+    for to in 0..64u64 {
+        if !chess.is_side(pos.board[to], chess.is_white(pos.board[sq])) && chess.attacks(pos, sq, to) { n += 1 }
+    }
+    n
+}
+
+/// Whether no enemy pawn can ever stop or take a pawn on its way up the board.
+priv fn passed(pos: chess.Pos, sq: u64, white: bool) -> bool {
+    let f = chess.file_of(sq)
+    let r = chess.rank_of(sq)
+    for at in 0..64u64 {
+        if chess.kind(pos.board[at]) != chess.PAWN || chess.is_white(pos.board[at]) == white { continue }
+        let near = chess.file_of(at) <= f + 1 && f <= chess.file_of(at) + 1
+        if near && (if white { chess.rank_of(at) > r } else { chess.rank_of(at) < r }) { return false }
+    }
+    true
+}
+
+/// The ideas behind a move that takes nothing: threats, protection, development, open lines and progress in the endgame.
+/// Only the most important one is given.
+priv fn quiet_merits(pos: chess.Pos, m: chess.Move, next: chess.Pos, mut out: Vec<str>) {
+    let p = pos.board[m.from]
+    let k = chess.kind(p)
+    if chess.in_check(pos, pos.white) {
+        out.push("gets your king out of check")
+        return
+    }
+    // Something that was about to be lost, and no longer is.
+    for sq in 0..64u64 {
+        if sq == m.from || !chess.is_side(pos.board[sq], pos.white) { continue }
+        if engine.exchange(pass(pos), sq) >= 100 && engine.exchange(next, sq) == 0 {
+            out.push("protects your ${name(pos.board[sq])} on ${chess.square_name(sq)}")
+            return
+        }
+    }
+    let safe = engine.exchange(next, m.to) == 0
+    // Something that could be taken next, and could not before.
+    if safe && !chess.in_check(next, next.white) {
+        for sq in 0..64u64 {
+            let q = next.board[sq]
+            if !chess.is_side(q, next.white) || chess.kind(q) == chess.KING { continue }
+            if engine.exchange(pass(next), sq) >= 100 && engine.exchange(pos, sq) < 100 {
+                out.push("threatens the ${name(q)} on ${chess.square_name(sq)}")
+                return
+            }
+        }
+    }
+    if pos.number <= 12 {
+        let home: u64 = if pos.white { 0 } else { 7 }
+        let f = chess.file_of(m.to)
+        let r = chess.rank_of(m.to)
+        if (k == chess.KNIGHT || k == chess.BISHOP) && chess.rank_of(m.from) == home && r != home {
+            out.push("brings your ${name(p)} into the game")
+            return
+        }
+        if k == chess.PAWN && (f == 3 || f == 4) && (r == 3 || r == 4) {
+            out.push("claims space in the centre")
+            return
+        }
+    }
+    if k == chess.PAWN && safe && passed(next, m.to, pos.white) {
+        out.push("pushes a passed pawn, which no enemy pawn can stop, closer to becoming a queen")
+        return
+    }
+    if k == chess.ROOK && chess.file_of(m.from) != chess.file_of(m.to) {
+        let open = true
+        for r in 0..8u64 { if chess.kind(pos.board[r * 8 + chess.file_of(m.to)]) == chess.PAWN { open = false } }
+        if open {
+            out.push("puts your rook on an open file, where no pawns are in its way")
+            return
+        }
+    }
+    let heavy: i64 = 0
+    for q in pos.board { if chess.kind(q) != chess.PAWN { heavy += engine.worth(chess.kind(q)) } }
+    if k == chess.KING && heavy <= 2600 {
+        let centre = chess.Move { from: 27, to: 36 }
+        if far(m.to, centre) < far(m.from, centre) {
+            out.push("brings your king towards the middle, where it is strong once few pieces are left")
+            return
+        }
+    }
+    if k == chess.PAWN {
+        for sq in 0..64u64 {
+            let q = pos.board[sq]
+            if chess.kind(q) == chess.BISHOP && chess.is_side(q, pos.white) && room(next, sq) >= room(pos, sq) + 3 {
+                out.push("opens the way for your bishop on ${chess.square_name(sq)}")
+                return
+            }
+        }
+    }
+    if (k == chess.BISHOP || k == chess.QUEEN || k == chess.ROOK) && safe && room(next, m.to) >= room(pos, m.from) + 4 {
+        out.push("gives your ${name(p)} more room")
+    }
+}
+
+/// How many king's steps a square is from the nearer of two others.
+priv fn far(sq: u64, ends: chess.Move) -> i64 {
+    let one = steps(sq, ends.from)
+    let two = steps(sq, ends.to)
+    std.num.min(one, two)
+}
+
+priv fn steps(a: u64, b: u64) -> i64 {
+    let f = chess.file_of(a).to_i64() - chess.file_of(b).to_i64()
+    let r = chess.rank_of(a).to_i64() - chess.rank_of(b).to_i64()
+    std.num.max(if f < 0 { -f } else { f }, if r < 0 { -r } else { r })
+}
+
 /// What is good about a move, as phrases that follow "It".
 pub fn merits(pos: chess.Pos, m: chess.Move) -> Vec<str> {
     let p = pos.board[m.from]
@@ -101,7 +212,9 @@ pub fn merits(pos: chess.Pos, m: chess.Move) -> Vec<str> {
         let gain = engine.worth(chess.kind(taken)) - risk
         if gain >= 250 { out.push("wins material by taking the ${name(taken)}") }
         else if gain >= 80 { out.push("wins a pawn's worth of material or more") }
-        else if gain >= -40 { out.push("trades your ${name(p)} for a ${name(taken)}") }
+        else if gain >= -40 {
+            out.push(if chess.kind(taken) == k { "trades ${name(p)}s" } else { "trades your ${name(p)} for a ${name(taken)}" })
+        }
     }
     if m.promo != 0 && risk == 0 { out.push("turns the pawn into a ${name(m.promo)}") }
     if k == chess.KING && (m.to == m.from + 2 || m.from == m.to + 2) {
@@ -118,16 +231,7 @@ pub fn merits(pos: chess.Pos, m: chess.Move) -> Vec<str> {
     if k != chess.PAWN && k != chess.KING && risk == 0 && !chess.in_check(pos, pos.white) {
         if engine.exchange(pass(pos), m.from) >= 100 { out.push("moves your ${name(p)} out of danger") }
     }
-    if out.is_empty() && pos.number <= 12 {
-        let home: u64 = if pos.white { 0 } else { 7 }
-        let f = chess.file_of(m.to)
-        let r = chess.rank_of(m.to)
-        if (k == chess.KNIGHT || k == chess.BISHOP) && chess.rank_of(m.from) == home && r != home {
-            out.push("brings your ${name(p)} into the game")
-        } else if k == chess.PAWN && (f == 3 || f == 4) && (r == 3 || r == 4) {
-            out.push("claims space in the centre")
-        }
-    }
+    if out.is_empty() { quiet_merits(pos, m, next, mut out) }
     out
 }
 
@@ -172,6 +276,153 @@ priv fn harm(pos: chess.Pos, m: chess.Move, next: chess.Pos, answer: chess.Move)
         return "It leaves your ${name(next.board[sq])} on ${chess.square_name(sq)} in danger."
     }
     ""
+}
+
+/// How a game is likely to go on, up to the point where the material is settled.
+priv struct Line {
+    /// The moves in standard notation, beginning with the one asked about.
+    moves: Vec<str>
+    /// What the first mover wins, less what they lose, in centipawns.
+    net: i64
+    /// How many pieces of each kind the first mover loses and wins, after taking out equal trades.
+    lost: [u64; 8]
+    won: [u64; 8]
+    /// Whether the first mover's king gives up castling by moving.
+    stuck: bool
+    /// How often the other side gives check along the way.
+    checks: u64
+}
+
+/// Whether the side to move is in check or can win something at once.
+priv fn unsettled(pos: chess.Pos) -> bool {
+    if chess.in_check(pos, pos.white) { return true }
+    for sq in 0..64u64 { if engine.exchange(pos, sq) >= 100 { return true } }
+    false
+}
+
+/// Follows best play for both sides after a move. `brain` should have searched the position already,
+/// which makes this quick.
+priv fn follow(mut brain: engine.Brain, pos: chess.Pos, first: chess.Move) -> Line {
+    let moves: Vec<str> = []
+    // After each move: the balance so far, the kind taken and whether the first mover took it.
+    let nets: Vec<i64> = []
+    let taken: Vec<u8> = []
+    let at = pos
+    let m = first
+    let net: i64 = 0
+    let stuck = false
+    let checks: u64 = 0
+    let rights: u8 = if pos.white { 3 } else { 12 }
+    for i in 0..10u64 {
+        let ours = at.white == pos.white
+        let kind = if !chess.is_capture(at, m) { 0 } else if at.board[m.to] == 0 { chess.PAWN } else { chess.kind(at.board[m.to]) }
+        let gain = engine.worth(kind) + (if m.promo != 0 { engine.worth(m.promo) - 100 } else { 0 })
+        net += if ours { gain } else { -gain }
+        if ours && chess.kind(at.board[m.from]) == chess.KING && at.castle & rights != 0 {
+            stuck = m.to != m.from + 2 && m.from != m.to + 2
+        }
+        moves.push(chess.san(at, m))
+        nets.push(net)
+        taken.push(kind)
+        at = chess.apply(at, m)
+        if !ours && chess.in_check(at, at.white) { checks += 1 }
+        if i + 1 >= DEPTH && !unsettled(at) { break }
+        let left: u64 = if i + 2 < DEPTH { DEPTH - 1 - i } else { 1 }
+        let .Some(n) = engine.think(mut brain, at, left).best else { break }
+        m = n
+    }
+    // The line ends where the balance reaches its final value and stays there for a move.
+    let end = nets.len() - 1
+    for i in 0..nets.len() {
+        let same = nets[i] - net <= 30 && net - nets[i] <= 30
+        let next = if i + 1 < nets.len() { nets[i + 1] } else { net }
+        if same && next - net <= 30 && net - next <= 30 {
+            end = i
+            break
+        }
+    }
+    let lost: [u64; 8] = [0; 8]
+    let won: [u64; 8] = [0; 8]
+    for i in 0..=end {
+        let k = taken[i].to_u64()
+        if k == 0 { continue }
+        if i % 2 == 0 { won[k] += 1 } else { lost[k] += 1 }
+    }
+    for k in 1..7u64 {
+        let both = std.num.min(lost[k], won[k])
+        lost[k] -= both
+        won[k] -= both
+    }
+    moves.truncate(end + 1)
+    Line { moves, net: nets[end], lost, won, stuck, checks }
+}
+
+/// Pieces in words, the biggest first: "a rook and two pawns", or "" for none.
+priv fn pieces(count: [u64; 8]) -> str {
+    let words: Vec<str> = []
+    for i in 0..5u64 {
+        let k = 5 - i
+        let n = count[k]
+        if n == 0 { continue }
+        let one = name(k.to_u8())
+        words.push(if n == 1 { "a $one" } else if n == 2 { "two ${one}s" } else { "$n ${one}s" })
+    }
+    listed(words)
+}
+
+/// Longer lines than this are summed up rather than spelled out.
+const TELL: u64 = 6
+
+/// "X can answer A. If play goes on B, C, ", or "X can answer A, and " when there is little or too much to add.
+priv fn telling(foe: str, moves: Vec<str>) -> str {
+    let out = "$foe can answer ${moves[1]}"
+    if moves.len() == 2 { return "$out, and " }
+    if moves.len() > TELL { return "$out, and a few moves later " }
+    out.push(". If play goes on ")
+    for i in 2..moves.len() {
+        out.push(moves[i])
+        out.push(", ")
+    }
+    out
+}
+
+/// Explains a slip by where it leads, when nothing about the first answer explains it.
+/// `loss` is how much the engine says the move gives away: a line that tells another story is not used.
+priv fn consequence(mut brain: engine.Brain, pos: chess.Pos, m: chess.Move, best: chess.Move, loss: i64) -> str {
+    // A small loss is within what the engine can get wrong, so it is not stated as a fact.
+    let sure = loss >= 150
+    let lose = if sure { "lose" } else { "may lose" }
+    let wins = if sure { "wins" } else { "could win" }
+    let mine = follow(mut brain, pos, m)
+    let ideal = follow(mut brain, pos, best)
+    let foe = side(!pos.white)
+    let gap = ideal.net - mine.net
+    if gap >= 80 && gap - loss <= 250 && loss - gap <= 250 {
+        let lost = pieces(mine.lost)
+        let won = pieces(mine.won)
+        if mine.net <= -80 && lost != "" && mine.moves.len() >= 2 {
+            let more = if -mine.net - gap >= 150 { " The best move would lose something too, but less." } else { "" }
+            return "${telling(foe, mine.moves)}you $lose $lost${if won == "" { "" } else { " for $won" }}.$more"
+        }
+        let prize = pieces(ideal.won)
+        let price = pieces(ideal.lost)
+        if ideal.net >= 80 && prize != "" {
+            let what = "$prize${if price == "" { "" } else { " for $price" }}"
+            if ideal.moves.len() == 1 { return "You missed ${ideal.moves[0]}, which $wins $what." }
+            if ideal.moves.len() > TELL { return "You missed ${ideal.moves[0]}, which $wins $what a few moves later." }
+            let rest = ideal.moves.slice(1, ideal.moves.len())
+            return "You missed ${ideal.moves[0]}. If play goes on ${std.text.join(rest, ", ")}, it $wins $what."
+        }
+    }
+    let next = chess.apply(pos, m)
+    let .Some(answer) = engine.think(mut brain, next, DEPTH - 1).best else { return "" }
+    let reply = chess.san(next, answer)
+    if mine.stuck && !ideal.stuck { return "$foe can answer $reply, and your king has to move, so it can no longer castle." }
+    if mine.checks >= 2 && ideal.checks < mine.checks { return "$foe can answer $reply and keep giving check, which leaves your king exposed." }
+    if gap < 80 && mine.net > -80 && loss < 150 {
+        return "Nothing is lost at once, but after $reply your pieces are less well placed than they could be."
+    }
+    "$foe's best answer is $reply. I can't point to one clear reason."
 }
 
 /// Common opening advice that applies to this move, or "".
@@ -246,8 +497,21 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     }
     // General advice explains a small slip, never a big loss.
     if reason == "" && rating == .Inaccuracy { reason = opening_tip(pos, m) }
+    if reason == "" && ideal.best is .Some(b) {
+        // Nothing on the board explains it, so look one move further before finding fault.
+        let ideal_again = engine.think(mut brain, pos, DEPTH + 1)
+        let got_again = engine.before_move(engine.think(mut brain, next, DEPTH).score)
+        if capped(ideal_again.score) - capped(got_again) < 40 {
+            let why = because(pos, m)
+            return Advice {
+                rating: .Good, loss, text: "Good: ${chess.san(pos, m)}.${if why == "" { " A sound move." } else { why }}"
+                before: ideal_again.score, after: got_again, best: ideal.best, answer: answer.best
+            }
+        }
+        reason = consequence(mut brain, pos, m, b, loss)
+    }
     if reason == "" {
-        reason = "I can't name one simple reason, but looking ahead it costs you ${amount(loss)}."
+        reason = "I can't point to one clear reason, but looking ahead it costs you ${amount(loss)}."
     } else if !walks_into_mate && !missed_mate && rating != .Inaccuracy {
         reason.push(" Overall it costs you ${amount(loss)}.")
     }

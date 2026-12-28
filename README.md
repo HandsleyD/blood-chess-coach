@@ -58,8 +58,9 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 The engine looks 5 half-moves ahead, further where there are captures and checks. It compares your move with the
 best one it found. Losing about 1.5 pawns or more is a mistake, and 2.5 or more is a blunder. Both pause the game.
 
-Reasons are checked on the board: pieces that can be won, forks, pins, missed checkmates and checkmate threats.
-When none fits, the coach says it has no simple reason.
+Reasons are checked on the board: pieces that can be won, forks, pins, threats, protection, open lines and checkmates.
+When none of those fits a slip, the coach looks one move deeper, then follows the likely line and says what is lost.
+Small losses are worded as "may". If there is still no clear reason, it says so.
 
 It isn't always right. On the 240 test positions, graded by Stockfish 16, it paused on 55 of 58 moves that lost 2.5
 pawns or more, and on 3 of 102 that were fine. Quiet long-term plans are beyond it.
