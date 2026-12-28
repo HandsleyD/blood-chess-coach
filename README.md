@@ -12,7 +12,15 @@ Overall it costs you about a knight or bishop.
 You might want to take that back. Type y to try again, n to play on, or hint to see a better move.
 ```
 
-## Play
+## Play in the browser
+
+Open `web/index.html`. It needs no install and works from disk. You can click, drag, tap or use the arrow keys and
+Enter. The game is saved in your browser.
+
+After changing the Blood code, run `./build-web.sh` to rebuild `web/coach-wasm.js`. That needs `wasm-ld`, which comes
+with LLVM's `lld`.
+
+## Play in the terminal
 
 You need Blood 0.0.25 and Clang 16 or newer. On macOS or Linux, see
 [Blood's install steps](https://github.com/anomalyco/blood#get-started).
@@ -50,10 +58,8 @@ lost 2 pawns or more, and on 2 of 86 moves that were fine. Quiet long-term plans
 | `src/coach.blood` | Rates and explains moves |
 | `src/game.blood` | A game as text in, text out |
 | `src/main.blood` | The terminal program |
+| `src/web.blood` | What the browser can ask the coach |
+| `web/index.html` | The browser board |
 
 Run `blood test --release`. The move generator is tested against
 [published move counts](https://www.chessprogramming.org/Perft_Results).
-
-## Next
-
-A board in the browser, using the same coach through WebAssembly.

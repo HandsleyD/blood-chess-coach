@@ -14,6 +14,8 @@ pub struct Advice {
     pub loss: i64
     pub text: str
     pub best: Option<chess.Move>
+    /// The opponent's strongest answer.
+    pub answer: Option<chess.Move> = .None
 }
 
 /// Whether the game should pause and offer to take the move back.
@@ -218,7 +220,7 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     if rating == .Best || rating == .Good {
         let why = because(pos, m)
         text.push(if why == "" { " A sound move." } else { why })
-        return Advice { rating, loss, text, best: ideal.best }
+        return Advice { rating, loss, text, best: ideal.best, answer: answer.best }
     }
     let reason = ""
     if walks_into_mate {
@@ -247,18 +249,17 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
     }
     text.push(" ")
     text.push(reason)
-    Advice { rating, loss, text, best: ideal.best }
+    Advice { rating, loss, text, best: ideal.best, answer: answer.best }
 }
 
 /// Names a better move and says why.
 pub fn suggest(pos: chess.Pos, m: chess.Move) -> str { "${chess.san(pos, m)} is stronger.${because(pos, m)}" }
 
+pub fn best(pos: chess.Pos) -> Option<chess.Move> { engine.think(pos, DEPTH).best }
+
 /// A first hint names only the piece, so that the player can still find the move.
-pub fn hint(pos: chess.Pos, first: bool) -> str {
-    let .Some(m) = engine.think(pos, DEPTH).best else { return "There are no moves left." }
-    if first {
-        "Look at your ${name(pos.board[m.from])} on ${chess.square_name(m.from)}. Type hint again to see the move."
-    } else {
-        "Try ${chess.san(pos, m)}.${because(pos, m)}"
-    }
+pub fn nudge(pos: chess.Pos, m: chess.Move) -> str {
+    "Look at your ${name(pos.board[m.from])} on ${chess.square_name(m.from)}."
 }
+
+pub fn reveal(pos: chess.Pos, m: chess.Move) -> str { "Try ${chess.san(pos, m)}.${because(pos, m)}" }

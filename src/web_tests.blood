@@ -1,0 +1,22 @@
+namespace web
+
+test "the page can ask about a position" {
+    let shown = answer("view\n${chess.START}")
+    assert shown.contains("\"status\":\"playing\"")
+    assert shown.contains("\"san\":\"Nf3\"")
+    assert answer("play\n${chess.START}\ne2e4").contains("4P3")
+    assert answer("reply\n${chess.START}\n1\n5").contains("san")
+    assert answer("hint\n${chess.START}").contains("Look at your")
+}
+
+test "the page hears about a blunder and the threat behind it" {
+    let shown = answer("judge\nrnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2\ng2g4")
+    assert shown.contains("\"rating\":\"blunder\"")
+    assert shown.contains("\"answer\":\"d8h4\"")
+}
+
+test "bad questions get an error, not a crash" {
+    for q in ["", "view", "view\njunk", "play\n${chess.START}", "play\n${chess.START}\ne2e5", "nope\n${chess.START}\ne2e4"] {
+        assert answer(q).contains("error")
+    }
+}

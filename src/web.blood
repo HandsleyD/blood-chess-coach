@@ -1,0 +1,99 @@
+/// The browser's way in: one function that takes a question as text and answers in JSON.
+///
+/// The first line names the question. The second is the position in FEN. The rest depends on it:
+///   view   earlier positions, one per line     -> the board, its legal moves and whether it ended
+///   play   a move such as g1f3                 -> the position after it
+///   judge  a move                              -> the coach's advice
+///   hint                                       -> a nudge, and the move itself
+///   reply  a level, then a seed                -> the computer's move
+namespace web
+
+@derive(std.Json)
+pub struct Choice { pub squares: str, pub san: str }
+
+@derive(std.Json)
+pub struct View { pub check: bool, pub status: str, pub moves: Vec<Choice> }
+
+@derive(std.Json)
+pub struct Played { pub fen: str, pub san: str }
+
+@derive(std.Json)
+pub struct Judged {
+    pub rating: str
+    pub bad: bool
+    pub text: str
+    pub better: str
+    pub best: str
+    pub answer: str
+}
+
+@derive(std.Json)
+pub struct Hinted { pub squares: str, pub nudge: str, pub answer: str }
+
+@derive(std.Json)
+pub struct Failed { pub error: str }
+
+priv fn choice(pos: chess.Pos, m: chess.Move) -> Choice {
+    Choice { squares: chess.coordinates(m), san: chess.san(pos, m) }
+}
+
+priv fn code(m: Option<chess.Move>) -> str { if m is .Some(x) { chess.coordinates(x) } else { "" } }
+
+priv fn refuse(why: str) -> str { std.json.encode(Failed { error: why.clone() }) }
+
+pub fn answer(question: str) -> str {
+    let lines = question.split("\n")
+    if lines.len() < 2 { return refuse("incomplete question") }
+    let pos = try { chess.parse_fen(lines[1])? } catch { chess.BadFen { why } => { return refuse(why) } }
+    let word = lines[0].clone()
+    if word == "view" {
+        let before: Vec<chess.Pos> = []
+        for i in 2..lines.len() {
+            if (try chess.parse_fen(lines[i])).ok() is .Some(p) { before.push(p) }
+        }
+        let state = match chess.status(pos, before) {
+            .Playing => "playing", .Checkmate => "checkmate", .Stalemate => "stalemate"
+            .FiftyMoves => "fifty", .Repetition => "repetition", .TooFewPieces => "material"
+        }
+        let moves: Vec<Choice> = []
+        if state == "playing" { for m in chess.legal_moves(pos) { moves.push(choice(pos, m)) } }
+        return std.json.encode(View { check: chess.in_check(pos, pos.white), status: state, moves })
+    }
+    if word == "hint" {
+        let .Some(m) = coach.best(pos) else { return refuse("the game is over") }
+        return std.json.encode(Hinted {
+            squares: chess.coordinates(m), nudge: coach.nudge(pos, m), answer: coach.reveal(pos, m)
+        })
+    }
+    if word == "reply" && lines.len() >= 4 {
+        let level = std.num.parse_u64(lines[2]) ?? 2
+        let seed = std.num.parse_u64(lines[3]) ?? 0
+        let .Some(m) = engine.reply(pos, level, seed) else { return refuse("the game is over") }
+        return std.json.encode(choice(pos, m))
+    }
+    if lines.len() < 3 { return refuse("incomplete question") }
+    let .Some(m) = chess.find_move(pos, lines[2]) else { return refuse("that move is not legal") }
+    if word == "play" {
+        return std.json.encode(Played { fen: chess.to_fen(chess.apply(pos, m)), san: chess.san(pos, m) })
+    }
+    if word == "judge" {
+        let a = coach.judge(pos, m)
+        let rating = match a.rating {
+            .Best => "best", .Good => "good", .Inaccuracy => "inaccuracy", .Mistake => "mistake", .Blunder => "blunder"
+        }
+        let better: str = if a.best is .Some(b) { coach.suggest(pos, b) } else { "" }
+        return std.json.encode(Judged {
+            rating, bad: a.is_bad(), text: a.text.clone(), better, best: code(a.best), answer: code(a.answer)
+        })
+    }
+    refuse("unknown question")
+}
+
+/// Writes the answer into `out` and returns its length, or 0 if it does not fit.
+@export("coach_ask")
+pub fn coach_ask(question: [u8], mut out: [u8]) -> u32 {
+    let text = answer(std.text.from_utf8_slice(question) ?? "")
+    if text.len() > out.len() { return 0 }
+    for i in 0..text.len() { out[i] = text.byte(i) }
+    text.len().to_u32()
+}

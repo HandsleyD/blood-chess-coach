@@ -127,7 +127,9 @@ pub fn Game.handle(mut g: Game, line: str) -> str {
     if over(g) { return "The game is over. Type back to try again, or quit.\n" }
     if word == "hint" {
         g.hints += 1
-        return "${coach.hint(g.pos, g.hints == 1)}\n"
+        let .Some(m) = coach.best(g.pos) else { return "There are no moves left.\n" }
+        if g.hints == 1 { return "${coach.nudge(g.pos, m)} Type hint again to see the move.\n" }
+        return "${coach.reveal(g.pos, m)}\n"
     }
     if word == "moves" {
         let names = [chess.san(g.pos, m) for m in chess.legal_moves(g.pos)]

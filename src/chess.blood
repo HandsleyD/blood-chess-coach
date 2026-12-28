@@ -344,6 +344,43 @@ pub fn parse_fen(text: str) -> Pos fails { BadFen } {
     pos
 }
 
+/// Writes a position as FEN.
+pub fn to_fen(pos: Pos) -> str {
+    let out = ""
+    for row in 0..8u64 {
+        if row > 0 { out.push("/") }
+        let gap: u64 = 0
+        for f in 0..8u64 {
+            let p = pos.board[(7 - row) * 8 + f]
+            if p == 0 {
+                gap += 1
+            } else {
+                if gap > 0 { out.push_u64(gap) }
+                gap = 0
+                out.push(letter(p))
+            }
+        }
+        if gap > 0 { out.push_u64(gap) }
+    }
+    out.push(if pos.white { " w " } else { " b " })
+    if pos.castle & 1 != 0 { out.push("K") }
+    if pos.castle & 2 != 0 { out.push("Q") }
+    if pos.castle & 4 != 0 { out.push("k") }
+    if pos.castle & 8 != 0 { out.push("q") }
+    if pos.castle == 0 { out.push("-") }
+    out.push(if pos.ep == NONE { " -" } else { " ${square_name(pos.ep)}" })
+    out.push(" ${pos.quiet} ${pos.number}")
+    out
+}
+
+/// A move as its two squares, such as `g1f3` or `e7e8q`.
+pub fn coordinates(m: Move) -> str {
+    let out = square_name(m.from)
+    out.push(square_name(m.to))
+    if m.promo != 0 { out.push(letter(m.promo + 8)) }
+    out
+}
+
 /// A move in standard notation, such as `Nf3`, `exd5` or `O-O`.
 pub fn san(pos: Pos, m: Move) -> str {
     let p = pos.board[m.from]
