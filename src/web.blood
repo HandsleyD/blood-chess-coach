@@ -10,6 +10,7 @@
 ///   lesson  a move                             -> what it does in a simple ending, or how it goes wrong
 ///   reply  a level, then a seed                -> the computer's move
 ///   themes  the moves of a line, with spaces    -> the ideas in it, such as a fork
+///   safe  a move                               -> whether it leaves something to be taken, and what
 ///   slip  a bad move                           -> the ideas it missed, and those it allowed
 ///   climb  a step from 1 to 20, then a seed   -> the computer's move at that strength
 ///   study                                      -> nothing new, but thinks a little longer about the position each time
@@ -53,6 +54,9 @@ pub struct Themed { pub themes: Vec<str> }
 
 @derive(std.Json)
 pub struct Slipped { pub missed: Vec<str>, pub allowed: Vec<str> }
+
+@derive(std.Json)
+pub struct Guarded { pub verdict: str, pub falls: Vec<str>, pub why: str, pub text: str, pub taker: str }
 
 @derive(std.Json)
 pub struct Taught { pub idea: str, pub fault: str }
@@ -156,6 +160,12 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
         })
     }
     if word == "lesson" { return std.json.encode(Taught { idea: endgame.idea(pos, m), fault: endgame.fault(pos, m) }) }
+    if word == "safe" {
+        let s = coach.safety(pos, m)
+        let falls: Vec<str> = []
+        for sq in s.falls { falls.push(chess.square_name(sq)) }
+        return std.json.encode(Guarded { verdict: s.verdict.clone(), falls, why: s.why.clone(), text: s.text.clone(), taker: code(s.taker) })
+    }
     if word == "slip" {
         let brain = engine.Brain.recall(memory)
         let known = engine.studied(pos, memory)

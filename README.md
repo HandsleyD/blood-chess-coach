@@ -33,6 +33,7 @@ problem and offers to take the move back.
 - **Plays at your level.** The computer has 20 steps of strength. It moves up when you win and down when you lose, so games stay close. Or pick a fixed level.
 - **Plays with a clock**, from 3 to 15 minutes a side. The coach then keeps quiet until the game is over, as in a real one. The review shows where your time went, also for games from Lichess and Chess.com.
 - **Gives you five positions a day.** Your own mistakes come first, then puzzles you needed help with, then new ones. It keeps count of your days in a row.
+- **Asks "Is it safe?"** It shows a move, often one from your own games, and you say whether it leaves a piece to be taken, and which.
 - **Sets 470 puzzles**, by kind or by theme: hanging pieces, forks, pins, skewers, discovered attacks and more. Stockfish checked that each has one best answer.
 - **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
 - **Shows your progress.** Your level game by game, mistakes per 10 moves and whether they're getting fewer, your practice days, what you slip on most, and whether rushing costs you.
@@ -120,6 +121,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `web/level.js` | Matching the computer to the player |
 | `web/clock.js` | The chess clock |
 | `web/stats.js` | What the progress page is worked out from |
+| `web/safety.js` | The score in "Is it safe?" |
 | `web/import.js` | Fetching games from Lichess and Chess.com, and reading PGN |
 | `web/backup.js` | Saving progress to a file, and checking files that come back |
 | `test.sh`, `test/` | All the tests, described below |
@@ -139,6 +141,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `node test/level.mjs` | The computer's 20 steps get stronger, and it settles on the player's level |
 | `node test/clock.mjs` | The chess clock, and that the computer never runs out of time |
 | `node test/stats.mjs` | The numbers on the progress page |
+| `node test/safety.mjs` | "Is it safe?": its score, and that its verdicts are right |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
 | `node test/offline.mjs` | The site without a connection, and updating to a new version |

@@ -722,3 +722,66 @@ pub fn slip(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m: chess
     if a.after < -engine.MATE_ZONE { allowed.push("mate") }
     Slip { missed, allowed }
 }
+
+/// Whether a move leaves something of the mover's to be taken at a gain.
+pub struct Safety {
+    /// "safe", "loses", or "unclear" when it depends on how you count.
+    pub verdict: str
+    /// Where the pieces stand that can be won, after the move.
+    pub falls: Vec<u64>
+    /// How the most valuable of them came to be in danger: "moved" there, lost its "guard", was already in danger and
+    /// "ignored", or a line to it was "opened".
+    pub why: str
+    pub text: str
+    pub taker: Option<chess.Move>
+}
+
+pub fn safety(pos: chess.Pos, m: chess.Move) -> Safety {
+    let next = chess.apply(pos, m)
+    let taken = if pos.board[m.to] != 0 { engine.worth(chess.kind(pos.board[m.to])) } else if chess.is_capture(pos, m) { 100 } else { 0 }
+    let gained = taken + (if m.promo != 0 { engine.worth(m.promo) - 100 } else { 0 })
+    let falls: Vec<u64> = []
+    let worst = 0
+    let at = chess.NONE
+    let unclear = false
+    for sq in 0..64u64 {
+        if !chess.is_side(next.board[sq], pos.white) || chess.kind(next.board[sq]) == chess.KING { continue }
+        let cost = engine.exchange(next, sq)
+        if cost == 0 { continue }
+        let net = cost - gained
+        if net < 100 {
+            // Only an even trade on the very square is plainly fair. A bishop for a knight is one.
+            if sq != m.to || net >= 50 { unclear = true }
+            continue
+        }
+        falls.push(sq)
+        if net > worst {
+            worst = net
+            at = sq
+        }
+    }
+    if at == chess.NONE {
+        let what = name(next.board[m.to])
+        let trade = engine.exchange(next, m.to) > 0
+        let text = if trade { "They can take your $what back, but that's a fair trade." }
+            else if chess.attacked(next, m.to, next.white) { "Your $what can be taken on ${chess.square_name(m.to)}, but it's protected well enough." }
+            else { "Nothing of yours can be taken for free." }
+        return Safety { verdict: if unclear { "unclear" } else { "safe" }, falls, why: "", text, taker: .None }
+    }
+    let taker: Option<chess.Move> = .None
+    let cheapest: i64 = 100_000
+    for r in chess.legal_moves(next) {
+        let k = chess.kind(next.board[r.from])
+        let cost = if k == chess.KING { 10_000 } else { engine.worth(k) }
+        if r.to == at && cost < cheapest {
+            cheapest = cost
+            taker = .Some(r)
+        }
+    }
+    let why = if at == m.to { "moved" }
+        else if !chess.in_check(pos, pos.white) && engine.exchange(pass(pos), at) >= 100 { "ignored" }
+        else if chess.attacks(pos, m.from, at) { "guard" } else { "opened" }
+    let text = if taker is .Some(r) { harm(pos, m, next, r).text } else { "" }
+    if why == "guard" { text.push(" The ${name(pos.board[m.from])} was protecting it before it moved.") }
+    Safety { verdict: "loses", falls, why, text, taker }
+}

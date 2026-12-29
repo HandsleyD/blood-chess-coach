@@ -85,3 +85,31 @@ test "it says so when much more is lost than what can be taken at once" {
     let a = judged("2rr2k1/8/2ppb2b/5p1p/PpNR1P1q/6N1/Q1P4P/2K2RB1 w - - 1 28", "Rd3")?
     assert a.text.contains("It gets worse: a few moves later you lose a knight.")
 }
+
+priv fn guarded(fen: str, typed: str) -> Safety fails { chess.BadFen, NotFound } {
+    let pos = chess.parse_fen(fen)?
+    let .Some(m) = chess.find_move(pos, typed) else { fail NotFound {} }
+    safety(pos, m)
+}
+
+test "a move is safe, or something falls, and it's clear why" {
+    let moved = guarded("4k3/8/3p4/8/8/5N2/8/4K3 w - - 0 1", "Ne5")?
+    assert moved.verdict == "loses" && moved.why == "moved" && moved.falls.len() == 1
+    let guard = guarded("2r1k3/8/8/8/8/2N5/3K4/8 w - - 0 1", "Ke1")?
+    assert guard.verdict == "loses" && guard.why == "guard"
+    let ignored = guarded("4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1", "Kd1")?
+    assert ignored.verdict == "loses" && ignored.why == "ignored"
+    assert ignored.text.contains("already in danger")
+    let still = guarded("r3k3/8/8/8/N7/8/8/4K3 w - - 0 1", "Kd1")?
+    assert still.verdict == "loses" && still.why == "ignored"
+    assert guarded("4k3/8/8/8/8/5N2/8/4K3 w - - 0 1", "Ne5")?.verdict == "safe"
+}
+
+test "a line can be opened, and a trade is fair" {
+    let opened = guarded("r3k3/8/8/8/N7/8/8/4K3 w - - 0 1", "Nb6")?
+    assert opened.verdict == "safe"
+    let line = guarded("r5k1/8/8/N7/B7/8/8/4K3 w - - 0 1", "Nc4")?
+    assert line.verdict == "loses" && line.why == "opened"
+    let trade = guarded("4k3/2p5/3n4/8/5B2/8/8/4K3 w - - 0 1", "Bxd6")?
+    assert trade.verdict == "safe" && trade.text.contains("fair trade")
+}

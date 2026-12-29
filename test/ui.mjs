@@ -508,6 +508,61 @@ const parts = {
     ok(`moves keep the time they took: ${log.map(m => m.ms)}`, log[1].ms === undefined && log[2].ms >= 1000 && log[2].ms < 4000 && Math.abs(log[2].left - (303000 - log[2].ms)) < 50 && log[3].ms >= 200)
     ok(`no errors ${p.errors} ${q.errors}`, !p.errors.length && !q.errors.length)
   },
+  async safety() {
+    const p = await open(PHONE)
+    // The same draw every time.
+    await p.addInitScript(() => { let n = 7; Math.random = () => (n = n * 16807 % 2147483647) / 2147483647 }); await p.reload(); await says(p, 'Your move first')
+    ok('the drill isn\'t pushed on anyone without games', await p.isHidden('#to-safe'))
+    // A game with a real slip in it: 5. Nxe5 loses a knight.
+    const pgn = '[White "Ann"]\n[Black "Bob"]\n[Result "0-1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. d3 d6 6. Bg5 h6 7. Bh4 g5 8. Bg3 Bg4 9. Nxg5 Bxd1 10. h3 hxg5 11. Rxd1 Qe7 12. Nc3 O-O-O 0-1'
+    await p.click('#bring summary'); await p.fill('#name', 'Ann'); await p.fill('#pgn', pgn); await p.click('#ask-text [type=submit]')
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('chess-coach-games') || '{}').games?.[0]?.bad, null, {timeout: 20000})
+    await p.click('#to-puzzles'); await says(p, 'Find'); await p.click('#to-safe')
+    const score = () => p.evaluate(() => JSON.parse(localStorage.getItem('chess-coach-puzzles')).safe)
+    // The page keeps the answer to itself, so the test asks its own copy of the engine.
+    const {coach} = await import('./lib.mjs'), ask = await coach(), kinds = {}
+    let own = 0
+    for (let i = 0; i < 14; i++) {
+      await says(p, 'about to play')
+      const fen = await p.evaluate(() => {
+        const on = [...document.querySelectorAll('#board [data-s]')].map(b => [b.dataset.s, b.getAttribute('aria-label')])
+        return on.map(([s, l]) => [s, l.split(', ')[1]])
+      })
+      const at = Object.fromEntries(fen), CODE = {pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k'}, text = await p.innerText('#say'), white = text.includes('are White')
+      const rows = [8, 7, 6, 5, 4, 3, 2, 1].map(r => [...'abcdefgh'].map(f => { const [c, k] = at[f + r].split(' '); return !k ? '1' : c === 'white' ? CODE[k].toUpperCase() : CODE[k] }).join('')).join('/')
+      const pos = `${rows} ${white ? 'w' : 'b'} - - 0 1`, san = text.match(/play (\S+)\./)[1], m = ask('view', pos).moves.find(m => m.san.replace(/[+#]/, '') === san.replace(/[+#]/, ''))
+      if (/against Bob/.test(await p.innerText('#key').catch(() => ''))) own++
+      if (!m) { ok(`the move shown is one that can be played: ${san} in ${pos}`, false); break }
+      const v = ask('safe', pos, m.squares), kind = v.falls.length ? 'loses' : 'safe'
+      kinds[kind] = (kinds[kind] || 0) + 1
+      if (i === 0 && process.env.SHOT) await p.screenshot({path: process.env.SHOT})
+      const wrong = i === 2
+      // A piece that lands in danger can be tapped where it stands now.
+      if (kind === 'safe' ? wrong : !wrong) await p.click(`[data-s=${kind === 'safe' ? m.squares.slice(0, 2) : v.falls[0] === m.squares.slice(2) && i % 2 ? m.squares.slice(0, 2) : v.falls[0]}]`); else await p.click('#safe')
+      await says(p, wrong ? 'will come back' : 'Right!'); await p.waitForFunction(() => !document.getElementById('next').offsetParent === false && document.getElementById('head').innerText && document.getElementById('say').innerText !== 'Watch.')
+      if (kind === 'loses' && process.env.SHOT) await p.screenshot({path: process.env.SHOT.replace('.png', '2.png')})
+      const s = await score()
+      if (s.n !== i + 1 || s.right !== i + 1 - (i > 1)) { ok(`answer ${i + 1} is judged as the engine sees it: ${pos} ${san}`, false); break }
+      if (i < 13) await p.click('#next')
+    }
+    const s = await score()
+    ok(`answers are judged right, and there are both kinds: ${JSON.stringify(kinds)}`, s.n === 14 && s.right === 13 && kinds.safe > 1 && kinds.loses > 1)
+    ok(`${own} come from your own game`, own >= 3)
+    ok('a wrong one came back, and is done with', !s.back.length)
+    ok('it keeps score', /13 of 14 right, the last 11 in a row/.test(await p.innerText('#tally')))
+    ok('it fits a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await p.reload(); await says(p, 'about to play')
+    ok('it carries on after a reload', (await score()).n === 14)
+    await p.click('#to-play'); await says(p, 'Your move first')
+    ok('and the game is still there', await p.isHidden('#answer') && await p.isVisible('#hint'))
+    ok(`no errors ${p.errors}`, !p.errors.length)
+    // Without games it takes positions from openings.
+    const q = await open()
+    await q.click('#to-puzzles'); await says(q, 'Find'); await q.selectOption('#theme', 'safe'); await says(q, 'about to play')
+    await q.focus('#safe'); await q.keyboard.press('Enter'); await says(q, 'Right!|will come back'); await q.waitForFunction(() => document.activeElement.id === 'next')
+    await q.keyboard.press('Enter'); await says(q, 'about to play')
+    ok('it works without games, and by keyboard', !q.errors.length)
+  },
   async themes() {
     const p = await open()
     await p.click('#to-puzzles'); await says(p, 'Find')

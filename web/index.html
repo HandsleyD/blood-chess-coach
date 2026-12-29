@@ -166,7 +166,7 @@ aside{display:grid;gap:16px;align-content:start}
     <button id="new">New game</button>
   </form>
   <form id="pick" hidden>
-    <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="mate3">Checkmate in 3</option><option value="win">Win material</option><option value="mine">My mistakes</option></select></label>
+    <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="mate3">Checkmate in 3</option><option value="win">Win material</option><option value="mine">My mistakes</option><option value="safe">Is it safe?</option></select></label>
   </form>
 </header>
 <div class="frame"><div id="clock" hidden><div role="timer" aria-label="Your time"><span>You</span><b></b></div><div role="timer" aria-label="Computer's time"><span>Computer</span><b></b></div></div><p id="clock-says" class="sr" role="status"></p><div id="wrap">
@@ -187,6 +187,7 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="keep">Play on</button>
       <button id="better">Show a better move</button>
     </div>
+    <div class="row" id="answer" hidden><button class="main" id="safe">It's safe</button></div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button class="main" id="onward">Play a game</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
     <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button id="timing">Play with a clock</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
@@ -200,7 +201,7 @@ aside{display:grid;gap:16px;align-content:start}
     <div id="time-part" hidden><h2>Where your time went</h2><div id="spent" aria-hidden="true"><div id="bars"></div><span id="most"></span><b id="here-too"></b></div><p id="time-says"></p><div id="thinks"></div></div>
     <div id="key-moments"><h2>Key moments</h2><div id="moments"></div></div>
   </section>
-  <section id="progress" hidden><h2 id="tally"></h2><p id="idea"></p><div id="habit" hidden><p id="streak"></p><ol id="week" aria-label="The last seven days"></ol></div><ol id="dots"></ol><div id="course"></div><div id="common" hidden><h2>What your mistakes have in common</h2><div id="habits"></div></div></section>
+  <section id="progress" hidden><h2 id="tally"></h2><p id="idea"></p><button type="button" id="to-safe" hidden>Is it safe? Practise not losing pieces</button><div id="habit" hidden><p id="streak"></p><ol id="week" aria-label="The last seven days"></ol></div><ol id="dots"></ol><div id="course"></div><div id="common" hidden><h2>What your mistakes have in common</h2><div id="habits"></div></div></section>
   <section id="record"><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
   <details id="bring" class="extra"><summary>Learn from your own games</summary>
     <p>The coach goes through games you played elsewhere, and turns your worst mistakes into practice.</p>
@@ -234,7 +235,7 @@ aside{display:grid;gap:16px;align-content:start}
   <section id="here-part"><h3>Mistakes against the computer</h3><p id="here-says"></p><div id="here-plot"></div></section>
   <section id="away-part"><h3>Mistakes in games from elsewhere</h3><p id="away-says"></p><div id="away-plot"></div></section>
   <section><h3>How you use your time</h3><p id="habit-says"></p><dl id="kinds"></dl><p id="habit-more"></p></section>
-  <section id="slips-part"><h3>What you slip on most</h3><p id="slips-says"></p><div id="slips"></div><button type="button" id="slips-go">Practise my mistakes</button></section>
+  <section id="slips-part"><h3>What you slip on most</h3><p id="slips-says"></p><div id="slips"></div><div class="row"><button type="button" id="slips-go">Practise my mistakes</button><button type="button" id="safe-go">Is it safe? Practise not losing pieces</button></div></section>
   <section><h3>Daily practice</h3><p id="weeks-says"></p><div id="weeks" role="img"></div><p id="weeks-from" aria-hidden="true"></p></section>
   <details class="extra" id="stats-list"><summary>All games as a list</summary><table><caption>The latest first</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th><th scope="col">Result</th><th scope="col">Mistakes</th></tr></thead><tbody id="stats-rows"></tbody></table></details>
 </dialog>
@@ -246,6 +247,7 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="level.js"></script>
 <script src="stats.js"></script>
 <script src="clock.js"></script>
+<script src="safety.js"></script>
 <script src="themes.js"></script>
 <script src="import.js"></script>
 <script src="backup.js"></script>
@@ -373,8 +375,9 @@ let puzzle = null, kept = null
 // Endgame lessons work the same way: `done.tab` is then 'end', and `done.last` names the lesson.
 // Daily practice is a third kind, with 'day' as its tab. `done.day` is the set in use: {date, ids, won}. `done.days`
 // has the dates that were finished, and `done.back` the puzzles that needed help and should return on another day.
-let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}, past: [], clock: ''}
+let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}, past: [], clock: '', safe: {...SAFETY.NEW}}
 const ending = () => puzzle?.theme === 'end'
+const guarding = () => puzzle?.theme === 'safe'
 const daily = () => !!puzzle && done.tab === 'day'
 
 // Looking back over a game: `at` counts the moves played on the board, `points` holds the player's score
@@ -555,6 +558,9 @@ const slide = (piece, from, to) => {
     .finished.then(() => piece.classList.remove('slide'), () => {})
 }
 
+/** Whether a square holds one of the player's pieces, other than the king. */
+const mine_at = (on, s) => !!on[s] && on[s] < 'a' === (g.side === 'w') && !/k/i.test(on[s])
+
 const draw = () => {
   const on = pieces(now()), last = g.log[(review ? review.at : g.log.length) - 1]?.squares || ''
   const goes = chosen ? view.moves.filter(m => m.squares.startsWith(chosen)).map(m => m.squares.slice(2, 4)) : []
@@ -565,7 +571,7 @@ const draw = () => {
   const same_way = shown.flip === g.flip, slides = same_way ? slid(shown.on, on) : {}
   cells.forEach((b, i) => {
     const c = i % 8, r = i >> 3, f = g.flip ? 7 - c : c, n = g.flip ? r + 1 : 8 - r, s = 'abcdefgh'[f] + n, p = on[s] || ''
-    const go = goes.includes(s), can = free && view.moves.some(m => m.squares.startsWith(s))
+    const go = goes.includes(s), can = free && (guarding() ? mine_at(on, s) : view.moves.some(m => m.squares.startsWith(s)))
     const cls = ['sq', (f + n) % 2 ? 'd' : '', last.slice(0, 2) === s || last.slice(2, 4) === s ? 'last' : '', chosen === s ? 'sel' : '',
       king === s ? 'check' : '', go ? 'go' : '', p ? 'full' : '', can ? 'mv' : '', drag?.live && drag.from === s ? 'drag' : ''].filter(Boolean).join(' ')
     const label = `${s}, ${p ? (p < 'a' ? 'white ' : 'black ') + NAMES[p.toLowerCase()] : 'empty'}${go ? ', can move here' : ''}${king === s ? ', in check' : ''}`
@@ -586,16 +592,19 @@ const draw = () => {
   $('hint').disabled = !mine()
   $('undo').disabled = !g.fens.slice(0, -1).some(f => f.split(' ')[1] === g.side)
   $('undo').hidden = !!puzzle || !!review || timed()
-  $('hint').hidden = !!review || timed()
+  $('hint').hidden = !!review || timed() || guarding()
   $('review').hidden = !!puzzle || !!review || !g.log.length || quiet()
   $('review').disabled = busy || !!g.paused
   $('whole').hidden = !!puzzle || !!review || !g.whole
   draw_review()
-  $('solve').hidden = !puzzle || ending()
+  $('solve').hidden = !puzzle || ending() || guarding()
+  $('answer').hidden = !guarding() || puzzle.over || !puzzle.move
+  $('safe').disabled = !mine()
+  $('again').hidden = guarding()
   $('solve').disabled = !mine()
   $('solved').hidden = !puzzle?.over
   $('remove').hidden = puzzle?.theme !== 'mine'
-  $('next').textContent = ending() ? 'Next lesson' : 'Next puzzle'
+  $('next').textContent = ending() ? 'Next lesson' : guarding() ? 'Next position' : 'Next puzzle'
   $('next').hidden = daily() ? day_over() : puzzle?.theme === 'mine' && !due().some(m => m.id !== puzzle.id)
   $('onward').hidden = !daily() || !day_over()
   if (puzzle) progress()
@@ -1022,9 +1031,10 @@ const show_mine = () => {
 const colour = () => g.side === 'w' ? 'White' : 'Black'
 
 const progress = () => {
+  $('to-safe').hidden = guarding() || ending() || daily() || !mistakes.length && !games.length
   $('dots').hidden = ending(); $('course').hidden = !ending(); $('habit').hidden = !daily()
   if (daily()) show_habit()
-  const lean = done.day?.lean || [], habits = ending() ? [] : common(mistakes.filter(m => !learned(m))).slice(0, 4)
+  const lean = done.day?.lean || [], habits = ending() || guarding() ? [] : common(mistakes.filter(m => !learned(m))).slice(0, 4)
   $('idea').textContent = ending() ? '' : daily() ? lean.length ? `Today has extra practice on ${lean.map(t => THEMES[t][0].toLowerCase()).join(' and ')}, where you slip most.` : '' : THEMES[done.theme]?.[2] || ''
   $('common').hidden = !habits.length
   fill('habits', habits.map(({id, all, missed, allowed}) => `<button type="button" data-theme="${id}">${THEMES[id][0]}<small>In ${all} of ${count(mistakes.filter(m => !learned(m)).length, 'mistake')}. ${[missed && `You missed ${missed === 1 ? 'one' : missed}`, allowed && `${missed ? '' : 'You '}allowed ${allowed === 1 ? 'one' : allowed}`].filter(Boolean).join(' and ')}.</small></button>`).join(''))
@@ -1033,6 +1043,12 @@ const progress = () => {
     $('tally').textContent = `${all.filter(settled).length} of ${all.length} lessons done`
     fill('course', all.map(p => `<button type="button" data-id="${p.id}" class="${settled(p) ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''}>${p.name}${settled(p) ? '<span class="sr">, done</span>' : ''}<small>${p.about}</small></button>`).join(''))
     return
+  }
+  if (guarding()) {
+    const s = done.safe
+    $('tally').textContent = s.n ? `${s.right} of ${s.n} right${s.row > 2 ? `, the last ${s.row} in a row` : ''}` : 'None answered yet'
+    $('idea').textContent = SAFETY.habit(s) || 'The positions come from your own games when there are any. Those you get wrong come back.'
+    return fill('dots', '')
   }
   const all = listed(), won = all.filter(settled).length, known = all.filter(learned).length
   $('tally').textContent = daily() ? `${won} of ${all.length} done today` : puzzle.theme === 'mine' ? `${all.length - won} to practise now, ${won - known} later, ${known} learned` : `${won} of ${all.length} solved`
@@ -1045,6 +1061,7 @@ const progress = () => {
 const spot = () => ({end: 'last', day: 'today'})[done.tab] || 'at'
 /** Opens a puzzle by id, or the first unsolved one of the chosen kind. */
 const open_puzzle = async id => {
+  if (!done.tab && done.theme === 'safe') return open_trial()
   forget()
   review = null
   show_mine()
@@ -1109,6 +1126,104 @@ const advance = async squares => {
   tell('Keep going', `${g.side === 'w' ? 'Black' : 'White'} played ${g.log.at(-1).san}. What now?`)
   draw()
 }
+// "Is it safe?" shows a move the player is about to make, and asks what it would lose. The positions come from their own
+// games where there are any, else from openings. Blood finds what can be taken, and the coach has to agree with it.
+const any = all => all[Math.floor(Math.random() * all.length)], asked = new Set(), replays = new Map()
+let coming = null   // the next position, looked for while the player thinks about this one
+const played = async (id, x) => {
+  if (!replays.has(id)) { replays.set(id, await replay(x)); if (replays.size > 30) replays.delete(replays.keys().next().value) }
+  return replays.get(id)
+}
+/** A position and the move to ask about, or null if this one won't do. */
+const trial = async (fen, move, foe) => {
+  const s = await ask('safe', fen, move)
+  return !s || s.error || s.verdict === 'unclear' ? null : {fen, move, foe, falls: s.falls, why: s.why, text: s.text, taker: s.taker}
+}
+const find_trial = async () => {
+  const old = SAFETY.due(done.safe), again = old && old.fen !== puzzle?.fen && await trial(old.fen, old.move, '')
+  if (again) return again
+  const bad = Math.random() < .5, own = games.filter(x => x.bad && x.length > 16), lines = OPENINGS.flatMap(lines_of).filter(l => l.line.length > 7)
+  for (let i = 0; i < 60; i++) {
+    let fen, move = '', foe = ''
+    const luck = i < 40 ? Math.random() : 1
+    if (own.length && luck < .75) {
+      const x = any(own), {fens, log} = await played(x.id, x), at = log.map((_, n) => n).filter(n => n > 7 && fens[n].split(' ')[1] === x.side)
+      const slips = at.filter(n => x.bad.includes(n)), n = any(bad && slips.length ? slips : at.filter(n => !x.bad.includes(n)))
+      if (n === undefined) continue
+      fen = fens[n]; move = log[n].squares; foe = x.side === 'w' ? x.black : x.white
+    } else if (mistakes.length && luck < .9) {
+      const m = any(mistakes)
+      fen = m.fen; foe = m.foe || 'the computer'
+      move = bad ? (await ask('view', fen))?.moves?.find(x => x.san === m.san)?.squares : m.best
+      if (!move) continue
+    } else {
+      const l = any(lines), {fens, log} = await played(l.key, {moves: l.line.map(m => m[0])}), n = 5 + Math.floor(Math.random() * (log.length - 5))
+      if (!log[n]) continue
+      fen = fens[n]; move = log[n].squares
+    }
+    let x = await trial(fen, move, foe)
+    if (bad && !x?.falls.length) {
+      // The move that was played loses nothing, so look for one that does. Those that simply step into danger are the easiest to see.
+      const all = []
+      for (const m of (await ask('view', fen))?.moves || []) { const y = await trial(fen, m.squares, foe); if (y?.falls.length) all.push(y) }
+      const subtle = all.filter(y => y.why !== 'moved')
+      x = any(subtle.length && Math.random() < .7 ? subtle : all)
+    }
+    if (!x || !!x.falls.length !== bad || asked.has(x.fen + x.move)) continue
+    const v = await ask('view', x.fen)
+    if (/^O/.test(v.moves.find(m => m.squares === x.move)?.san || 'O')) continue
+    const text = ['judge', x.fen, x.move].join('\n')
+    let a = null
+    while (!(a = await think(text, true))) await new Promise(r => setTimeout(r, 150))   // others go first, as in `dig`
+    jobs.delete(text)
+    if (a.error || (bad ? !a.bad || !x.falls.includes(a.answer.slice(2, 4)) : !['best', 'good'].includes(a.rating))) continue
+    return x
+  }
+  return null
+}
+const open_trial = async () => {
+  forget()
+  const fens = [now()], t = ++turn
+  review = null; show_mine()
+  if (!puzzle) kept = g
+  g = {fens, log: [], side: g.side, level: g.level, flip: g.flip, paused: null, note: null, guide: null}
+  puzzle = {id: '', theme: 'safe', fen: '', line: [], over: false}
+  busy = true; chosen = hint = null; arrows = []; view = {moves: [], check: false, status: 'playing'}
+  tell('Is it safe?', 'Finding a position.'); draw()
+  const next = coming ||= find_trial(), x = await next, v = x && await ask('view', x.fen)
+  if (t !== turn) return   // it's kept for the next time
+  if (coming === next) coming = null
+  if (!x || !v || v.error) return trouble()
+  const {san} = v.moves.find(m => m.squares === x.move), side = x.fen.split(' ')[1]
+  asked.add(x.fen + x.move)
+  puzzle = {...puzzle, ...x, id: 'safe'}
+  g = {...g, fens: [x.fen], side, flip: side === 'b'}
+  view = {...v, moves: []}; arrows = [[x.move, '#ffe08a']]; focused = x.move.slice(0, 2); busy = false
+  tell('Is it safe?', `You are ${colour()}, about to play ${san}. Tap the piece you would lose, or say it's safe.`, x.foe ? `From your game against ${x.foe}.` : '')
+  save(); draw()
+  coming = find_trial()
+}
+/** The player's answer: the square of a piece that falls, or '' for a safe move. */
+const judge_trial = async s => {
+  const {move, falls, taker, text} = puzzle, to = move.slice(2, 4)
+  if (s && s !== to && !mine_at(pieces(now()), s)) return
+  const right = falls.length ? falls.includes(s === move.slice(0, 2) ? to : s) : !s, was = done.safe
+  turn++; busy = true; puzzle.over = true
+  done.safe = SAFETY.after(was, puzzle, right)
+  save()
+  if (!await step(move)) return
+  const title = right ? 'Right!' : falls.length ? s ? 'It\'s another piece' : 'Not safe' : 'It was safe'
+  if (taker) {
+    tell(title, 'Watch.'); draw()
+    const t = turn
+    await new Promise(r => setTimeout(r, 450))
+    if (t !== turn || !await step(taker)) return
+  }
+  busy = false
+  tell(title, text, right ? was.row > 1 ? `That's ${was.row + 1} in a row.` : '' : 'This one will come back.')
+  draw(); go_on()
+}
+
 // Endgame lessons. Blood works out the whole ending first, so every verdict here is exact.
 const begin_ending = async () => {
   const t = turn, a = await ask('table', puzzle.kind)
@@ -1252,9 +1367,13 @@ const train = id => {
   done.tab = ''; $('theme').value = done.theme = id === 'mate' ? 'mate1' : id
   open_puzzle(); show_mode(); to_board()
 }
+$('safe').onclick = () => { if (mine()) judge_trial('') }
+$('to-safe').onclick = () => train('safe')
+$('safe-go').onclick = () => { $('stats').close(); train('safe') }
 $('theme').onchange = () => { done.theme = $('theme').value; open_puzzle() }
 $('dots').onclick = $('course').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (id) { $('promo').hidden = true; open_puzzle(id); to_board() } }
 $('next').onclick = () => {
+  if (guarding()) { open_trial(); return to_board() }
   const all = listed(), i = all.findIndex(p => p.id === puzzle.id)
   const after = [...all.slice(i + 1), ...all.slice(0, i)]
   open_puzzle((after.find(p => !settled(p)) || after[0] || all[0]).id); to_board()
@@ -1315,6 +1434,7 @@ const attempt = (from, to) => {
 const pick = s => {
   focused = s
   if (!mine()) return
+  if (guarding()) return judge_trial(s)
   if (chosen && chosen !== s && attempt(chosen, s)) return
   chosen = chosen !== s && view.moves.some(m => m.squares.startsWith(s)) ? s : null
   draw()
@@ -1544,6 +1664,7 @@ const show_stats = () => {
   $('slips-says').textContent = `Ideas in the ${count(open_ones.length, 'mistake')} you haven't learned yet. Pick one for puzzles on it.`
   fill('slips', habits.map(({id, all}) => `<button type="button" data-theme="${id}"><span>${THEMES[id][0]}</span><span>${all}</span><i style="width:${100 * all / habits[0].all}%"></i></button>`).join(''))
   $('slips-go').hidden = !due().length
+  $('safe-go').hidden = !mistakes.some(m => m.ideas?.allowed.includes('free'))
   const today = new Date(), into = (today.getDay() + 6) % 7, cells = Array.from({length: 84}, (_, i) => 77 + into - i), lately = cells.filter(ago => ago >= 0 && done.days[DAILY.date(ago)]).length, longest = STATS.longest(done.days)
   $('weeks-says').textContent = practised ? `${row > 1 ? `${row} days in a row now. ` : ''}${longest > row ? `Your longest run is ${count(longest, 'day')}. ` : ''}You practised on ${count(lately, 'day')} in the last twelve weeks.` : 'Each day you finish your five positions fills a drop.'
   $('weeks').setAttribute('aria-label', `The last twelve weeks: ${count(lately, 'day')} of practice`)
@@ -1720,6 +1841,7 @@ $('file').onchange = async () => {
   for (const id of solved) done.won[id] = 1
   for (const id of lines) done.lines[id] = 1
   if (b.skill.games > done.skill.games) done.skill = b.skill
+  if (b.safe.n > done.safe.n) done.safe = b.safe
   const older = done.past.length
   done.past = STATS.merge(done.past, b.past)
   let more = 0
@@ -1768,6 +1890,7 @@ const start = kept => {
   for (const k of ['lines', 'days', 'back']) if (!done[k] || typeof done[k] !== 'object') done[k] = {}
   done.skill = LEVEL.read(done.skill)
   done.past = STATS.read(done.past)
+  done.safe = SAFETY.read(done.safe)
   if (!CLOCK.TIMES.includes(done.clock)) done.clock = ''
   if (!Array.isArray(done.day?.ids) || !done.day.won) done.day = null
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
