@@ -143,6 +143,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `node test/level.mjs` | The computer's 20 steps get stronger, and it settles on the player's level |
 | `node test/clock.mjs` | The chess clock, and that the computer never runs out of time |
 | `node test/stats.mjs` | The numbers on the progress page |
+| `node test/studied.mjs` | That the coach always has an answer, however long it studied the position first |
 | `node test/safety.mjs` | "Is it safe?": its score, and that its verdicts are right |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |

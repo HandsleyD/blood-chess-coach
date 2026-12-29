@@ -683,6 +683,17 @@ const parts = {
     ok('the backup fits a phone', await q.evaluate(() => { document.getElementById('backup').open = true; return document.documentElement.scrollWidth <= innerWidth }))
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
+  async studied() {
+    const p = await open(), fen = '5knr/pp1QnNpp/8/q2p4/B4P2/1p2P3/1r4PP/R2K3R w - - 0 1'
+    await p.evaluate(fen => localStorage.setItem('chess-coach-mistakes', JSON.stringify([{id: fen.split(' ').slice(0, 4).join(' '), fen, best: 'd7e8', san: 'Qd8+', rating: 'blunder', box: 0, due: 1}])), fen)
+    await p.reload(); await p.click('#to-puzzles'); await p.selectOption('#theme', 'mine'); await says(p, 'better move')
+    await p.waitForTimeout(1500)   // it studies the position meanwhile
+    await move(p, 'd7d8'); await says(p, 'Not Qd8')
+    ok('a missed checkmate in one is explained after a long think', /checkmate in one/.test(await p.innerText('#coach')))
+    await p.waitForTimeout(1000); await move(p, 'd7e8'); await says(p, 'Checkmate|Solved|Well|Right')
+    ok('and the checkmate is accepted', !/stopped working/.test(await p.innerText('#coach')))
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
   async puzzles() {
     const p = await open()
     await move(p, 'e2e4'); await says(p, 'Black played')

@@ -346,7 +346,10 @@ const wake = ${wake}
 let module, say
 onmessage = async ({data}) => {
   if (data.module) { module = data.module; return }
-  try { say ??= await wake(module, true); postMessage(say(data)) } catch (x) { say = null; postMessage({error: String(x)}) }
+  // Should it ever fail, it starts afresh and tries once more.
+  for (let again = true; ; again = false) {
+    try { say ??= await wake(module, true); return postMessage(say(data)) } catch (x) { say = null; if (!again) return postMessage({error: String(x)}) }
+  }
 }`], {type: 'text/javascript'})))
 const jobs = new Map()
 let current = null, ready = false

@@ -113,3 +113,15 @@ test "a line can be opened, and a trade is fair" {
     let trade = guarded("4k3/2p5/3n4/8/5B2/8/8/4K3 w - - 0 1", "Bxd6")?
     assert trade.verdict == "safe" && trade.text.contains("fair trade")
 }
+
+test "missing a checkmate in one is judged the same after studying the position" {
+    let pos = chess.parse_fen("5knr/pp1QnNpp/8/q2p4/B4P2/1p2P3/1r4PP/R2K3R w - - 0 1")?
+    let memory = engine.blank()
+    let known = engine.study(pos, 12_000, mut memory)
+    assert known.score > engine.MATE_ZONE && known.depth < DEPTH
+    let .Some(m) = chess.find_move(pos, "Qd8") else { fail NotFound {} }
+    let brain = engine.Brain.recall(memory)
+    let a = judge_with(mut brain, mut memory, pos, m, known)
+    assert a.rating == .Blunder
+    assert a.text.contains("You had checkmate in one move.")
+}

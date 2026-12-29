@@ -37,6 +37,7 @@ jobs:
       - run: node test/level.mjs
       - run: node test/stats.mjs
       - run: node test/safety.mjs
+      - run: node test/studied.mjs
       - run: node test/clock.mjs
       - run: node test/accuracy.mjs
       - run: node test/ui.mjs

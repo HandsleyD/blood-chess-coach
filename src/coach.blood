@@ -563,7 +563,7 @@ priv struct Weighed {
 priv fn compare(ideal: engine.Found, answer: engine.Found, m: chess.Move) -> Weighed {
     let mates = ideal.score > engine.MATE_ZONE
     // The answer may have been studied less deeply than the best move.
-    let depth = std.num.min(31, answer.depth + 1)
+    let depth = std.num.clamp(answer.depth + 1, 2, 31)
     let hoped = if mates { ideal.score } else { ideal.scores[depth] }
     let got = engine.before_move(answer.score)
     let hoped_before = ideal.scores[depth - 1]
@@ -587,7 +587,7 @@ pub fn judge(pos: chess.Pos, m: chess.Move) -> Advice {
 /// Judges a move in a position that may have been `studied` already, which saves finding the best move again.
 pub fn judge_with(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m: chess.Move, studied: engine.Found) -> Advice {
     let next = chess.apply(pos, m)
-    let ideal = if enough(studied, DEPTH) { studied } else { engine.deepen(mut brain, mut memory, pos, studied, DEPTH, MOST, BUDGET) }
+    let ideal = if enough(studied, DEPTH) { settled(studied) } else { engine.deepen(mut brain, mut memory, pos, studied, DEPTH, MOST, BUDGET) }
     if chess.legal_moves(next).is_empty() && chess.in_check(next, next.white) {
         return Advice { rating: .Best, loss: 0, text: "Checkmate! Well played.", before: ideal.score, after: engine.MATE, best: .Some(m) }
     }
@@ -699,6 +699,11 @@ pub fn best(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, studied:
 
 /// Whether a position has been studied to this depth, or to its end.
 priv fn enough(studied: engine.Found, depth: u64) -> bool { studied.depth >= depth || studied.score > engine.MATE_ZONE }
+
+/// Studying stops as soon as it finds a checkmate, however near. The other moves still deserve a proper look.
+priv fn settled(studied: engine.Found) -> engine.Found {
+    engine.Found { best: studied.best, score: studied.score, depth: std.num.max(studied.depth, DEPTH), scores: studied.scores }
+}
 
 /// A first hint names only the piece, so that the player can still find the move.
 pub fn nudge(pos: chess.Pos, m: chess.Move) -> str {
