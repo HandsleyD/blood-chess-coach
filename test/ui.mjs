@@ -372,9 +372,10 @@ const parts = {
     await set_up(p, mate, {...mine, level: '2'}); await move(p, 'e1e8'); await says(p, 'You win!')
     ok('a fixed level leaves it alone', !/That was level/.test(await p.innerText('#coach')))
     const q = await open({...PHONE, viewport: {width: 360, height: 740}})
-    ok('even level 20 fits a narrow phone on one row', await q.evaluate(() => {
+    ok('even level 20 fits a narrow phone on one row, with room to spare', await q.evaluate(async () => {
+      await document.fonts.ready
       document.getElementById('level').firstElementChild.textContent = 'My level (20)'
-      return document.documentElement.scrollWidth <= innerWidth && new Set([...document.querySelectorAll('#setup select, #setup button')].map(e => e.getBoundingClientRect().y)).size === 1
+      return document.documentElement.scrollWidth <= innerWidth && document.getElementById('new').getBoundingClientRect().right <= innerWidth - 26 && new Set([...document.querySelectorAll('#setup select, #setup button')].map(e => e.getBoundingClientRect().y)).size === 1
     }))
     ok(`no errors ${p.errors}`, !p.errors.length)
   },
