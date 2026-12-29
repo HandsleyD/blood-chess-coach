@@ -39,6 +39,7 @@ label{display:flex}
 #dots{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:10px 0 0;padding:0;max-height:244px;overflow:auto;position:relative}
 .extra form,.extra label{display:grid;gap:4px;justify-items:start}.extra form{gap:12px;margin:12px 0}.extra label{font-weight:600}
 .extra input,.extra textarea{font:400 16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--deep);border:1px solid #a87a70;border-radius:8px;min-height:44px;padding:9px 12px;width:min(100%,320px)}.extra textarea{width:100%;font:400 14px/1.5 var(--mono)}.extra label:has(textarea){width:100%}
+.extra .tick{display:flex;align-items:center;gap:8px;font-weight:400;min-height:44px}.extra .tick input{width:20px;height:20px;min-height:0;padding:0;accent-color:#ff4258}#synced:not(:empty){margin:12px 0;color:var(--ink)}#as{overflow-wrap:anywhere}#sign-in label,#renew label{width:100%}
 .extra input[aria-invalid=true]{border-color:#ff5f73;box-shadow:0 0 0 1px #ff5f73}
 #games,#habits{display:grid;gap:8px;margin:12px 0}#games button,#habits button{display:block;text-align:start;width:100%}#games small,#habits small{display:block;font:400 14px/1.4 Figtree,system-ui,sans-serif;margin-top:3px;color:var(--soft)}
 #got:not(:empty){margin:12px 0;color:var(--ink)}.extra summary{min-height:44px;padding:10px 0;font-weight:600;line-height:24px;color:var(--soft);cursor:pointer}.extra p{font-size:15px;color:var(--soft);max-width:60ch}.extra .row{margin:12px 0}
@@ -220,8 +221,29 @@ aside{display:grid;gap:16px;align-content:start}
     <div id="games"></div>
     <button type="button" id="clear" hidden>Clear this list</button>
   </details>
+  <details id="account" class="extra" hidden><summary>Keep your progress in an account</summary>
+    <div id="sign">
+      <p>Your progress is kept in this browser. With a free account it's safe if the browser forgets it, and it's the same on all your devices.</p>
+      <form id="sign-in">
+        <label for="email">Email<input type="email" id="email" name="email" required autocomplete="username" spellcheck="false" enterkeyhint="next"></label>
+        <label for="current-password">Password<input type="password" id="current-password" name="password" required minlength="8" autocomplete="current-password" enterkeyhint="done"></label>
+        <label class="tick"><input type="checkbox" id="reveal">Show password</label>
+        <button type="submit" id="enter">Sign in</button>
+        <div class="row"><button type="button" id="swap">Create an account</button><button type="button" id="forgot">Forgot password?</button></div>
+      </form>
+    </div>
+    <form id="renew" hidden>
+      <label for="new-password">Your new password<input type="password" id="new-password" name="new-password" required minlength="8" autocomplete="new-password" enterkeyhint="done"></label>
+      <button type="submit">Save the new password</button>
+    </form>
+    <div id="signed" hidden>
+      <p>Signed in as <b id="as"></b>. Your level, past games, puzzles, practice, mistakes and games from elsewhere are kept in your account. The game on the board stays on this device.</p>
+      <div class="row"><button type="button" id="sync">Save now</button><button type="button" id="sign-out">Sign out</button><button type="button" id="close-account">Delete account</button></div>
+    </div>
+    <p id="synced" role="status"></p>
+  </details>
   <details id="backup" class="extra"><summary>Back up your progress</summary>
-    <p>Your game, your level and past games, solved puzzles, practice days, openings and mistakes are kept in this browser only. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
+    <p>Your game, your level and past games, solved puzzles, practice days, openings and mistakes are kept in this browser. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
     <div class="row"><button type="button" id="write">Save a backup</button><button type="button" id="read">Load a backup</button><input type="file" id="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file" hidden></div>
     <p id="kept" role="status"></p>
   </details>
@@ -251,6 +273,7 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="themes.js"></script>
 <script src="import.js"></script>
 <script src="backup.js"></script>
+<script src="sync.js"></script>
 <script>
 {
 // Keeps the site on the device for use without a connection (see sw.js). Not from disk, nor inside another site's frame.
@@ -462,7 +485,7 @@ const WAITS = [1, 3], DAY = 864e5, KEEP = 200
 const learned = m => m.box > WAITS.length
 const is_due = m => !learned(m) && m.due <= Date.now()
 const due = () => mistakes.filter(is_due)
-const save_mistakes = () => { try { localStorage.setItem('chess-coach-mistakes', JSON.stringify(mistakes)) } catch {} }
+const save_mistakes = () => { try { localStorage.setItem('chess-coach-mistakes', JSON.stringify(mistakes)) } catch {}; sync_soon() }
 /** Remembers a bad move. Making the same one again (`anew`) starts it over. */
 const collect = (fen, san, a, anew, foe) => {
   const id = fen.split(' ').slice(0, 4).join(' '), old = mistakes.find(m => m.id === id)
@@ -503,6 +526,7 @@ const save = () => {
     localStorage.setItem('chess-coach', JSON.stringify(kept || g))
     localStorage.setItem('chess-coach-puzzles', JSON.stringify({...done, open: !!puzzle}))
   } catch {}
+  sync_soon()
 }
 const tell = (head, text = '', key = '') => {
   $('head').firstElementChild.textContent = head; $('say').textContent = text
@@ -1683,7 +1707,7 @@ $('slips-go').onclick = () => { $('stats').close(); $('practise').onclick() }
 // Games from elsewhere: see import.js for how they're fetched and read. They're checked one move at a time while the
 // player does something else. `found` is how many bad moves a game has, once that's known.
 let games = [], account = {site: 'lichess', name: ''}, unsure = null
-const save_games = () => { try { localStorage.setItem('chess-coach-games', JSON.stringify({...account, games})) } catch {} }
+const save_games = () => { try { localStorage.setItem('chess-coach-games', JSON.stringify({...account, games})) } catch {}; sync_soon() }
 /** The player's own game here, whatever is on the board. */
 const at_home = () => { let x = kept || g; if (x.whole?.foe) x = x.whole; return x.foe ? x.before : x }
 /** Plays a game's moves through the rules, as far as they are legal. */
@@ -1815,6 +1839,198 @@ $('games').onclick = async e => {
   $('board').scrollIntoView({block: 'nearest'}); $('leave').focus({preventScroll: true})
 }
 
+// The account: see sync.js. `member` is who's signed in. `common_ground` is what this browser and the account last agreed
+// on, which stays after signing out, so that nothing is mistaken for new when the same player comes back.
+const KEEPS = 'chess-coach-account', read_store = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+const write_store = (k, x) => { try { if (x) localStorage.setItem(k, JSON.stringify(x)); else localStorage.removeItem(k) } catch {} }
+const reachable = /^http/.test(location.protocol) && self === top
+let member = null, common_ground = null, timer = 0, syncing = null
+const by_id = all => Object.fromEntries(all.map(x => [x.id, x]))
+const DOC = {
+  progress: () => JSON.parse(JSON.stringify({won: done.won, lines: done.lines, days: done.days, back: done.back, past: done.past, skill: done.skill, safe: done.safe, day: done.day, mistakes: by_id(mistakes)})),
+  games: () => JSON.parse(JSON.stringify(by_id(games))),
+}
+/** Puts what came from the account in a list, keeping the objects that are there: some work in the background holds on to them. */
+const take_in = (old, all) => [...old.filter(x => all[x.id]).map(x => Object.assign(x, all[x.id])), ...Object.values(all).filter(x => !old.some(y => y.id === x.id))]
+const TAKE = {
+  progress: ({mistakes: all, ...rest}) => {
+    const open = puzzle?.theme === 'mine' && mistakes.find(m => m.id === puzzle.id)
+    done = {...done, ...rest}
+    mistakes = take_in(mistakes, all)
+    if (open && !mistakes.includes(open)) mistakes.push(open)
+    while (mistakes.length > KEEP) mistakes.splice(Math.max(0, mistakes.findIndex(learned)), 1)
+    if (daily() && !done.day) deal()
+    save(); save_mistakes(); name_slips()
+    show_mine(); show_level(); show_due()
+    if (puzzle) progress(); else show_guide()
+    if ($('stats').open) show_stats()
+  },
+  games: all => {
+    games = take_in(games, all).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 2 * IMPORT.MOST)
+    save_games(); show_games()
+    if (games.some(waiting)) dig()
+  },
+}
+const sync_says = text => { $('synced').textContent = text }
+/** A key that's still good. Tabs take turns, since each old key can only be traded for a new one once. */
+const key = async () => {
+  if (member.until - Date.now() > 60000) return member.access
+  const renew = async () => {
+    const now = read_store(KEEPS)
+    if (!now || now.id !== member?.id) throw Object.assign(Error('signed out'), {out: true})
+    if (now.until - Date.now() > 60000) { member = now; return }
+    // A key that's refused, not just out of reach, means signing in again.
+    const x = await SYNC.ask('/auth/v1/token?grant_type=refresh_token', {method: 'POST', body: {refresh_token: now.refresh}}).catch(e => { throw Object.assign(e, {out: !e.offline && e.status !== 429}) })
+    member = {...now, ...SYNC.session(x)}
+    write_store(KEEPS, member)
+  }
+  await (navigator.locks ? navigator.locks.request(KEEPS, renew) : renew())
+  return member.access
+}
+const sync_soon = () => { if (member) { clearTimeout(timer); timer = setTimeout(sync, 4000) } }
+/** Saves what changed here, and with `pull` also fetches what changed elsewhere. */
+const sync = async pull => {
+  clearTimeout(timer)
+  if (!member) return
+  if (syncing) { await syncing; return sync(pull) }
+  const {id} = member, here = () => member?.id === id
+  syncing = (async () => {
+    const kinds = Object.keys(DOC)
+    if (!pull && kinds.every(k => common_ground[k] && SYNC.flat(DOC[k]()) === SYNC.flat(common_ground[k].data))) return
+    const token = await key(), rest = (query, more) => SYNC.ask(`/rest/v1/progress?${query}`, {token, ...more})
+    const revs = Object.fromEntries((await rest('select=kind,rev')).map(x => [x.kind, x.rev]))
+    for (const kind of kinds) for (let tries = 0; here(); tries++) {
+      const old = common_ground[kind]
+      let {[kind]: rev} = revs, theirs = old?.data
+      if (tries || rev && rev !== old?.rev) [{rev, data: theirs}] = [...await rest(`select=rev,data&kind=eq.${kind}`), {}]
+      if (!here()) return
+      const mine = DOC[kind](), all = SYNC.merge[kind](old?.data, mine, rev ? theirs : undefined)
+      if (SYNC.flat(all) !== SYNC.flat(mine)) TAKE[kind](JSON.parse(JSON.stringify(all)))
+      const data = DOC[kind]()   // lists may have been cut to size
+      if (!rev || SYNC.flat(data) !== SYNC.flat(theirs)) {
+        const next = (rev || 0) + 1, body = {kind, data, rev: next, updated_at: new Date().toISOString()}, headers = {Prefer: 'return=representation'}
+        // Another device may save in between. Then nothing is written, and it starts over with what's there now.
+        let saved = []
+        try { saved = rev ? await rest(`kind=eq.${kind}&rev=eq.${rev}&select=rev`, {method: 'PATCH', body, headers}) : await rest('select=rev', {method: 'POST', body, headers}) }
+        catch (e) { if (e.status !== 409) throw e }
+        if (!saved.length) { if (tries > 5) throw Error('busy'); continue }
+        rev = next
+      }
+      if (!here()) return
+      common_ground[kind] = {rev, data}
+      write_store('chess-coach-synced', common_ground)
+      break
+    }
+  })()
+  try { await syncing; if (here()) sync_says(`Saved to your account at ${new Date().toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}.`) }
+  catch (e) {
+    if (!here()) return
+    if (e.status === 401) member.until = 0   // asks for a new key next time
+    if (e.out) { member = null; write_store(KEEPS, null); show_account(true); sync_says('You\'ve been signed out. Sign in again to go on saving to your account.') }
+    else sync_says(e.offline ? 'Your account can\'t be reached just now. Your progress is safe in this browser, and will be saved to it later.' : 'Saving to your account didn\'t work. Your progress is safe in this browser, and it will try again.')
+  } finally { syncing = null }
+}
+const show_account = lost => {
+  $('account').hidden = !reachable
+  $('sign').hidden = !!member; $('signed').hidden = !member
+  $('as').textContent = member?.email || ''
+  $('account').firstElementChild.textContent = member ? 'Your account' : lost ? 'Sign in again to save your progress' : 'Keep your progress in an account'
+}
+/** Signs in with what the server gave. Another player's progress in this browser isn't mixed with theirs. */
+const come_in = async session => {
+  if (!session.id) { const u = await SYNC.ask('/auth/v1/user', {token: session.access}); session = {...session, id: u.id, email: u.email} }
+  if (common_ground && common_ground.user !== session.id) {
+    if (!confirm('This browser holds the progress of another account. Replace it with yours?')) { sync_says('You weren\'t signed in, and nothing was changed.'); return false }
+    TAKE.progress({won: {}, lines: {}, days: {}, back: {}, past: [], skill: {...LEVEL.NEW}, safe: {...SAFETY.NEW}, day: null, mistakes: {}}); TAKE.games({})
+    common_ground = null
+  }
+  common_ground ||= {user: session.id}
+  member = session
+  write_store(KEEPS, member); write_store('chess-coach-synced', common_ground)
+  show_account(); sync_says('Signed in. Bringing your progress together.')
+  await sync(true)
+  return true
+}
+/** Runs when the page opens: goes on with the account, or follows a link from an email. */
+const arrive = async () => {
+  if (!reachable) return
+  member = read_store(KEEPS); common_ground = read_store('chess-coach-synced')
+  if (!member?.refresh || !common_ground) member = null
+  show_account()
+  const link = SYNC.link(location.hash)
+  if (!link) return sync(true)
+  history.replaceState(null, '', location.pathname + location.search)
+  $('account').open = true; $('account').scrollIntoView({block: 'start'})
+  if (link.error) return sync_says(link.error)
+  try {
+    if (await come_in(link.session) && link.type === 'recovery') { $('renew').hidden = false; $('new-password').focus({preventScroll: true}); sync_says('Now choose a new password.') }
+  } catch (e) { sync_says(SYNC.why(e)) }
+}
+let joining = false
+const swap = on => {
+  joining = on
+  const p = $('sign-in').password
+  p.autocomplete = on ? 'new-password' : 'current-password'; p.id = p.autocomplete === 'new-password' ? 'chosen-password' : 'current-password'; p.parentElement.htmlFor = p.id
+  $('enter').textContent = on ? 'Create account' : 'Sign in'; $('swap').textContent = on ? 'I have an account' : 'Create an account'; $('forgot').hidden = on
+}
+$('swap').onclick = () => { swap(!joining); sync_says(joining ? 'Choose a password of at least 8 characters.' : '') }
+$('reveal').onchange = e => { $('sign-in').password.type = e.target.checked ? 'text' : 'password' }
+const back_here = () => `redirect_to=${encodeURIComponent(location.origin + location.pathname)}`
+/** Runs something that talks to the server, with the buttons off meanwhile. */
+const busy_with = async (text, f) => {
+  const all = [...$('account').querySelectorAll('button')]
+  all.forEach(b => b.disabled = true); sync_says(text)
+  try { await f() } catch (e) { sync_says(SYNC.why(e)) } finally { all.forEach(b => b.disabled = false) }
+}
+$('sign-in').onsubmit = e => {
+  e.preventDefault()
+  const {email, password} = e.target, body = {email: email.value.trim(), password: password.value}
+  busy_with(joining ? 'Creating your account.' : 'Signing in.', async () => {
+    const x = await SYNC.ask(joining ? `/auth/v1/signup?${back_here()}` : '/auth/v1/token?grant_type=password', {method: 'POST', body})
+    password.value = ''; $('reveal').checked = false; password.type = 'password'
+    if (joining) swap(false)
+    const session = SYNC.session(x)
+    if (session) return void await come_in(session)
+    sync_says(`Nearly there: open the link in the email sent to ${body.email}. If you already had an account, no email comes, and you can just sign in.`)
+  })
+}
+$('forgot').onclick = () => {
+  const {email} = $('sign-in')
+  if (!email.reportValidity()) return
+  busy_with('Asking for a link.', async () => {
+    await SYNC.ask(`/auth/v1/recover?${back_here()}`, {method: 'POST', body: {email: email.value.trim()}})
+    sync_says('If there\'s an account with that email, a link to choose a new password is on its way.')
+  })
+}
+$('renew').onsubmit = e => {
+  e.preventDefault()
+  busy_with('Saving it.', async () => {
+    await SYNC.ask('/auth/v1/user', {method: 'PUT', token: await key(), body: {password: $('new-password').value}})
+    $('new-password').value = ''; $('renew').hidden = true
+    sync_says('Your new password is saved.')
+  })
+}
+$('sync').onclick = () => busy_with('Saving.', () => sync(true))
+$('sign-out').onclick = () => busy_with('Signing out.', async () => {
+  await sync()
+  const token = member?.access
+  member = null; write_store(KEEPS, null); $('renew').hidden = true; show_account()
+  sync_says('You\'re signed out. Your progress stays in this browser too.')
+  if (token) SYNC.ask('/auth/v1/logout?scope=local', {method: 'POST', token}).catch(() => {})
+})
+$('close-account').onclick = () => {
+  if (!confirm('Delete your account and all progress kept in it? What\'s in this browser stays.')) return
+  busy_with('Deleting your account.', async () => {
+    await SYNC.ask('/rest/v1/rpc/delete_account', {method: 'POST', token: await key(), body: {}})
+    member = common_ground = null; write_store(KEEPS, null); write_store('chess-coach-synced', null); show_account()
+    sync_says('Your account is deleted. Your progress is still in this browser.')
+  })
+}
+addEventListener('online', () => sync(true))
+document.addEventListener('visibilitychange', () => sync(!document.hidden))
+// Signing in or out in another tab counts here too.
+addEventListener('storage', e => { if (e.key === KEEPS && reachable) { member = read_store(KEEPS); common_ground = read_store('chess-coach-synced'); show_account() } })
+
 // Backups: see backup.js for what a file holds and how it's checked.
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 $('write').onclick = async () => {
@@ -1904,6 +2120,7 @@ const start = kept => {
   if (done.open) { open_puzzle(done[spot()]); show_mode() } else { show_due(); open() }
   if (games.some(waiting)) dig()   // the page was closed before they were all checked
   name_slips()
+  arrive()
 }
 hot?.snapshot?.(() => kept || g)
 if (hot?.ready) hot.ready(start); else start(hot?.data)

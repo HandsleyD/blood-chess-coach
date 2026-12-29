@@ -10,7 +10,7 @@
 Blood Chess is a free chess game for learning. It comments on every move you make. After a bad one it stops, explains the
 problem and offers to take the move back.
 
-**[Play it in your browser](https://handsleyd.github.io/blood-chess-coach/)**. There's nothing to install and no account, and it works offline.
+**[Play it in your browser](https://handsleyd.github.io/blood-chess-coach/)**. There's nothing to install, no account needed, and it works offline.
 
 <table>
 <tr>
@@ -38,7 +38,7 @@ problem and offers to take the move back.
 - **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
 - **Shows your progress.** Your level game by game, mistakes per 10 moves and whether they're getting fewer, your practice days, what you slip on most, and whether rushing costs you.
 - **Teaches 11 endgames** against perfect defence. Blood works out each ending completely, so the move counts are exact.
-- **Keeps your progress yours.** It stays in your browser, and you can save it to a file to back it up or move it to another device.
+- **Keeps your progress yours.** It stays in your browser. If you like, a free account keeps it safe and the same on all your devices, or you can save it to a file.
 
 ### Install it
 
@@ -123,6 +123,8 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `web/stats.js` | What the progress page is worked out from |
 | `web/safety.js` | The score in "Is it safe?" |
 | `web/import.js` | Fetching games from Lichess and Chess.com, and reading PGN |
+| `web/sync.js` | Accounts: talking to the database, and merging what several devices did |
+| `supabase/schema.sql` | The database, in which each player can only reach their own rows |
 | `web/backup.js` | Saving progress to a file, and checking files that come back |
 | `test.sh`, `test/` | All the tests, described below |
 
@@ -144,6 +146,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `node test/safety.mjs` | "Is it safe?": its score, and that its verdicts are right |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
+| `node test/sync.mjs` | Accounts, with two browsers and a stand-in for the server |
 | `node test/offline.mjs` | The site without a connection, and updating to a new version |
 | `node test/ui.mjs` | The page: moves, drags, keyboard, phone, layout, openings, endgames, review, practice, puzzles, backups and saved games |
 | `node test/speed.mjs` | How long the engine takes. Run it with nothing else running |

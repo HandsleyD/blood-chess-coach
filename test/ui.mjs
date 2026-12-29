@@ -102,8 +102,14 @@ const parts = {
     }))
     await says(p, 'Black played')
     await set_up(p, '4k3/p7/8/8/8/8/8/4K2R w K - 0 1')
+    // Watched from before the move: the slide is over in a sixth of a second.
+    const most = p.evaluate(async () => {
+      let n = 0
+      for (const end = performance.now() + 3000; performance.now() < end && n < 2; await new Promise(requestAnimationFrame)) n = Math.max(n, document.getElementById('board').getAnimations({subtree: true}).length)
+      return n
+    })
     await move(p, 'e1g1')
-    ok('king and rook both slide when castling', await sliding(p) === 2 && await has(p, 'f1'))
+    ok('king and rook both slide when castling', await most === 2 && await has(p, 'f1'))
     await set_up(p, '7k/P7/8/8/8/8/8/K7 w - - 0 1')
     await move(p, 'a7a8q'); await says(p, 'a8=Q')
     ok('a pawn can be promoted', await has(p, 'a8'))

@@ -1,0 +1,24 @@
+# Supabase pauses a free project after about a week in which little happens. This writes the time into one row every
+# other day. The key is the public one from web/sync.js, and all it can do here is set that time.
+name: Keep the database awake
+on:
+  schedule:
+    - cron: '43 4 */2 * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the time
+        run: |
+          url=$(sed -n "s/^  URL: '\([^']*\)'.*/\1/p" web/sync.js)
+          key=$(sed -n "s/.*KEY: '\([^']*\)'.*/\1/p" web/sync.js)
+          curl -sS --fail-with-body --retry 5 --retry-all-errors --retry-delay 20 -X POST "$url/rest/v1/rpc/ping" -H "apikey: $key" -H 'Content-Type: application/json' -d '{}'
+      # GitHub stops schedules in a repository where nothing was pushed for 60 days. Switching it on again starts that anew.
+      - name: Keep this schedule on
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keepalive.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -41,3 +41,4 @@ jobs:
       - run: node test/accuracy.mjs
       - run: node test/ui.mjs
       - run: node test/offline.mjs
+      - run: node test/sync.mjs
