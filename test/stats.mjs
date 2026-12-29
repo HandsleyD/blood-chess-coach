@@ -16,3 +16,12 @@ ok('a small change is not called one', STATS.trend(many(10, 10, 10, 9, 10, 10)).
 ok('it compares ten games with the ten before at most', STATS.trend(many(...Array(50).fill(1))).k === 10)
 const on = (...ago) => Object.fromEntries(ago.map(a => [DAILY.date(a), 1]))
 ok('the longest run is found', STATS.longest({}) === 0 && STATS.longest(on(3)) === 1 && STATS.longest(on(0, 1, 5, 6, 7, 8, 20)) === 4)
+// Habits with a clock.
+const h = (...h) => ({h, r: 0}), three = x => [x, x, x]
+ok('rushing shows when quick moves go wrong more often', STATS.habits(three(h(10, 3, 20, 2, 0, 0, 60))).rushing === true)
+ok('but not just because many moves are quick', STATS.habits(three(h(40, 4, 10, 1, 0, 0, 10))).rushing === false)
+ok('few games or few quick moves say nothing', STATS.habits([h(30, 9, 60, 1, 0, 0, 5)]).rushing === null && STATS.habits(three(h(2, 2, 30, 1, 0, 0, 5))).rushing === null)
+ok('time trouble shows', STATS.habits(three(h(10, 1, 20, 2, 10, 4, 0))).pressed && STATS.habits(three(h(10, 1, 20, 2, 10, 4, 0))).ran_short === 3)
+ok('losses with time unused are counted', (x => x.unused === 2 && x.lost === 3)(STATS.habits([h(1, 0, 9, 1, 0, 0, 51), h(1, 0, 9, 1, 0, 0, 80), h(1, 0, 9, 1, 0, 0, 50), {...h(1, 0, 9, 1, 0, 0, 90), r: 1}])))
+ok('no games, no trouble', STATS.habits([]).rushing === null)
+ok('a saved split is checked', STATS.read([{...game(1), h: [1, 0, 9, 1, 0, 0, 50]}])[0].h.length === 7 && !STATS.read([{...game(1), h: [1, 2, 9, 1, 0, 0, 50]}, {...game(1), h: '<b>'}, {...game(1), h: [1]}]).length)

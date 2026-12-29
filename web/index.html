@@ -145,6 +145,7 @@ aside{display:grid;gap:16px;align-content:start}
 #stats .reads{color:var(--ink);min-height:23px}
 #weeks{display:grid;grid-template:repeat(7,18px)/repeat(12,minmax(0,26px));grid-auto-flow:column;gap:4px;margin:12px 0 4px;justify-items:center}
 #weeks i{width:15px;height:18px;background:#38242a;clip-path:var(--drop)}#weeks .won{background:var(--blood)}#weeks .off{visibility:hidden}
+#kinds{display:grid;gap:12px;margin:12px 0}#kinds div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}#kinds dt{font-weight:600}#kinds dt small{font:400 14px/1.4 Figtree,system-ui,sans-serif;color:var(--soft)}#kinds dd{margin:0}#kinds i{grid-column:1/-1;height:8px;min-width:2px;border-radius:0 4px 4px 0;background:#ff4258}
 #slips{display:grid;gap:8px;margin:12px 0}#slips button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;text-align:start;justify-items:start}#slips i{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:#ff4258}
 #stats table{border-collapse:collapse;width:100%;font-size:15px}#stats caption{text-align:start;color:var(--soft);padding-bottom:6px}#stats th,#stats td{text-align:start;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#stats td:last-child,#stats th:last-child{text-align:end;padding-right:0}
 @media(min-width:560px){#tiles{grid-template-columns:repeat(3,1fr)}}
@@ -232,6 +233,7 @@ aside{display:grid;gap:16px;align-content:start}
   <section><h3>Your level</h3><p id="level-says"></p><div id="level-plot"></div></section>
   <section id="here-part"><h3>Mistakes against the computer</h3><p id="here-says"></p><div id="here-plot"></div></section>
   <section id="away-part"><h3>Mistakes in games from elsewhere</h3><p id="away-says"></p><div id="away-plot"></div></section>
+  <section><h3>How you use your time</h3><p id="habit-says"></p><dl id="kinds"></dl><p id="habit-more"></p></section>
   <section id="slips-part"><h3>What you slip on most</h3><p id="slips-says"></p><div id="slips"></div><button type="button" id="slips-go">Practise my mistakes</button></section>
   <section><h3>Daily practice</h3><p id="weeks-says"></p><div id="weeks" role="img"></div><p id="weeks-from" aria-hidden="true"></p></section>
   <details class="extra" id="stats-list"><summary>All games as a list</summary><table><caption>The latest first</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th><th scope="col">Result</th><th scope="col">Mistakes</th></tr></thead><tbody id="stats-rows"></tbody></table></details>
@@ -919,10 +921,14 @@ const draw_review = () => {
   $('slip').disabled = !slips.length
   $('retry').disabled = turn_back() < 0
 }
+/** The player's moves whose time is known, and the time they started with. */
+const my_times = () => {
+  const base = g.clock ? parseInt(g.clock.id) * 60000 : g.base
+  return [base ? g.log.map((m, i) => ({...m, i, slip: ['mistake', 'blunder'].includes(m.rating)})).filter(m => m.ms >= 0 && own(m.i)) : [], base]
+}
 /** Where the player's time went, under the graph and on the same scale: a bar for each of their moves. */
 const draw_times = x => {
-  const base = g.clock ? parseInt(g.clock.id) * 60000 : g.base, bad = m => ['mistake', 'blunder'].includes(m.rating)
-  const all = base ? g.log.map((m, i) => ({...m, i, slip: bad(m)})).filter(m => m.ms >= 0 && own(m.i)) : [], s = CLOCK.study(all, base)
+  const [all, base] = my_times(), s = CLOCK.study(all, base)
   $('time-part').hidden = !s
   if (!s) return
   const most = Math.max(1000, ...all.map(m => m.ms)), wide = 140 / g.log.length, moved = i => parseInt(number(i))
@@ -1463,7 +1469,8 @@ const note_game = result => {
   const n = Math.max(g.tried || 0, judged.length), b = Math.max(g.slips || 0, judged.filter(m => MARKS[m.rating]?.[0] === '?' && m.rating !== 'inaccuracy').length)
   if (result === null && n < 10) return
   g.noted = true
-  done.past = STATS.merge(done.past, [{t: Date.now(), r: result, n, b, l: g.level, ...g.fair && g.level === 'me' && {s: step_of()}, ...g.clock && {c: g.clock.id}}])
+  const h = g.clock && CLOCK.split(...my_times())
+  done.past = STATS.merge(done.past, [{t: Date.now(), r: result, n, b, l: g.level, ...g.fair && g.level === 'me' && {s: step_of()}, ...g.clock && {c: g.clock.id}, ...h && {h}}])
 }
 const HOW = {1: 'Won', .5: 'Drew', 0: 'Lost', null: 'Left undecided'}, STRENGTH = {1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Expert', me: 'My level'}
 const day_name = x => new Date(x).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})
@@ -1500,11 +1507,21 @@ const plot_slips = (part, all, name, note) => {
   const points = shown.map(x => ({v: 10 * x.b / x.n, says: `${x.says}: ${slips_in(x)}.`})), high = Math.max(2, Math.ceil(Math.max(...points.map(p => p.v))))
   plot(`${part}-plot`, {name, points, high, ticks: high > 4 ? [0, Math.ceil(high / 2), high] : Array.from({length: high + 1}, (_, i) => i)})
 }
+const show_habits = all => {
+  const s = STATS.habits(all), f = x => x.toFixed(1), kinds = [['Quick', s.quick, 'half your usual time or less'], ['Unhurried', s.calm, 'the rest'], ['Short of time', s.short, 'under a tenth of your time left']]
+  const top = Math.max(1, ...kinds.map(([, x]) => x.n >= 10 ? x.rate : 0))
+  $('habit-says').textContent = !all.length ? 'Play with a clock, or get your latest games from Lichess or Chess.com, and this shows whether rushing costs you.'
+    : !s.enough ? `From ${count(all.length, 'game')} with a clock. A few more, and you'll see your habits.`
+    : `From ${all.length} games with a clock. ${s.rushing ? `Rushing costs you: your quick moves go wrong ${f(s.quick.rate / Math.max(.1, s.calm.rate))} times as often as your unhurried ones.` : s.rushing === false ? 'Rushing isn\'t your problem: your quick moves don\'t go wrong much more often than your unhurried ones.' : ''}${s.pressed ? ' You slip more when you\'re short of time.' : ''}`
+  $('kinds').hidden = !all.length
+  fill('kinds', kinds.map(([name, x, what]) => `<div><dt>${name} <small>${what}</small></dt><dd>${x.n >= 10 ? `${f(x.rate)} in 10` : 'too few yet'}</dd>${x.n >= 10 ? `<i style="width:${100 * x.rate / top}%"></i>` : ''}</div>`).join(''))
+  $('habit-more').textContent = all.length ? ['The bars are mistakes in every 10 moves.', `You ran short of time in ${s.ran_short} of ${count(all.length, 'game')}.`, s.unused ? `In ${s.unused} of the ${s.lost} you lost, you had more than half your time left.` : ''].filter(Boolean).join(' ') : ''
+}
 const show_stats = () => {
   const past = done.past, away = games.filter(x => x.found !== undefined && x.length > 1).map(x => {
     const won = {'1-0': 'w', '0-1': 'b'}[x.result], r = won ? +(won === x.side) : x.result === '1/2-1/2' ? .5 : null, foe = x.side === 'w' ? x.black : x.white
     const n = x.side === (x.start.split(' ')[1] || 'w') ? Math.ceil(x.length / 2) : x.length >> 1
-    return {t: x.date ? +new Date(`${x.date}T${/^\d\d:\d\d:\d\d$/.test(x.time) ? x.time : '12:00:00'}Z`) || 0 : 0, r, n, b: Math.min(x.found, n), who: `Against ${foe}`, says: `${x.date ? `${day_name(`${x.date}T12:00`)}, ` : ''}${HOW[r].toLowerCase()} against ${foe}`}
+    return {t: x.date ? +new Date(`${x.date}T${/^\d\d:\d\d:\d\d$/.test(x.time) ? x.time : '12:00:00'}Z`) || 0 : 0, r, n, b: Math.min(x.found, n), who: `Against ${foe}`, h: x.clocks && x.bad && CLOCK.split(CLOCK.spent(x.clocks, x.control).map((m, i) => m && {...m, i, slip: x.bad.includes(i)}).filter((m, i) => m && i < x.length && i % 2 === +(x.side !== (x.start.split(' ')[1] || 'w'))), parseInt(x.control) * 1000), says: `${x.date ? `${day_name(`${x.date}T12:00`)}, ` : ''}${HOW[r].toLowerCase()} against ${foe}`}
   }).sort((a, b) => a.t - b.t)
   const here = past.map(x => ({...x, who: (x.s ? `Level ${x.s}` : STRENGTH[x.l]) + (x.c ? `, ${CLOCK.name(x.c)}` : ''), says: `${day_name(x.t)}, ${HOW[x.r].toLowerCase()} ${x.s ? `at level ${x.s}` : `on ${STRENGTH[x.l]}`}`}))
   const won = r => past.filter(x => x.r === r).length, over = past.filter(x => x.r !== null).length, known = mistakes.filter(learned).length, row = DAILY.streak(done.days)
@@ -1521,6 +1538,7 @@ const show_stats = () => {
   else $('level-plot').innerHTML = ''
   plot_slips('here', here, 'Mistakes against the computer', ' Moves you took back count too.')
   plot_slips('away', away, 'Mistakes in games from elsewhere', '')
+  show_habits([...here, ...away].filter(x => x.h))
   const open_ones = mistakes.filter(m => !learned(m)), habits = common(open_ones).slice(0, 5)
   $('slips-part').hidden = !habits.length
   $('slips-says').textContent = `Ideas in the ${count(open_ones.length, 'mistake')} you haven't learned yet. Pick one for puzzles on it.`
@@ -1564,14 +1582,16 @@ const replay = async x => {
   return {fens, log}
 }
 let digging = false
+/** Whether a game still has to be checked. */
+const waiting = x => x.found === undefined || !!x.clocks && !x.bad
 const dig = async () => {
   if (digging) return
   digging = true
   let kept_back = 0
   const before = mistakes.length
-  for (let x; x = games.find(x => x.found === undefined);) {
-    const {fens, log} = await replay(x), slips = []
-    let bad = 0
+  for (let x; x = games.find(waiting);) {
+    // A game that only got its clock times later is gone through again, but its mistakes have been collected before.
+    const {fens, log} = await replay(x), slips = [], again = x.found !== undefined, bad = []
     for (const [i, m] of log.entries()) {
       if (fens[i].split(' ')[1] !== x.side) continue
       const text = ['judge', fens[i], m.squares].join('\n')
@@ -1580,14 +1600,14 @@ const dig = async () => {
       while (!(a = await think(text, true))) await new Promise(r => setTimeout(r, 150))
       jobs.delete(text)
       if (a.error || !a.bad) continue
-      bad++
+      bad.push(i)
       const cost = chance(a.before) - chance(a.after)
       if (cost >= 8) slips.push({fen: fens[i], san: m.san, a, cost})   // in a decided game, little is learned
     }
-    for (const {fen, san, a} of slips.sort((a, b) => b.cost - a.cost).slice(0, 3)) {
+    if (!again) for (const {fen, san, a} of slips.sort((a, b) => b.cost - a.cost).slice(0, 3)) {
       if (mistakes.length < KEEP) collect(fen, san, a, false, x.side === 'w' ? x.black : x.white); else kept_back++
     }
-    x.found = bad; x.length = log.length
+    x.found = bad.length; x.length = log.length; x.bad = bad
     save_games(); show_games()
   }
   digging = false
@@ -1599,7 +1619,7 @@ const dig = async () => {
 const safe = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const show_games = () => {
   if ($('stats').open) show_stats()
-  const left = games.filter(x => x.found === undefined).length
+  const left = games.filter(waiting).length
   if (left) $('got').textContent = `Checked ${games.length - left} of ${count(games.length, 'game')}. You can play on meanwhile.`
   $('clear').hidden = !games.length || !!left
   fill('games', games.map((x, i) => {
@@ -1614,7 +1634,7 @@ const add_games = all => {
   for (const x of all) { const y = x.clocks && games.find(y => y.id === x.id && !y.clocks); if (y) { y.clocks = x.clocks; y.control = x.control } }
   games = [...fresh, ...games].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 2 * IMPORT.MOST)
   save_games(); show_games()
-  if (!fresh.length) { if (!digging) $('got').textContent = all.length > 1 ? 'You already have these games.' : 'You already have this game.' }
+  if (!fresh.length && !games.some(waiting)) { if (!digging) $('got').textContent = all.length > 1 ? 'You already have these games.' : 'You already have this game.' }
   else dig()
   return fresh.length
 }
@@ -1759,7 +1779,7 @@ const start = kept => {
   $('theme').value = done.theme
   if (!$('theme').value) $('theme').value = done.theme = 'all'
   if (done.open) { open_puzzle(done[spot()]); show_mode() } else { show_due(); open() }
-  if (games.some(x => x.found === undefined)) dig()   // the page was closed before they were all checked
+  if (games.some(waiting)) dig()   // the page was closed before they were all checked
   name_slips()
 }
 hot?.snapshot?.(() => kept || g)

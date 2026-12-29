@@ -23,3 +23,4 @@ const late = CLOCK.study(game([60], [60], [60], [60], [40], [3, true], [2, true]
 ok('it finds where time got short, and doesn\'t call that rushing', late.short.i === 8 && late.short.slips === 2 && !late.hasty.length)
 ok('it sees that care was taken', CLOCK.study(game([5], [5], [20, true], [5], [15, true], [5]), 300000).careful)
 ok('a few moves say nothing', CLOCK.study(game([1], [1]), 300000) === null)
+ok('a game in short counts quick, unhurried and late moves, and the mistakes in each', CLOCK.split(game([10], [10], [2, true], [10], [60], [11], [12, true], [10]), 300000).join() === '1,1,7,1,0,0,58' && CLOCK.split(game([60], [60], [60], [60], [40], [3, true], [2, true]), 300000).join() === '0,0,4,0,3,2,5')

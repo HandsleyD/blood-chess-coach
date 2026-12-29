@@ -36,6 +36,14 @@ const CLOCK = {
       careful: slips.length > 1 && !slips.some(m => m.ms <= usual / 2) && middle(slips.map(m => m.ms)) >= usual, left: moves.at(-1).left,
     }
   },
+  /** One game in short, for finding habits over many: how many moves were quick (half the usual time or less), unhurried, and made
+      with under a tenth of the time left, each followed by how many of them were mistakes. Then the time left at the end, in percent. */
+  split: (moves, base) => {
+    const s = CLOCK.study(moves, base), out = [0, 0, 0, 0, 0, 0]
+    if (!s) return null
+    for (const m of moves) { const k = m.left < base * .1 ? 4 : m.ms <= s.usual / 2 ? 0 : 2; out[k]++; if (m.slip) out[k + 1]++ }
+    return [...out, Math.max(0, Math.min(999, Math.round(100 * s.left / base)))]
+  },
   /** Whether a side could still give checkmate: a lone king can't, nor with just one knight or bishop. */
   can_win: (fen, side) => {
     const own = fen.split(' ')[0].replace(side === 'w' ? /[^A-Z]/g : /[^a-z]/g, '').toLowerCase().replace('k', '')

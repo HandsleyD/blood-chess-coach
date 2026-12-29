@@ -479,6 +479,27 @@ const parts = {
     await p.waitForFunction(() => /Bh6/.test(document.getElementById('weight').textContent)); ok('the bars can be tapped', true)
     ok('it fits a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     if (process.env.SHOT) { await p.evaluate(() => document.getElementById('report').scrollIntoView()); await p.screenshot({path: process.env.SHOT}) }
+    // Habits over all games. A game that was checked before it had clock times is checked again, without collecting anew.
+    const known = () => p.evaluate(() => [JSON.parse(localStorage.getItem('chess-coach-mistakes')).length, JSON.parse(localStorage.getItem('chess-coach-games')).games[0].bad?.join()])
+    const had = await known()
+    await p.click('#to-stats')
+    ok('one game is too few for habits', /From 1 game with a clock\. A few more/.test(await p.innerText('#habit-says')) && /^Quick/.test(await p.innerText('#kinds'))); await p.click('#stats-close'); await p.click('#leave'); await says(p, 'Your move')
+    await p.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem('chess-coach-games')), {bad, clocks, control, ...x} = all.games[0]
+      const puzzles = JSON.parse(localStorage.getItem('chess-coach-puzzles')), t = Date.now() - 1e8
+      localStorage.setItem('chess-coach-games', JSON.stringify({...all, games: [x]})); localStorage.setItem('chess-coach-mistakes', '[]')
+      localStorage.setItem('chess-coach-puzzles', JSON.stringify({...puzzles, past: [1, 2, 3].map(i => ({t: t + i, r: 0, n: 40, b: 8, l: '2', c: '5+0', h: [15, 5, 20, 2, 5, 1, 70]}))}))
+      Storage.prototype.setItem = new Proxy(Storage.prototype.setItem, {apply: (f, me, a) => window.closing ? 0 : Reflect.apply(f, me, a)}); window.closing = true
+    })
+    await p.reload(); await says(p, 'Your move'); await p.click('#to-stats')
+    ok('habits are put in words', /From 3 games with a clock\. Rushing costs you: your quick moves go wrong 3\.3 times as often/.test(await p.innerText('#habit-says')) && /In 3 of the 3 you lost, you had more than half/.test(await p.innerText('#habit-more')))
+    await p.click('#stats-close')
+    if (!await p.evaluate(() => document.getElementById('bring').open)) await p.click('#bring summary')
+    await p.fill('#name', 'Ann'); await p.fill('#pgn', `[White "Ann"]\n[Black "Bob"]\n[Result "0-1"]\n[TimeControl "180+0"]\n\n${pgn} 0-1`); await p.click('#ask-text [type=submit]')
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('chess-coach-games')).games[0].bad, null, {timeout: 20000})
+    ok('an older game gets its clock times, and its mistakes stay as they are', had[0] === 1 && (await known()).join() === `0,${had[1]}`)
+    await p.click('#to-stats'); ok('and counts towards habits', /From 4 games/.test(await p.innerText('#habit-says')))
+    if (process.env.SHOT) { await p.evaluate(() => document.getElementById('habit-says').parentElement.scrollIntoView()); await p.screenshot({path: process.env.SHOT.replace('.png', '2.png')}) }
     // A game played here: each move's time is kept.
     const q = await open()
     await q.click('#timing'); await q.click('[data-time="5+3"]'); await move(q, 'e2e4'); await says(q, 'Black played'); await q.waitForTimeout(1100)
