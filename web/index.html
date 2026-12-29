@@ -86,7 +86,7 @@ aside{display:grid;gap:16px;align-content:start}
 #coach.bad{padding-top:40px}
 #drips{position:absolute;inset:0 0 auto;width:100%;height:34px;fill:var(--blood);border-radius:12px 12px 0 0}
 #coach button{background:#fff8f2;color:#190b0e;border-color:#a87a70}
-#coach button.main{background:var(--blood);color:#fff;border-color:var(--blood)}
+#coach button.main,#enter{background:var(--blood);color:#fff;border-color:var(--blood)}
 #guide{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font:700 14px/1.4 var(--mono)}
 #guide svg{width:22px;height:28px;flex:none}
 #book,#course{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 12px}
@@ -128,11 +128,13 @@ aside{display:grid;gap:16px;align-content:start}
 #clock .on{background:var(--light);border-color:var(--light)}#clock .on,#clock .on b{color:#190b0e}#clock .on.low{background:var(--blood);border-color:var(--blood)}#clock .on.low,#clock .on.low b{color:#fff}
 .frame.timed{max-width:min(100%,calc(100dvh - 364px))}@media(min-width:860px){.frame.timed{max-width:min(100%,calc(100dvh - 184px))}}
 #times{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#coach #times [aria-pressed=true]{background:#190b0e;color:#fff8f2}
+.tools{display:flex;gap:8px}#to-account:not(.in){border-color:var(--blood)}@media(max-width:480px){h1{font-size:23px;gap:7px}h1 svg{width:20px;height:25px}.tools{gap:6px}.tools button{padding:8px 11px}#to-stats svg{display:none}}
+#unsafe{color:var(--soft);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 16px}#unsafe[hidden]{display:none}
 #to-stats{gap:8px}#to-stats svg{width:16px;height:16px;flex:none;fill:var(--blood)}
-#stats{width:min(760px,100%);max-width:none;height:fit-content;max-height:min(100dvh,980px);padding:0 16px 24px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}
-#stats::backdrop{background:#0c0909d9;overflow:hidden;overscroll-behavior:contain}
-#stats header{position:sticky;top:0;z-index:2;flex-wrap:nowrap;margin:0 -16px 8px;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
-#stats header h2{font:400 26px/1.1 var(--tall);letter-spacing:.02em;color:var(--ink);margin:0}
+.sheet{width:min(760px,100%);max-width:none;height:fit-content;max-height:min(100dvh,980px);padding:0 16px 24px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}
+.sheet::backdrop{background:#0c0909d9;overflow:hidden;overscroll-behavior:contain}
+.sheet header{position:sticky;top:0;z-index:2;flex-wrap:nowrap;margin:0 -16px 8px;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.sheet header h2{font:400 26px/1.1 var(--tall);letter-spacing:.02em;color:var(--ink);margin:0}
 #stats section{margin-top:28px}#stats h3{font-size:18px;line-height:1.3;margin:0 0 4px}#stats p{font-size:15px;color:var(--soft);max-width:62ch}
 #tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:16px 0 0}
 #tiles div{background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:12px}#tiles dt{font-size:14px;color:var(--soft)}#tiles dd{margin:0;font-size:14px;color:var(--soft)}#tiles dd b{display:block;font-size:26px;line-height:1.25;color:var(--ink)}
@@ -150,7 +152,8 @@ aside{display:grid;gap:16px;align-content:start}
 #slips{display:grid;gap:8px;margin:12px 0}#slips button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;text-align:start;justify-items:start}#slips i{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:#ff4258}
 #stats table{border-collapse:collapse;width:100%;font-size:15px}#stats caption{text-align:start;color:var(--soft);padding-bottom:6px}#stats th,#stats td{text-align:start;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#stats td:last-child,#stats th:last-child{text-align:end;padding-right:0}
 @media(min-width:560px){#tiles{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:480px){#stats{height:100dvh;max-height:none;border:0;border-radius:0}}
+#account{width:min(480px,100%)}
+@media(max-width:480px){.sheet{height:100dvh;max-height:none;border:0;border-radius:0}}
 @media(max-width:480px){#setup{gap:5px}#setup select{padding:8px 22px 8px 8px;background-position:right 6px center}#setup button{padding:8px}}
 </style>
 </head>
@@ -159,7 +162,7 @@ aside{display:grid;gap:16px;align-content:start}
 <main>
 <header>
   <h1><svg viewBox="0 0 100 120" aria-hidden="true"><path fill="currentColor" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z"/><g fill="#0c0909"><circle cx="50" cy="56" r="11"/><path d="M36 67h28v5H36zM43 72h14q1 14 9 21H34q8-7 9-21zM31 94h38v7H31z"/></g></svg>Blood Chess</h1>
-  <button type="button" id="to-stats" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 9h3v6H1zM6.500 5h3v10h-3zM12 1h3v14h-3z"/></svg>Progress</button>
+  <div class="tools"><button type="button" id="to-stats" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 9h3v6H1zM6.500 5h3v10h-3zM12 1h3v14h-3z"/></svg>Progress</button><button type="button" id="to-account" aria-haspopup="dialog" hidden>Sign in</button></div>
   <div id="mode" role="group" aria-label="What to do"><button type="button" id="to-play" aria-pressed="true">Play</button><button type="button" id="to-day" aria-pressed="false">Daily</button><button type="button" id="to-puzzles" aria-pressed="false">Puzzles</button><button type="button" id="to-end" aria-pressed="false">Endgames</button></div>
   <form id="setup">
     <label><span class="sr">Your pieces</span><select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
@@ -190,7 +193,7 @@ aside{display:grid;gap:16px;align-content:start}
     </div>
     <div class="row" id="answer" hidden><button class="main" id="safe">It's safe</button></div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button class="main" id="onward">Play a game</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
-    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button id="timing">Play with a clock</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="keep-safe" hidden>Save my progress</button><button id="learn">Learn an opening</button><button id="timing">Play with a clock</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
     <div id="times" role="group" aria-label="Time for each side" hidden></div>
   </section>
@@ -221,14 +224,23 @@ aside{display:grid;gap:16px;align-content:start}
     <div id="games"></div>
     <button type="button" id="clear" hidden>Clear this list</button>
   </details>
-  <details id="account" class="extra" hidden><summary>Keep your progress in an account</summary>
+  <details id="backup" class="extra"><summary>Back up your progress</summary>
+    <p>Your game, your level and past games, solved puzzles, practice days, openings and mistakes are kept in this browser. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
+    <div class="row"><button type="button" id="write">Save a backup</button><button type="button" id="read">Load a backup</button><input type="file" id="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file" hidden></div>
+    <p id="kept" role="status"></p>
+  </details>
+</aside>
+</main>
+<dialog id="account" class="sheet" aria-labelledby="account-title">
+  <header><h2 id="account-title" tabindex="-1" autofocus>Keep your progress</h2><button type="button" id="account-close">Close</button></header>
+  <div class="extra">
     <div id="sign">
       <p>Your progress is kept in this browser. With a free account it's safe if the browser forgets it, and it's the same on all your devices.</p>
       <form id="sign-in">
         <label for="email">Email<input type="email" id="email" name="email" required autocomplete="username" spellcheck="false" enterkeyhint="next"></label>
         <label for="current-password">Password<input type="password" id="current-password" name="password" required minlength="8" autocomplete="current-password" enterkeyhint="done"></label>
         <label class="tick"><input type="checkbox" id="reveal">Show password</label>
-        <button type="submit" id="enter">Sign in</button>
+        <button type="submit" id="enter" class="main">Sign in</button>
         <div class="row"><button type="button" id="swap">Create an account</button><button type="button" id="forgot">Forgot password?</button></div>
       </form>
     </div>
@@ -241,16 +253,11 @@ aside{display:grid;gap:16px;align-content:start}
       <div class="row"><button type="button" id="sync">Save now</button><button type="button" id="sign-out">Sign out</button><button type="button" id="close-account">Delete account</button></div>
     </div>
     <p id="synced" role="status"></p>
-  </details>
-  <details id="backup" class="extra"><summary>Back up your progress</summary>
-    <p>Your game, your level and past games, solved puzzles, practice days, openings and mistakes are kept in this browser. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
-    <div class="row"><button type="button" id="write">Save a backup</button><button type="button" id="read">Load a backup</button><input type="file" id="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file" hidden></div>
-    <p id="kept" role="status"></p>
-  </details>
-</aside>
-</main>
-<dialog id="stats" aria-labelledby="stats-title">
+  </div>
+</dialog>
+<dialog id="stats" class="sheet" aria-labelledby="stats-title">
   <header><h2 id="stats-title" tabindex="-1" autofocus>Your progress</h2><button type="button" id="stats-close">Close</button></header>
+  <p id="unsafe" hidden>All this is only kept in this browser. <button type="button" id="unsafe-go">Sign in to keep it safe</button></p>
   <p id="stats-none">Nothing here yet. Play a game, solve a puzzle or do a day's practice, and it will show up.</p>
   <dl id="tiles"></dl>
   <section><h3>Your level</h3><p id="level-says"></p><div id="level-plot"></div></section>
@@ -406,6 +413,9 @@ const daily = () => !!puzzle && done.tab === 'day'
 // Looking back over a game: `at` counts the moves played on the board, `points` holds the player's score
 // after each. Null when not reviewing.
 let review = null
+// Who is signed in (see `sync`), and whether that's possible here.
+let member = null
+const reachable = /^http/.test(location.protocol) && self === top
 const now = () => review ? g.fens[review.at] : g.fens.at(-1)
 const mover = () => now().split(' ')[1]
 const mine = () => !busy && !review && !g.paused && !puzzle?.over && view.status === 'playing' && mover() === g.side
@@ -472,6 +482,7 @@ const show_guide = () => {
   $('practise').hidden = busy || !!puzzle || !!g.paused || choosing || !(fresh || review?.points || ['checkmate', 'stalemate', 'fifty', 'repetition', 'material', 'time'].includes(view.status)) || !due().length
   $('practise').textContent = `Practise my mistakes (${due().length})`
   $('recap').hidden = busy || !!puzzle || !!review || !!g.paused || view.status === 'playing' || view.status === 'error' || !g.log.length
+  $('keep-safe').hidden = !reachable || !!member || $('recap').hidden
   $('show').hidden = !(next && g.guide.quiet && !g.paused)
   $('stop').hidden = !(next && !g.paused)
   $('lesson').hidden = [...$('lesson').children].every(b => b.hidden)
@@ -661,7 +672,7 @@ const quiet = () => timed() && !review && view.status === 'playing'
 /** Whose time is running since when, or null while the clock stands still. */
 let run = null, beat = null, warned = 0
 /** Whose time should run now. It starts when both sides have moved, and stands still while the player is away. */
-const whose = () => quiet() && g.log.length >= 2 && !document.hidden && !$('stats').open ? mover() : null
+const whose = () => quiet() && g.log.length >= 2 && !document.hidden && !$('stats').open && !$('account').open ? mover() : null
 /** Charges the time since the last call, and shows the clock. */
 const settle = () => {
   const at = performance.now()
@@ -690,7 +701,7 @@ const show_clock = () => {
   if (now_at !== warned) { warned = now_at; $('clock-says').textContent = now_at && run ? `${now_at} seconds left` : '' }
 }
 document.addEventListener('visibilitychange', () => { settle(); if (g.clock && document.hidden) save() })
-$('stats').addEventListener('close', settle)
+for (const id of ['stats', 'account']) $(id).addEventListener('close', settle)
 $('timing').onclick = () => {
   choosing = 'time'
   fill('times', ['', ...CLOCK.TIMES].map(id => `<button type="button" data-time="${id}" aria-pressed="${id === (g.clock?.id || '')}">${id ? CLOCK.name(id) : 'No clock'}</button>`).join(''))
@@ -1700,7 +1711,8 @@ const show_stats = () => {
 }
 $('to-stats').onclick = () => { show_stats(); $('stats').showModal(); $('stats').scrollTop = 0 }
 $('stats-close').onclick = () => $('stats').close()
-$('stats').onclick = e => { if (e.target === $('stats')) { const r = $('stats').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('stats').close() } }
+// A press beside a sheet closes it.
+for (const d of [$('stats'), $('account')]) d.onclick = e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close() } }
 $('slips').onclick = e => { const id = e.target.closest('button')?.dataset.theme; if (id) { $('stats').close(); train(id) } }
 $('slips-go').onclick = () => { $('stats').close(); $('practise').onclick() }
 
@@ -1843,8 +1855,7 @@ $('games').onclick = async e => {
 // on, which stays after signing out, so that nothing is mistaken for new when the same player comes back.
 const KEEPS = 'chess-coach-account', read_store = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 const write_store = (k, x) => { try { if (x) localStorage.setItem(k, JSON.stringify(x)); else localStorage.removeItem(k) } catch {} }
-const reachable = /^http/.test(location.protocol) && self === top
-let member = null, common_ground = null, timer = 0, syncing = null
+let common_ground = null, timer = 0, syncing = null
 const by_id = all => Object.fromEntries(all.map(x => [x.id, x]))
 const DOC = {
   progress: () => JSON.parse(JSON.stringify({won: done.won, lines: done.lines, days: done.days, back: done.back, past: done.past, skill: done.skill, safe: done.safe, day: done.day, mistakes: by_id(mistakes)})),
@@ -1931,10 +1942,13 @@ const sync = async pull => {
   } finally { syncing = null }
 }
 const show_account = lost => {
-  $('account').hidden = !reachable
+  $('to-account').hidden = !reachable
   $('sign').hidden = !!member; $('signed').hidden = !member
   $('as').textContent = member?.email || ''
-  $('account').firstElementChild.textContent = member ? 'Your account' : lost ? 'Sign in again to save your progress' : 'Keep your progress in an account'
+  $('to-account').textContent = member ? 'Account' : 'Sign in'; $('to-account').classList.toggle('in', !!member)
+  $('account-title').textContent = member ? 'Your account' : lost ? 'Sign in again' : 'Keep your progress'
+  $('unsafe').hidden = !reachable || !!member
+  draw()
 }
 /** Signs in with what the server gave. Another player's progress in this browser isn't mixed with theirs. */
 const come_in = async session => {
@@ -1960,12 +1974,15 @@ const arrive = async () => {
   const link = SYNC.link(location.hash)
   if (!link) return sync(true)
   history.replaceState(null, '', location.pathname + location.search)
-  $('account').open = true; $('account').scrollIntoView({block: 'start'})
+  open_account()
   if (link.error) return sync_says(link.error)
   try {
     if (await come_in(link.session) && link.type === 'recovery') { $('renew').hidden = false; $('new-password').focus({preventScroll: true}); sync_says('Now choose a new password.') }
   } catch (e) { sync_says(SYNC.why(e)) }
 }
+const open_account = () => { $('stats').close(); if (!$('account').open) $('account').showModal(); $('account').scrollTop = 0 }
+$('to-account').onclick = $('keep-safe').onclick = $('unsafe-go').onclick = open_account
+$('account-close').onclick = () => $('account').close()
 let joining = false
 const swap = on => {
   joining = on

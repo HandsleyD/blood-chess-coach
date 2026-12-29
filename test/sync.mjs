@@ -69,17 +69,24 @@ const device = async (before = {}) => {
   return p
 }
 const said = (p, id, pattern) => p.waitForFunction(([id, x]) => new RegExp(x).test(document.getElementById(id).textContent), [id, pattern], {timeout: 12000}).catch(async () => { throw Error(`expected "${pattern}", #${id} says: ${await p.innerText(`#${id}`)}`) })
+const panel = async p => { if (!await p.evaluate(() => document.getElementById('account').open)) await p.click('#to-account') }
 const sign_in = async (p, email, password) => {
-  if (!await p.evaluate(() => document.getElementById('account').open)) await p.click('#account summary')
+  await panel(p)
   await p.fill('#email', email); await p.fill('#sign-in [name=password]', password); await p.click('#enter')
 }
 const store = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), k), solved = async p => Object.keys((await store(p, 'chess-coach-puzzles')).won).sort().join()
-const push = async p => { await p.click('#sync'); await said(p, 'synced', 'Saved to your account') }
+const push = async p => { await panel(p); await p.click('#sync'); await said(p, 'synced', 'Saved to your account'); await p.click('#account-close') }
 const FEN = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', bad = {id: FEN.split(' ').slice(0, 4).join(' '), fen: FEN, best: 'e2e4', san: 'g4', rating: 'blunder', box: 0, due: 1, ideas: {missed: [], allowed: ['mate']}}
 try {
   const p = await device({'chess-coach-puzzles': {won: {'mate1-1': 1}}, 'chess-coach-mistakes': [bad]})
-  ok('nothing is asked of the server without an account', !seen.rest && await p.isVisible('#account'))
-  await p.click('#account summary'); await p.click('#swap')
+  ok('nothing is asked of the server without an account', !seen.rest && await p.isVisible('#to-account'))
+  ok('signing in is offered at the top, on one row with room to spare', await p.evaluate(async () => {
+    await document.fonts.ready; document.body.style.width = '360px'
+    const all = [...document.querySelectorAll('h1, #to-stats, #to-account')].map(e => e.getBoundingClientRect()), fits = Math.max(...all.map(r => r.top)) < Math.min(...all.map(r => r.bottom)) && all[1].left - all[0].right >= 16
+    document.body.style.width = ''; return fits
+  }))
+  await p.click('#to-stats'); ok('the progress page says where it\'s kept', await p.isVisible('#unsafe')); await p.click('#unsafe-go')
+  ok('and leads to the account', await p.isVisible('#sign-in') && await p.isHidden('#stats')); await p.click('#swap')
   ok('a new account asks for a new password', await p.getAttribute('#sign-in [name=password]', 'autocomplete') === 'new-password' && await p.isHidden('#forgot'))
   await p.fill('#email', 'ann@example.com'); await p.fill('#sign-in [name=password]', 'short'); await p.click('#enter')
   ok('a short password isn\'t sent', !users.length)
@@ -89,10 +96,10 @@ try {
   await sign_in(p, 'ann@example.com', 'wrong pass'); await said(p, 'synced', 'don\'t belong together')
   await sign_in(p, 'ann@example.com', 'long enough'); await said(p, 'synced', 'Saved to your account')
   ok('progress from before goes to the account', rows.get('u0 progress').data.won['mate1-1'] === 1 && Object.keys(rows.get('u0 progress').data.mistakes).length === 1)
-  if (process.env.SHOT) { await p.evaluate(() => document.getElementById('account').scrollIntoView()); await p.screenshot({path: process.env.SHOT}) }
+  if (process.env.SHOT) { await p.screenshot({path: process.env.SHOT}) }
 
   const q = await device({'chess-coach-puzzles': {won: {'mate1-2': 1}}})
-  if (process.env.SHOT) { await q.click('#account summary'); await q.evaluate(() => document.getElementById('account').scrollIntoView()); await q.screenshot({path: process.env.SHOT.replace('.png', '2.png')}) }
+  if (process.env.SHOT) { await q.screenshot({path: process.env.SHOT.replace('.png', '3.png')}); await panel(q); await q.screenshot({path: process.env.SHOT.replace('.png', '2.png')}) }
   await sign_in(q, 'ann@example.com', 'long enough'); await said(q, 'synced', 'Saved to your account')
   ok('a second device gets it, and adds its own', await solved(q) === 'mate1-1,mate1-2' && (await store(q, 'chess-coach-mistakes')).length === 1)
   await push(p)
@@ -101,6 +108,7 @@ try {
   ok('nothing is written when nothing changed', seen.writes === quiet)
 
   // Removing a mistake on one device removes it on the other.
+  ok('signed in, it says so', await p.innerText('#to-account') === 'Account' && await p.isHidden('#unsafe'))
   await p.click('#to-puzzles'); await p.selectOption('#theme', 'mine'); await said(p, 'say', 'You played g4')
   await p.click('[data-s=e2]'); await p.click('[data-s=e4]'); await said(p, 'head', 'Right'); await p.click('#remove'); await push(p); await push(q)
   ok('what is removed on one is removed on the other', !(await store(q, 'chess-coach-mistakes')).length && !(await store(p, 'chess-coach-mistakes')).length)
@@ -114,13 +122,13 @@ try {
   ok('it saves by itself, and loses nothing when two devices save at once', seen.clash === 1 && Object.keys(rows.get('u0 progress').data.won).sort().join() === 'mate1-1,mate1-2,mate1-3,mate1-9')
 
   // Out of reach, then back with a key that ran out.
-  down = true; await q.click('#sync'); await said(q, 'synced', 'safe in this browser')
+  down = true; await panel(q); await q.click('#sync'); await said(q, 'synced', 'safe in this browser')
   down = false; await q.evaluate(() => { const x = JSON.parse(localStorage.getItem('chess-coach-account')); x.until = 0; localStorage.setItem('chess-coach-account', JSON.stringify(x)) })
   await q.reload(); await said(q, 'synced', 'Saved to your account')
   ok('a key that ran out is renewed', (await store(q, 'chess-coach-account')).until > Date.now())
   await q.evaluate(() => { const x = JSON.parse(localStorage.getItem('chess-coach-account')); x.until = 0; x.refresh = 'gone'; localStorage.setItem('chess-coach-account', JSON.stringify(x)) })
   await q.reload(); await said(q, 'synced', 'Sign in again')
-  ok('and says so where it\'s seen', /Sign in again/.test(await q.innerText('#account summary')))
+  ok('and says so where it\'s seen', await q.innerText('#to-account') === 'Sign in')
   ok('a key that\'s refused asks to sign in again, and keeps the progress', (await solved(q)).includes('mate1-3') && await store(q, 'chess-coach-account') === null)
 
   // A link from an email signs in, asks for a new password, and leaves the address clean.
@@ -132,7 +140,7 @@ try {
 
   // Another player on the same browser.
   confirm_first = false
-  await p.click('#sign-out'); await said(p, 'synced', 'signed out')
+  await panel(p); await p.click('#sign-out'); await said(p, 'synced', 'signed out')
   await p.click('#swap'); await p.fill('#email', 'bob@example.com'); await p.fill('#sign-in [name=password]', 'long enough')
   p.once('dialog', d => d.dismiss()); await p.click('#enter'); await said(p, 'synced', 'nothing was changed')
   ok('a different account doesn\'t take over unasked', (await solved(p)).includes('mate1-1') && !rows.has('u1 progress'))
@@ -140,6 +148,11 @@ try {
   ok('and when it does, nothing is mixed', await solved(p) === '' && !Object.keys(rows.get('u1 progress').data.won).length && Object.keys(rows.get('u0 progress').data.won).length === 4)
   p.once('dialog', d => d.accept()); await p.click('#close-account'); await said(p, 'synced', 'is deleted')
   ok('an account can be deleted', users.length === 1 && !rows.has('u1 progress') && await p.isVisible('#sign'))
+  await p.click('#account-close')
+  const over = await device({'chess-coach': {fens: ['7k/5Q2/6K1/8/8/8/8/8 w - - 0 1'], log: [], side: 'w', level: '1', flip: false}})
+  await over.click('[data-s=f7]'); await over.click('[data-s=g7]'); await said(over, 'head', 'You win')
+  ok('a finished game offers to save', await over.isVisible('#keep-safe') && await p.isHidden('#keep-safe'))
+  if (process.env.SHOT) await over.screenshot({path: process.env.SHOT.replace('.png', '4.png')})
   ok('it fits a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 } catch (e) { ok(`accounts: ${String(e.message).slice(0, 400)}`, false) }
 ok(`no errors ${errors}`, !errors.length)
