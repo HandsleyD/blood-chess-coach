@@ -379,6 +379,44 @@ const parts = {
     }))
     ok(`no errors ${p.errors}`, !p.errors.length)
   },
+  async stats() {
+    const p = await open(PHONE), text = id => p.innerText(`#${id}`), day = 864e5
+    await p.click('#to-stats')
+    ok('a new player sees that there is nothing yet', /Nothing here yet/.test(await text('stats')) && await p.locator('#here-part').isHidden())
+    await p.keyboard.press('Escape')
+    ok('Escape closes it, back on the button', !await p.evaluate(() => document.getElementById('stats').open) && await p.evaluate(() => document.activeElement.id) === 'to-stats')
+    // A real finished game goes into the history: a slip that's taken back, then the checkmate.
+    const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', NEAR = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4'
+    await set_up(p, START, {level: 'me', step: 6, fair: true, fens: [START, START.replace(' w ', ' b '), NEAR], log: [{squares: 'e2e4', san: 'e4', rating: 'good'}, {squares: 'e7e5', san: 'e5'}]})
+    await move(p, 'h5h7'); await says(p, 'take your move back'); await p.click('#retract'); await says(p, 'Your move again')
+    await move(p, 'h5f7'); await says(p, 'You win!')
+    const past = () => p.evaluate(() => { document.getElementById('to-stats').click(); return [...document.querySelectorAll('#stats-rows tr')].map(r => r.textContent) })
+    const rows = await past()
+    ok(`the game is in the list, with the slip that was taken back: ${rows}`, rows.length === 1 && /Level 6Won1 in 2$/.test(rows[0]))
+    ok('the level chart starts, up to the next game', /Your next game is at level (9|10)/.test(await text('level-plot')))
+    await p.click('#stats-close'); await p.click('#undo'); await says(p, 'Your move again'); await move(p, 'h5f7'); await says(p, 'You win!')
+    ok('winning it twice counts once', (await past()).length === 1)
+    // A longer history, and games from elsewhere.
+    const q = await open({...PHONE, viewport: {width: 340, height: 700}}), t = Date.now()
+    await q.evaluate(([t, day]) => {
+      const past = Array.from({length: 24}, (_, i) => ({t: t - (24 - i) * day, r: [1, 0, .5, null][i % 4], n: 30, b: i < 14 ? 6 : 1, l: i % 5 ? 'me' : '3', ...i % 5 && {s: 1 + i % 20}}))
+      const games = Array.from({length: 3}, (_, i) => ({id: `x${i}`, white: 'me', black: '<img src=x onerror=alert(1)>', side: 'w', result: '0-1', date: '2026-12-0' + (i + 1), time: '', start: '', moves: ['e4'], found: 3, length: 60}))
+      localStorage.setItem('chess-coach-puzzles', JSON.stringify({theme: 'all', won: {}, lines: {}, days: {}, back: {}, skill: {at: 7, games: 24}, past}))
+      localStorage.setItem('chess-coach-games', JSON.stringify({site: 'lichess', name: 'me', games})); Storage.prototype.setItem = () => {}
+    }, [t, day])
+    await q.reload(); await says(q, 'Your move first'); await q.click('#to-stats')
+    ok('the trend is put in words', /Getting better: 0.3 in every 10 moves over your last 10 games, and 2.0 in the 10 before/.test(await q.innerText('#here-says')))
+    ok('games are drawn', await q.locator('#here-plot b').count() === 24 && await q.locator('#away-plot b').count() === 3)
+    const reads = () => q.innerText('#here-plot .reads'), last = await reads()
+    await q.focus('#here-plot input'); await q.keyboard.press('ArrowLeft'); const second = await reads()
+    ok('the arrow keys step through the games', second !== last && await q.getAttribute('#here-plot input', 'aria-valuetext') === second)
+    const box = await q.locator('#here-plot .plot').boundingBox(); await q.touchscreen.tap(box.x + 3, box.y + 60)
+    ok('a tap picks a game', /6 mistakes in 30 moves/.test(await reads()) && await q.locator('#here-plot b.on').count() === 1)
+    await q.click('#stats-list summary')
+    ok('names from elsewhere are only text', await q.locator('#stats img').count() === 0 && await q.locator('#stats-rows tr').count() === 27)
+    ok('it fits a small phone', await q.evaluate(() => { const d = document.getElementById('stats'); return d.scrollWidth <= d.clientWidth && document.documentElement.scrollWidth <= innerWidth }))
+    ok(`no errors ${p.errors} ${q.errors}`, !p.errors.length && !q.errors.length)
+  },
   async themes() {
     const p = await open()
     await p.click('#to-puzzles'); await says(p, 'Find')
@@ -465,7 +503,7 @@ const parts = {
     await p.evaluate(() => {
       const fen = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2'
       localStorage.setItem('chess-coach-mistakes', JSON.stringify([{id: fen.split(' ').slice(0, 4).join(' '), fen, best: 'e2e4', san: 'g4', rating: 'blunder', box: 1, due: 5}]))
-      localStorage.setItem('chess-coach-puzzles', JSON.stringify({won: {'mate1-1': 1, 'win-2': 1}, lines: {italian: 1}, days: {'2026-01-05': 1}}))
+      localStorage.setItem('chess-coach-puzzles', JSON.stringify({won: {'mate1-1': 1, 'win-2': 1}, lines: {italian: 1}, days: {'2026-01-05': 1}, skill: {at: 9, games: 1}, past: [{t: 1767000000000, r: 1, n: 20, b: 2, l: 'me', s: 6}]}))
     })
     await p.reload(); await says(p, 'Carry on')
     await p.click('#backup summary')
@@ -480,13 +518,13 @@ const parts = {
     }
     const q = await open(PHONE)
     const all = await load(q, text)
-    ok(`another device gets all of it: ${all}`, /2 solved puzzles.*1 day of practice.*1 opening line.*1 mistake to practise.*your game/.test(all) && await has(q, 'e4') && await moves(q) === 1)
+    ok(`another device gets all of it: ${all}`, /1 past game.*2 solved puzzles.*1 day of practice.*1 opening line.*1 mistake to practise.*your game/.test(all) && await has(q, 'e4') && await moves(q) === 1)
     ok('loading it again adds nothing', /already here/.test(await load(q, text)))
     await q.reload(); await says(q, 'Carry on')
     await q.click('#to-puzzles'); await says(q, 'your move')
     ok('and it stays', /^2 of/.test(await q.innerText('#tally')))
     const evil = JSON.parse(text), fen = evil.mistakes[0].fen
-    evil.solved = ['mate1-3', '"><img src=x onerror=boom()>', '__proto__']; evil.lines = ['<b>']; evil.days = ['<b>', '2999-01-01', '2026-13-01', 5]; evil.game.moves = [['e2e5', '<b>']]
+    evil.solved = ['mate1-3', '"><img src=x onerror=boom()>', '__proto__']; evil.lines = ['<b>']; evil.past = [{t: 1767000000001, r: 1, n: 20, b: 2, l: '<b>'}]; evil.days = ['<b>', '2999-01-01', '2026-13-01', 5]; evil.game.moves = [['e2e5', '<b>']]
     evil.mistakes = [{...evil.mistakes[0], san: '<img src=x>'}, {...evil.mistakes[0], fen: fen.replace('pppp', '<b>p')}, {...evil.mistakes[0], fen: fen.replace(' w ', ' b '), best: 'a1a8'}, null]
     ok('a tampered file brings in only what is real', /^Added 1 solved puzzle or lesson\.$/.test(await load(q, JSON.stringify(evil))) && await q.locator('main img').count() === 0)
     ok('other files are turned away', /isn't a Blood Chess backup/.test(await load(q, 'hello')) && /isn't/.test(await load(q, 'null')) && /isn't/.test(await load(q, '{"app":"x"}')))

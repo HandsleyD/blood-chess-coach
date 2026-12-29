@@ -119,6 +119,28 @@ aside{display:grid;gap:16px;align-content:start}
 #moves{position:relative}
 #moves button{justify-content:start;justify-self:start;font:inherit;background:none;border:0;min-height:36px;padding:2px 8px;margin-left:-8px}
 #moves [aria-current]{background:var(--light);color:#190b0e}#moves [aria-current] b{color:#b3142d}
+#to-stats{gap:8px}#to-stats svg{width:16px;height:16px;flex:none;fill:var(--blood)}
+#stats{width:min(760px,100%);max-width:none;height:fit-content;max-height:min(100dvh,980px);padding:0 16px 24px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}
+#stats::backdrop{background:#0c0909d9;overflow:hidden;overscroll-behavior:contain}
+#stats header{position:sticky;top:0;z-index:2;flex-wrap:nowrap;margin:0 -16px 8px;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+#stats header h2{font:400 26px/1.1 var(--tall);letter-spacing:.02em;color:var(--ink);margin:0}
+#stats section{margin-top:28px}#stats h3{font-size:18px;line-height:1.3;margin:0 0 4px}#stats p{font-size:15px;color:var(--soft);max-width:62ch}
+#tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:16px 0 0}
+#tiles div{background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:12px}#tiles dt{font-size:14px;color:var(--soft)}#tiles dd{margin:0;font-size:14px;color:var(--soft)}#tiles dd b{display:block;font-size:26px;line-height:1.25;color:var(--ink)}
+.plot{position:relative;height:150px;margin:12px 0 6px 24px;touch-action:pan-y;cursor:pointer;border-bottom:1px solid var(--soft)}
+.plot:has(:focus-visible){outline:3px solid var(--accent);outline-offset:6px}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plot hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1px solid #38242a}.plot span{position:absolute;right:100%;margin:-7px 6px 0 0;font-size:13px;line-height:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.plot b{position:absolute;bottom:0;max-width:24px;transform:translateX(-50%);border-radius:4px 4px 0 0;background:#ff4258}.plot b.zero{border-radius:0;background:var(--soft)}.plot b.on{background:var(--accent)}
+.plot i{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#ff4258;border:2px solid var(--bg)}.plot i.on{background:var(--accent)}
+.plot input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+#stats .reads{color:var(--ink);min-height:23px}
+#weeks{display:grid;grid-template:repeat(7,18px)/repeat(12,minmax(0,26px));grid-auto-flow:column;gap:4px;margin:12px 0 4px;justify-items:center}
+#weeks i{width:15px;height:18px;background:#38242a;clip-path:var(--drop)}#weeks .won{background:var(--blood)}#weeks .off{visibility:hidden}
+#slips{display:grid;gap:8px;margin:12px 0}#slips button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;text-align:start;justify-items:start}#slips i{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:#ff4258}
+#stats table{border-collapse:collapse;width:100%;font-size:15px}#stats caption{text-align:start;color:var(--soft);padding-bottom:6px}#stats th,#stats td{text-align:start;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#stats td:last-child,#stats th:last-child{text-align:end;padding-right:0}
+@media(min-width:560px){#tiles{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:480px){#stats{height:100dvh;max-height:none;border:0;border-radius:0}}
 @media(max-width:480px){#setup{gap:5px}#setup select{padding:8px 22px 8px 8px;background-position:right 6px center}#setup button{padding:8px}}
 </style>
 </head>
@@ -127,6 +149,7 @@ aside{display:grid;gap:16px;align-content:start}
 <main>
 <header>
   <h1><svg viewBox="0 0 100 120" aria-hidden="true"><path fill="currentColor" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z"/><g fill="#0c0909"><circle cx="50" cy="56" r="11"/><path d="M36 67h28v5H36zM43 72h14q1 14 9 21H34q8-7 9-21zM31 94h38v7H31z"/></g></svg>Blood Chess</h1>
+  <button type="button" id="to-stats" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 9h3v6H1zM6.500 5h3v10h-3zM12 1h3v14h-3z"/></svg>Progress</button>
   <div id="mode" role="group" aria-label="What to do"><button type="button" id="to-play" aria-pressed="true">Play</button><button type="button" id="to-day" aria-pressed="false">Daily</button><button type="button" id="to-puzzles" aria-pressed="false">Puzzles</button><button type="button" id="to-end" aria-pressed="false">Endgames</button></div>
   <form id="setup">
     <label><span class="sr">Your pieces</span><select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
@@ -186,18 +209,30 @@ aside{display:grid;gap:16px;align-content:start}
     <button type="button" id="clear" hidden>Clear this list</button>
   </details>
   <details id="backup" class="extra"><summary>Back up your progress</summary>
-    <p>Your game, solved puzzles, practice days, openings and mistakes are kept in this browser only. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
+    <p>Your game, your level and past games, solved puzzles, practice days, openings and mistakes are kept in this browser only. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
     <div class="row"><button type="button" id="write">Save a backup</button><button type="button" id="read">Load a backup</button><input type="file" id="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file" hidden></div>
     <p id="kept" role="status"></p>
   </details>
 </aside>
 </main>
+<dialog id="stats" aria-labelledby="stats-title">
+  <header><h2 id="stats-title" tabindex="-1" autofocus>Your progress</h2><button type="button" id="stats-close">Close</button></header>
+  <p id="stats-none">Nothing here yet. Play a game, solve a puzzle or do a day's practice, and it will show up.</p>
+  <dl id="tiles"></dl>
+  <section><h3>Your level</h3><p id="level-says"></p><div id="level-plot"></div></section>
+  <section id="here-part"><h3>Mistakes against the computer</h3><p id="here-says"></p><div id="here-plot"></div></section>
+  <section id="away-part"><h3>Mistakes in games from elsewhere</h3><p id="away-says"></p><div id="away-plot"></div></section>
+  <section id="slips-part"><h3>What you slip on most</h3><p id="slips-says"></p><div id="slips"></div><button type="button" id="slips-go">Practise my mistakes</button></section>
+  <section><h3>Daily practice</h3><p id="weeks-says"></p><div id="weeks" role="img"></div><p id="weeks-from" aria-hidden="true"></p></section>
+  <details class="extra" id="stats-list"><summary>All games as a list</summary><table><caption>The latest first</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th><th scope="col">Result</th><th scope="col">Mistakes</th></tr></thead><tbody id="stats-rows"></tbody></table></details>
+</dialog>
 <script src="coach-wasm.js"></script>
 <script src="puzzles.js"></script>
 <script src="openings.js"></script>
 <script src="endgames.js"></script>
 <script src="daily.js"></script>
 <script src="level.js"></script>
+<script src="stats.js"></script>
 <script src="themes.js"></script>
 <script src="import.js"></script>
 <script src="backup.js"></script>
@@ -325,7 +360,7 @@ let puzzle = null, kept = null
 // Endgame lessons work the same way: `done.tab` is then 'end', and `done.last` names the lesson.
 // Daily practice is a third kind, with 'day' as its tab. `done.day` is the set in use: {date, ids, won}. `done.days`
 // has the dates that were finished, and `done.back` the puzzles that needed help and should return on another day.
-let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}}
+let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}, past: []}
 const ending = () => puzzle?.theme === 'end'
 const daily = () => !!puzzle && done.tab === 'day'
 
@@ -599,18 +634,18 @@ const count_game = result => {
 }
 /** A game that is given up still counts if it was as good as decided. */
 const give_up = async () => {
-  if (puzzle || review || !g.fair || g.counted || g.log.length < 20 || view.status !== 'playing') return
+  if (puzzle || review || g.noted || g.counted || g.log.length < 20 || view.status !== 'playing') return
   const mine = mover() === g.side, a = await ask('weigh', now())
-  if (a && Math.abs(a.score) >= 500) count_game(a.score > 0 === mine ? 1 : 0)
+  if (a && Math.abs(a.score) >= 500) { const won = a.score > 0 === mine ? 1 : 0; note_game(won); count_game(won) } else note_game(null)
 }
 const finish = () => {
   busy = false
   if (view.status === 'checkmate') {
     const lost = mover() === g.side
-    count_game(lost ? 0 : 1)
+    note_game(lost ? 0 : 1); count_game(lost ? 0 : 1)
     if (lost) tell('Checkmate', 'The computer wins this one. Undo your last move to try again, or start a new game.', g.counted)
     else tell('Checkmate. You win!', 'Well played. Start a new game when you like.', g.counted)
-  } else { count_game(.5); tell(...ENDS[view.status], g.counted) }
+  } else { note_game(.5); count_game(.5); tell(...ENDS[view.status], g.counted) }
   save(); draw()
 }
 /** A few drops where a piece was taken. */
@@ -669,6 +704,7 @@ const play = async squares => {
   if (t !== turn) return
   if (!a || a.error) return trouble()
   g.log.at(-1).rating = a.rating; g.log.at(-1).seen = seen(a)
+  g.tried = (g.tried || 0) + 1; if (a.bad) g.slips = (g.slips || 0) + 1
   if (a.bad) collect(before, g.log.at(-1).san, a, true)
   if (view.status !== 'playing') return finish()
   const cut = a.text.indexOf('. ')
@@ -1106,9 +1142,9 @@ $('to-puzzles').onclick = () => { if (!puzzle || done.tab) { done.tab = ''; open
 $('to-end').onclick = () => { if (!ending()) { done.tab = 'end'; open_puzzle(done.last); show_mode() } }
 $('to-play').onclick = () => { if (puzzle) leave_puzzles() }
 $('pick').onsubmit = e => e.preventDefault()
-$('habits').onclick = e => {
-  const id = e.target.closest('button')?.dataset.theme
-  if (!id) return
+$('habits').onclick = e => { const id = e.target.closest('button')?.dataset.theme; if (id) train(id) }
+/** Opens the puzzles on a theme. */
+const train = id => {
   done.tab = ''; $('theme').value = done.theme = id === 'mate' ? 'mate1' : id
   open_puzzle(); show_mode(); to_board()
 }
@@ -1318,6 +1354,92 @@ const new_game = async (side, guide = null) => {
   $('promo').hidden = true; save(); open()
 }
 
+// The progress page. It lies over the board as a dialog, so the game under it stays as it is.
+/** Adds a game against the computer to the player's history, once. `result` is null for one that was left undecided. */
+const note_game = result => {
+  if (puzzle || g.noted || g.foe || g.whole || g.fens[0] !== START) return
+  const judged = g.log.filter(m => m.rating && m.rating !== 'book')
+  const n = Math.max(g.tried || 0, judged.length), b = Math.max(g.slips || 0, judged.filter(m => MARKS[m.rating]?.[0] === '?' && m.rating !== 'inaccuracy').length)
+  if (result === null && n < 10) return
+  g.noted = true
+  done.past = STATS.merge(done.past, [{t: Date.now(), r: result, n, b, l: g.level, ...g.fair && g.level === 'me' && {s: step_of()}}])
+}
+const HOW = {1: 'Won', .5: 'Drew', 0: 'Lost', null: 'Left undecided'}, STRENGTH = {1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Expert', me: 'My level'}
+const day_name = x => new Date(x).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})
+const slips_in = x => `${x.b ? count(x.b, 'mistake') : 'no mistakes'} in ${count(x.n, 'move')}`
+/** Draws one value for each game, as bars or as a line, on a scale from `low` to `high`. Pointing at a game, or moving to it with the
+    arrow keys, says what it was. */
+const plot = (id, {name, points, low = 0, high, ticks, line}) => {
+  const box = $(id), y = v => 100 * (high - v) / (high - low), n = points.length, slot = 100 / Math.max(n, line ? 2 : 8), x = i => slot * (i + .5)
+  const width = Math.min(slot * .8, 7)
+  box.innerHTML = `<div class="plot">${ticks.map(v => `<hr style="top:${y(v)}%"><span style="top:${y(v)}%">${v}</span>`).join('')}${line
+    ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${points.map((p, i) => `${x(i)} ${y(p.v)}`).join('L')}" fill="none" stroke="#ff4258" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><i></i>`
+    : points.map((p, i) => `<b class="${p.v ? '' : 'zero'}" style="left:${x(i)}%;width:${width}%;height:${p.v ? 100 - y(p.v) : 1.5}%"></b>`).join('')}<input type="range" min="0" max="${n - 1}" value="${n - 1}" aria-label="${name}, game by game"></div><p class="reads"></p>`
+  const area = box.firstElementChild, slider = area.querySelector('input'), dot = area.querySelector('i')
+  const pick = (i, on) => {
+    slider.value = i; slider.setAttribute('aria-valuetext', points[i].says); area.nextElementSibling.textContent = points[i].says
+    if (dot) { dot.style.left = `${x(i)}%`; dot.style.top = `${y(points[i].v)}%`; dot.classList.toggle('on', on) }
+    else area.querySelectorAll('b').forEach((b, k) => b.classList.toggle('on', on && k === i))
+  }
+  pick(n - 1, false)
+  slider.oninput = () => pick(+slider.value, true)
+  area.onpointerdown = area.onpointermove = e => {
+    const r = area.getBoundingClientRect()
+    pick(Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * 100 / slot))), true)
+  }
+  area.onpointerleave = e => { if (e.pointerType === 'mouse') pick(n - 1, false) }
+}
+/** The mistakes in some games: a chart, and a sentence on where it's going. */
+const plot_slips = (part, all, name, note) => {
+  const games = all.filter(x => x.n >= 8), t = STATS.trend(games), shown = games.slice(-40), f = x => x.toFixed(1)
+  $(`${part}-part`).hidden = !games.length
+  if (!games.length) return
+  $(`${part}-says`).textContent = (t ? `${{same: 'Holding steady', fewer: 'Getting better', more: 'More than before'}[t.way]}: ${f(t.now)} in every 10 moves over your last ${t.k} games, and ${f(t.before)} in the ${t.k} before.`
+    : `${f(STATS.rate(games))} in every 10 moves so far. After six games you'll see where it's going.`) + note
+  const points = shown.map(x => ({v: 10 * x.b / x.n, says: `${x.says}: ${slips_in(x)}.`})), high = Math.max(2, Math.ceil(Math.max(...points.map(p => p.v))))
+  plot(`${part}-plot`, {name, points, high, ticks: high > 4 ? [0, Math.ceil(high / 2), high] : Array.from({length: high + 1}, (_, i) => i)})
+}
+const show_stats = () => {
+  const past = done.past, away = games.filter(x => x.found !== undefined && x.length > 1).map(x => {
+    const won = {'1-0': 'w', '0-1': 'b'}[x.result], r = won ? +(won === x.side) : x.result === '1/2-1/2' ? .5 : null, foe = x.side === 'w' ? x.black : x.white
+    const n = x.side === (x.start.split(' ')[1] || 'w') ? Math.ceil(x.length / 2) : x.length >> 1
+    return {t: x.date ? +new Date(`${x.date}T${/^\d\d:\d\d:\d\d$/.test(x.time) ? x.time : '12:00:00'}Z`) || 0 : 0, r, n, b: Math.min(x.found, n), who: `Against ${foe}`, says: `${x.date ? `${day_name(`${x.date}T12:00`)}, ` : ''}${HOW[r].toLowerCase()} against ${foe}`}
+  }).sort((a, b) => a.t - b.t)
+  const here = past.map(x => ({...x, who: x.s ? `Level ${x.s}` : STRENGTH[x.l], says: `${day_name(x.t)}, ${HOW[x.r].toLowerCase()} ${x.s ? `at level ${x.s}` : `on ${STRENGTH[x.l]}`}`}))
+  const won = r => past.filter(x => x.r === r).length, over = past.filter(x => x.r !== null).length, known = mistakes.filter(learned).length, row = DAILY.streak(done.days)
+  const all_lines = OPENINGS.flatMap(lines_of), solved = PUZZLES.filter(p => done.won[p.id]).length, ends = ENDGAMES.filter(p => done.won[p.id]).length, lines = all_lines.filter(l => done.lines[l.key]).length
+  const practised = Object.keys(done.days).filter(d => done.days[d]).length
+  $('stats-none').hidden = past.length || away.length || solved || ends || lines || practised || mistakes.length
+  fill('tiles', [
+    ['Your level', LEVEL.step(done.skill), `of ${LEVEL.TOP}`], ['Games finished', over, over ? `${won(1)} won, ${won(.5)} drawn, ${won(0)} lost` : 'against the computer'],
+    ['Puzzles solved', solved, `of ${PUZZLES.length}`], ['Mistakes learned', known, mistakes.length ? `of ${mistakes.length}` : 'none to learn yet'], ['Endgame lessons', ends, `of ${ENDGAMES.length}`], ['Opening lines', lines, `of ${all_lines.length}`],
+  ].map(([name, n, more]) => `<div><dt>${name}</dt><dd><b>${n}</b>${more}</dd></div>`).join(''))
+  const ladder = here.filter(x => x.s).slice(-60), next = LEVEL.step(done.skill), best = Math.max(next, ...ladder.map(x => x.s))
+  $('level-says').textContent = ladder.length ? `You're at level ${next} of ${LEVEL.TOP}${best > next ? `. Your best so far is ${best}` : ladder.length > 2 && ladder.some(x => x.s < next) ? ', your best so far' : ''}.` : `Finish a game with the computer set to My level, and this shows how you climb. You start at level ${next}.`
+  if (ladder.length) plot('level-plot', {name: 'Your level', points: [...ladder.map(x => ({v: x.s, says: `${x.says}.`})), {v: next, says: `Your next game is at level ${next}.`}], low: 0, high: LEVEL.TOP, ticks: [0, 5, 10, 15, 20], line: true})
+  else $('level-plot').innerHTML = ''
+  plot_slips('here', here, 'Mistakes against the computer', ' Moves you took back count too.')
+  plot_slips('away', away, 'Mistakes in games from elsewhere', '')
+  const open_ones = mistakes.filter(m => !learned(m)), habits = common(open_ones).slice(0, 5)
+  $('slips-part').hidden = !habits.length
+  $('slips-says').textContent = `Ideas in the ${count(open_ones.length, 'mistake')} you haven't learned yet. Pick one for puzzles on it.`
+  fill('slips', habits.map(({id, all}) => `<button type="button" data-theme="${id}"><span>${THEMES[id][0]}</span><span>${all}</span><i style="width:${100 * all / habits[0].all}%"></i></button>`).join(''))
+  $('slips-go').hidden = !due().length
+  const today = new Date(), into = (today.getDay() + 6) % 7, cells = Array.from({length: 84}, (_, i) => 77 + into - i), lately = cells.filter(ago => ago >= 0 && done.days[DAILY.date(ago)]).length, longest = STATS.longest(done.days)
+  $('weeks-says').textContent = practised ? `${row > 1 ? `${row} days in a row now. ` : ''}${longest > row ? `Your longest run is ${count(longest, 'day')}. ` : ''}You practised on ${count(lately, 'day')} in the last twelve weeks.` : 'Each day you finish your five positions fills a drop.'
+  $('weeks').setAttribute('aria-label', `The last twelve weeks: ${count(lately, 'day')} of practice`)
+  fill('weeks', cells.map(ago => `<i class="${ago < 0 ? 'off' : done.days[DAILY.date(ago)] ? 'won' : ''}"></i>`).join(''))
+  $('weeks-from').textContent = `Each column is a week, from ${day_name(`${DAILY.date(77 + into)}T12:00`)} to today.`
+  const rows = [...here, ...away].sort((a, b) => b.t - a.t).slice(0, 100)
+  $('stats-list').hidden = !rows.length
+  fill('stats-rows', rows.map(x => `<tr><td>${x.t ? day_name(x.t) : ''}</td><td>${safe(x.who)}</td><td>${HOW[x.r]}</td><td>${x.b} in ${x.n}</td></tr>`).join(''))
+}
+$('to-stats').onclick = () => { show_stats(); $('stats').showModal(); $('stats').scrollTop = 0 }
+$('stats-close').onclick = () => $('stats').close()
+$('stats').onclick = e => { if (e.target === $('stats')) { const r = $('stats').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('stats').close() } }
+$('slips').onclick = e => { const id = e.target.closest('button')?.dataset.theme; if (id) { $('stats').close(); train(id) } }
+$('slips-go').onclick = () => { $('stats').close(); $('practise').onclick() }
+
 // Games from elsewhere: see import.js for how they're fetched and read. They're checked one move at a time while the
 // player does something else. `found` is how many bad moves a game has, once that's known.
 let games = [], account = {site: 'lichess', name: ''}, unsure = null
@@ -1375,6 +1497,7 @@ const dig = async () => {
 }
 const safe = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const show_games = () => {
+  if ($('stats').open) show_stats()
   const left = games.filter(x => x.found === undefined).length
   if (left) $('got').textContent = `Checked ${games.length - left} of ${count(games.length, 'game')}. You can play on meanwhile.`
   $('clear').hidden = !games.length || !!left
@@ -1473,6 +1596,8 @@ $('file').onchange = async () => {
   for (const id of solved) done.won[id] = 1
   for (const id of lines) done.lines[id] = 1
   if (b.skill.games > done.skill.games) done.skill = b.skill
+  const older = done.past.length
+  done.past = STATS.merge(done.past, b.past)
   let more = 0
   for (const m of b.mistakes) {
     // For one that both have, the later date is the more recent practice.
@@ -1499,7 +1624,7 @@ $('file').onchange = async () => {
   show_mine(); show_due(); save_mistakes(); name_slips(); save()
   if (puzzle) progress()
   if (!$('book').hidden) draw_book()
-  const got = [solved.length && count(solved.length, 'solved puzzle or lesson', 'solved puzzles and lessons'), days.length && count(days.length, 'day of practice', 'days of practice'), lines.length && count(lines.length, 'opening line'), more && count(more, 'mistake to practise', 'mistakes to practise'), game && 'your game'].filter(Boolean)
+  const got = [done.past.length > older && count(done.past.length - older, 'past game'), solved.length && count(solved.length, 'solved puzzle or lesson', 'solved puzzles and lessons'), days.length && count(days.length, 'day of practice', 'days of practice'), lines.length && count(lines.length, 'opening line'), more && count(more, 'mistake to practise', 'mistakes to practise'), game && 'your game'].filter(Boolean)
   $('kept').textContent = got.length ? `Added ${got.join(', ')}.` : 'Everything in that backup is already here.'
 }
 // An installed copy asks the browser not to clear its progress when space runs short.
@@ -1518,6 +1643,7 @@ const start = kept => {
   if (!done.won || typeof done.won !== 'object') done.won = {}
   for (const k of ['lines', 'days', 'back']) if (!done[k] || typeof done[k] !== 'object') done[k] = {}
   done.skill = LEVEL.read(done.skill)
+  done.past = STATS.read(done.past)
   if (!Array.isArray(done.day?.ids) || !done.day.won) done.day = null
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
   try { const {games: all, site, name} = JSON.parse(localStorage.getItem('chess-coach-games')); if (Array.isArray(all)) { games = all; account = {site, name} } } catch {}

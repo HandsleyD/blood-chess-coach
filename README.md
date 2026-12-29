@@ -34,6 +34,7 @@ problem and offers to take the move back.
 - **Gives you five positions a day.** Your own mistakes come first, then puzzles you needed help with, then new ones. It keeps count of your days in a row.
 - **Sets 470 puzzles**, by kind or by theme: hanging pieces, forks, pins, skewers, discovered attacks and more. Stockfish checked that each has one best answer.
 - **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
+- **Shows your progress.** Your level game by game, mistakes per 10 moves and whether they're getting fewer, your practice days, and what you slip on most.
 - **Teaches 11 endgames** against perfect defence. Blood works out each ending completely, so the move counts are exact.
 - **Keeps your progress yours.** It stays in your browser, and you can save it to a file to back it up or move it to another device.
 
@@ -116,6 +117,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `web/endgames.js` | The endgame lessons |
 | `web/daily.js` | Picking each day's five positions, and counting days in a row |
 | `web/level.js` | Matching the computer to the player |
+| `web/stats.js` | What the progress page is worked out from |
 | `web/import.js` | Fetching games from Lichess and Chess.com, and reading PGN |
 | `web/backup.js` | Saving progress to a file, and checking files that come back |
 | `test.sh`, `test/` | All the tests, described below |
@@ -133,6 +135,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `node test/daily.mjs` | Which positions daily practice picks, and that days in a row are counted right in any time zone |
 | `node test/import.mjs` | Games in PGN are read correctly, whatever else is in them |
 | `node test/level.mjs` | The computer's 20 steps get stronger, and it settles on the player's level |
+| `node test/stats.mjs` | The numbers on the progress page |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
 | `node test/offline.mjs` | The site without a connection, and updating to a new version |
