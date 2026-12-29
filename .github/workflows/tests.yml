@@ -33,6 +33,7 @@ jobs:
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: node test/lessons.mjs
       - run: node test/daily.mjs
+      - run: node test/import.mjs
       - run: node test/accuracy.mjs
       - run: node test/ui.mjs
       - run: node test/offline.mjs

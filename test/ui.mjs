@@ -25,7 +25,8 @@ const move = async (page, m) => {
 }
 /** Reloads with a saved game that starts from this position. */
 const set_up = async (page, fen, more = {}) => {
-  await page.evaluate(g => localStorage.setItem('chess-coach', JSON.stringify(g)),
+  // The page must not save after that: the computer's answer to the last move may still be on its way.
+  await page.evaluate(g => { localStorage.setItem('chess-coach', JSON.stringify(g)); Storage.prototype.setItem = () => {} },
     {fens: [fen], log: [], side: fen.split(' ')[1], level: '1', flip: false, paused: null, note: null, ...more})
   await page.reload(); await says(page, 'Your move')
 }
@@ -348,6 +349,56 @@ const parts = {
       await q.setViewportSize({width, height: 740}); await q.tap('#to-day'); await says(q, 'your move')
       ok(`daily practice fits a phone ${width} pixels wide`, await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth && new Set([...document.querySelectorAll('#mode button')].map(b => b.offsetTop)).size === 1))
     }
+    ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
+  },
+  async games() {
+    const p = await open()
+    const got = pattern => p.waitForFunction(x => new RegExp(x).test(document.getElementById('got').textContent), pattern, {timeout: 15000}).catch(async () => { throw Error(`expected "${pattern}", got: ${await p.textContent('#got')}`) })
+    const kept = () => p.evaluate(() => JSON.parse(localStorage.getItem('chess-coach-mistakes')) || []), asked = []
+    const pgn = (id, white, black, result, moves, date) => `[Event "Rated blitz game"]\n[Site "https://lichess.org/${id}"]\n[White "${white}"]\n[Black "${black}"]\n[Result "${result}"]\n[GameId "${id}"]\n[UTCDate "${date}"]\n[UTCTime "10:00:00"]\n[Variant "Standard"]\n\n${moves} ${result}\n`
+    const headers = {'access-control-allow-origin': '*'}
+    await p.route('https://lichess.org/**', r => { asked.push(r.request().url()); return r.request().url().includes('/user/Ann?') ? r.fulfill({headers, contentType: 'application/x-chess-pgn', body: [
+      pgn('aaaa', 'Ann', '<b>Bob</b>', '0-1', '1. f3 { [%clk 0:03:00] } 1... e5 2. g4 Qh4#', '2026.12.20'), pgn('bbbb', 'Cy', 'ann', '1-0', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#', '2026.12.21')].join('\n\n')}) : r.fulfill({status: 404, headers, body: '{}'}) })
+    await move(p, 'e2e4'); await says(p, 'Black played')
+    const home = await p.innerText('#moves')
+    await p.click('#bring summary'); await p.fill('#name', 'no spaces, please'); await p.click('#get'); await got('has only letters')
+    ok('a bad username isn\'t sent anywhere', !asked.length && await p.getAttribute('#name', 'aria-invalid') === 'true')
+    await p.fill('#name', 'nobody'); await p.click('#get'); await got('doesn\'t know a player')
+    await p.fill('#name', 'Ann'); await p.click('#get'); await got('All games checked. 2 new mistakes')
+    ok('games are fetched and checked', await p.locator('#games button').count() === 2 && /^Lost against Cy/.test(await p.innerText('#games button >> nth=0')) && /1 mistake\./.test(await p.innerText('#games')))
+    ok('names are shown as they are', /<b>Bob<\/b>/.test(await p.innerText('#games')) && await p.locator('#games b').count() === 0)
+    ok('the game here is untouched', await p.innerText('#moves') === home)
+    await p.click('#get'); await got('already have these games')
+    await p.click('#to-day'); await says(p, 'here against (Cy|<b>Bob</b>), a blunder')
+    ok('their mistakes come first in daily practice', true)
+    // Opened from a puzzle, a game is shown in review, and closing it brings the player's own game back.
+    await p.click('#games button >> nth=1'); await says(p, 'Your game against <b>Bob</b>')
+    ok('a game can be reviewed', await p.locator('#moves li').count() === 2 && /Opponent/.test(await p.innerText('#graph')) && await p.getAttribute('#to-play', 'aria-pressed') === 'true')
+    await p.click('#moments button >> text=g4'); await says(p, 'Blunder: g4'); await p.click('#forth'); await says(p, '<b>Bob</b> played Qh4#')
+    await p.reload(); await says(p, 'Your game against <b>Bob</b>')
+    ok('it is still there after a reload', await p.locator('#moves li').count() === 2)
+    await p.click('#moments button >> text=g4'); await says(p, 'Blunder: g4'); await p.click('#retry'); await says(p, 'Your move')
+    await move(p, 'e2e4'); await says(p, 'Black played'); await p.click('#whole'); await says(p, 'Your game against')
+    ok('a mistake in it can be tried again against the computer', true)
+    await p.click('#leave'); await says(p, 'Carry on')
+    ok('and the player\'s own game is back', await p.innerText('#moves') === home)
+    // By hand.
+    const before = (await kept()).length
+    if (!await p.evaluate(() => document.getElementById('bring').open)) await p.click('#bring summary')
+    await p.fill('#pgn', 'hello there'); await p.click('#ask-text [type=submit]'); await got('can\'t find a game')
+    await p.fill('#pgn', '1. e4 e5 2. Ke2 Nc6 3. Ng1f3 Nf6 4. Nxe5 Nxe5'); await p.click('#ask-text [type=submit]'); await got('Which side')
+    await p.click('#who [data-side=w]'); await got('All games checked')
+    ok('a pasted game asks which side was yours', (await kept()).length > before && await p.inputValue('#pgn') === '' && await p.isHidden('#who'))
+    await p.setInputFiles('#pgn-file', {name: 'x.pgn', mimeType: 'text/plain', buffer: Buffer.from(['1. d4 d5 *', '1. d4 f5 *'].map((m, i) => `[White "${i ? 'Zed' : 'Di'}"]\n[Black "${i ? 'Di' : 'Zed2'}"]\n\n${m}`).join('\n\n'))}); await got('All games checked')
+    ok('a file with several games finds your name by itself', await p.locator('#games button').count() === 5)
+    // Closing the page halfway through.
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('chess-coach-games')); for (const g of d.games) delete g.found; localStorage.setItem('chess-coach-games', JSON.stringify(d)) })
+    await p.reload(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('chess-coach-games')).games.every(g => g.found !== undefined))
+    ok('checking goes on after a reload', await p.inputValue('#name') === 'Ann')
+    await p.click('#bring summary'); await p.unroute('https://lichess.org/**'); await p.click('#get'); await got('couldn\'t reach Lichess')
+    await p.click('#clear'); ok('the list can be cleared, and the mistakes stay', await p.locator('#games button').count() === 0 && (await kept()).length > before)
+    const q = await open({...PHONE, viewport: {width: 360, height: 740}})
+    await q.tap('#own'); ok('it fits a phone', await q.evaluate(() => document.getElementById('bring').open && document.activeElement.id === 'name' && document.documentElement.scrollWidth <= innerWidth))
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
   async backup() {

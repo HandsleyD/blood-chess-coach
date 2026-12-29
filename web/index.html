@@ -37,7 +37,11 @@ label{display:flex}
 #week li{width:44px;display:grid;justify-items:center;gap:4px;font-size:14px;line-height:1.2;color:var(--soft)}
 #week svg{width:24px;height:30px;fill:none;stroke:#a87a70;stroke-width:5}#week .won{color:var(--ink);font-weight:700}#week .won svg{fill:var(--blood);stroke:var(--blood)}
 #dots{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:10px 0 0;padding:0;max-height:244px;overflow:auto;position:relative}
-#backup summary{min-height:44px;padding:10px 0;font-weight:600;line-height:24px;color:var(--soft);cursor:pointer}#backup p{font-size:15px;color:var(--soft);max-width:60ch}#backup .row{margin:12px 0}
+.extra form,.extra label{display:grid;gap:4px;justify-items:start}.extra form{gap:12px;margin:12px 0}.extra label{font-weight:600}
+.extra input,.extra textarea{font:400 16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--deep);border:1px solid #a87a70;border-radius:8px;min-height:44px;padding:9px 12px;width:min(100%,320px)}.extra textarea{width:100%;font:400 14px/1.5 var(--mono)}.extra label:has(textarea){width:100%}
+.extra input[aria-invalid=true]{border-color:#ff5f73;box-shadow:0 0 0 1px #ff5f73}
+#games{display:grid;gap:8px;margin:12px 0}#games button{display:block;text-align:start;width:100%}#games small{display:block;font:400 14px/1.4 Figtree,system-ui,sans-serif;margin-top:3px;color:var(--soft)}
+#got:not(:empty){margin:12px 0;color:var(--ink)}.extra summary{min-height:44px;padding:10px 0;font-weight:600;line-height:24px;color:var(--soft);cursor:pointer}.extra p{font-size:15px;color:var(--soft);max-width:60ch}.extra .row{margin:12px 0}
 #dots button{width:44px;padding:0;font-size:15px}
 #dots .won{background:var(--light);color:#190b0e}
 #dots [aria-current]{outline:3px solid var(--accent);outline-offset:-3px}
@@ -150,19 +154,36 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="better">Show a better move</button>
     </div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button class="main" id="onward">Play a game</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
-    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
   </section>
   <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button><button id="review">Review game</button><button id="whole">Back to the full game</button></div>
   <section id="report" hidden>
     <h2>Who was ahead</h2>
-    <div id="graph"><div id="plot"></div><span style="top:8px">You</span><span style="bottom:8px">Computer</span><b id="here"></b><input type="range" id="scrub" min="0" aria-label="Move of the game"></div>
+    <div id="graph"><div id="plot"></div><span style="top:8px">You</span><span id="other" style="bottom:8px">Computer</span><b id="here"></b><input type="range" id="scrub" min="0" aria-label="Move of the game"></div>
     <p id="weight"></p>
     <div id="key-moments"><h2>Key moments</h2><div id="moments"></div></div>
   </section>
   <section id="progress" hidden><h2 id="tally"></h2><div id="habit" hidden><p id="streak"></p><ol id="week" aria-label="The last seven days"></ol></div><ol id="dots"></ol><div id="course"></div></section>
   <section id="record"><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
-  <details id="backup"><summary>Back up your progress</summary>
+  <details id="bring" class="extra"><summary>Learn from your own games</summary>
+    <p>The coach goes through games you played elsewhere, and turns your worst mistakes into practice.</p>
+    <form id="ask-site">
+      <label for="site">Where you play<select id="site" name="site"><option value="lichess">Lichess</option><option value="chesscom">Chess.com</option></select></label>
+      <label for="name">Your username there<input id="name" name="username" required maxlength="40" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="got"></label>
+      <button type="submit" id="get">Get my last 20 games</button>
+    </form>
+    <p>Your browser asks the site for your public games. Nothing is sent anywhere else.</p>
+    <p id="got" role="status"></p>
+    <div id="who" role="group" aria-label="Which side were you?" hidden></div>
+    <form id="ask-text">
+      <label for="pgn">Or paste a game in PGN<textarea id="pgn" name="pgn" rows="3" required autocapitalize="none" autocorrect="off" spellcheck="false"></textarea></label>
+      <div class="row"><button type="submit">Add this game</button><button type="button" id="pgn-open">Open a file</button><input type="file" id="pgn-file" accept=".pgn,.txt,text/plain,application/x-chess-pgn" aria-label="Game file" hidden></div>
+    </form>
+    <div id="games"></div>
+    <button type="button" id="clear" hidden>Clear this list</button>
+  </details>
+  <details id="backup" class="extra"><summary>Back up your progress</summary>
     <p>Your game, solved puzzles, practice days, openings and mistakes are kept in this browser only. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
     <div class="row"><button type="button" id="write">Save a backup</button><button type="button" id="read">Load a backup</button><input type="file" id="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file" hidden></div>
     <p id="kept" role="status"></p>
@@ -174,6 +195,7 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="openings.js"></script>
 <script src="endgames.js"></script>
 <script src="daily.js"></script>
+<script src="import.js"></script>
 <script src="backup.js"></script>
 <script>
 {
@@ -365,7 +387,7 @@ const show_guide = () => {
     $('guide').innerHTML = `<svg viewBox="0 0 100 120" aria-hidden="true"><clipPath id="level-clip"><rect y="${top}" width="100" height="120"/></clipPath><path d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="none" stroke="#190b0e" stroke-width="7"/><path clip-path="url(#level-clip)" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="#dc1f3a"/></svg><span></span>`
     $('guide').lastElementChild.textContent = `${o.name}${n > l.from ? `, ${l.name.replace(': ', ' ')}` : ''}: ${made} of ${own} moves`
   }
-  $('learn').hidden = !(fresh && !choosing)
+  $('learn').hidden = $('own').hidden = !(fresh && !choosing)
   $('recall').hidden = !end
   $('more').hidden = !end || learned_lines(o) === lines_of(o).length
   $('practise').hidden = busy || !!puzzle || !!g.paused || choosing || !(fresh || review?.points || ['checkmate', 'stalemate', 'fifty', 'repetition', 'material'].includes(view.status)) || !due().length
@@ -386,13 +408,13 @@ const is_due = m => !learned(m) && m.due <= Date.now()
 const due = () => mistakes.filter(is_due)
 const save_mistakes = () => { try { localStorage.setItem('chess-coach-mistakes', JSON.stringify(mistakes)) } catch {} }
 /** Remembers a bad move. Making the same one again (`anew`) starts it over. */
-const collect = (fen, san, a, anew) => {
+const collect = (fen, san, a, anew, foe) => {
   const id = fen.split(' ').slice(0, 4).join(' '), old = mistakes.find(m => m.id === id)
   if (old && !anew) return
   if (old) Object.assign(old, {san, rating: a.rating, box: 0, due: Date.now()})
   else {
     if (mistakes.length >= KEEP) mistakes.splice(Math.max(0, mistakes.findIndex(learned)), 1)
-    mistakes.push({id, fen, best: a.best, san, rating: a.rating, box: 0, due: Date.now()})
+    mistakes.push({id, fen, best: a.best, san, rating: a.rating, box: 0, due: Date.now(), ...foe && {foe}})
   }
   save_mistakes()
 }
@@ -649,12 +671,14 @@ const SURE = 90000   // scores beyond this are forced checkmates
 /** A score as the chance of winning, from 0 to 100. */
 const chance = score => 100 / (1 + Math.exp(-.00368 * score))
 const own = i => g.fens[i].split(' ')[1] === g.side
+/** Who the game on show was against. Games from elsewhere have a `foe`, and keep the player's game here in `before`. */
+const rival = () => g.foe || 'The computer'
 const in_words = score => {
   const size = Math.abs(score), up = score > 0
-  if (size > SURE) return size >= 1e5 ? up ? 'You won by checkmate.' : 'The computer won by checkmate.' : up ? 'You can force checkmate.' : 'The computer can force checkmate.'
+  if (size > SURE) return size >= 1e5 ? up ? 'You won by checkmate.' : `${rival()} won by checkmate.` : up ? 'You can force checkmate.' : `${rival()} can force checkmate.`
   if (size < 50) return 'The game is about level.'
   const much = size >= 900 ? 'by a queen\'s worth or more' : size < 150 ? 'by about a pawn' : `by about ${Math.round(size / 100)} pawns`
-  return `${up ? 'You are' : 'The computer is'} ahead ${much}.`
+  return `${up ? 'You are' : `${rival()} is`} ahead ${much}.`
 }
 const number = i => `${+g.fens[i].split(' ')[5]}${own(i) && g.side === 'b' || !own(i) && g.side === 'w' ? '...' : '.'}`
 
@@ -674,7 +698,7 @@ const start_review = async () => {
       m.seen = seen(a)
       if (m.rating !== 'book') m.rating = a.rating
     }
-    if (['mistake', 'blunder'].includes(m.rating)) collect(g.fens[i], m.san, {...m.seen, rating: m.rating}, false)
+    if (['mistake', 'blunder'].includes(m.rating)) collect(g.fens[i], m.san, {...m.seen, rating: m.rating}, false, g.foe)
   }
   const points = Array(n + 1).fill(null)
   for (const i of mine) { points[i] = g.log[i].seen.before; points[i + 1] = g.log[i].seen.after }
@@ -693,7 +717,7 @@ const start_review = async () => {
   review.moments = [...slips].sort((a, b) => lost(b) - lost(a)).slice(0, 3).sort((a, b) => a - b)
   busy = false
   const good = mine.length - slips.length, turning = [...slips].sort((a, b) => lost(b) - lost(a))[0]
-  tell('Your game in review', `${mine.length === 1 ? `Your move was ${good ? 'good' : 'a slip'}.` : good === mine.length ? `All ${good} of your moves were good.` : `${good} of your ${mine.length} moves were good.`}` +
+  tell(g.foe ? `Your game against ${g.foe}` : 'Your game in review', `${mine.length === 1 ? `Your move was ${good ? 'good' : 'a slip'}.` : good === mine.length ? `All ${good} of your moves were good.` : `${good} of your ${mine.length} moves were good.`}` +
     (turning === undefined ? '' : ` The costliest was move ${parseInt(number(turning))}, ${g.log[turning].san}.`), 'Step through the moves, or pick a point on the graph.')
   save(); draw()
 }
@@ -708,7 +732,7 @@ const go = async i => {
     const {text, better, best} = m.seen, cut = text.indexOf('. '), slip = MARKS[m.rating] && best !== m.squares
     if (slip) arrows = [[best, '#ffe08a']]
     tell(cut < 0 ? text : text.slice(0, cut), cut < 0 ? '' : text.slice(cut + 2), slip ? `${better} It's the yellow arrow, played from the position before this move.` : '')
-  } else tell(`The computer played ${m.san}`, in_words(review.points[i]))
+  } else tell(`${rival()} played ${m.san}`, in_words(review.points[i]))
   const v = await ask('view', now())
   if (t !== turn) return
   if (!v || v.error) return trouble()
@@ -724,7 +748,7 @@ const draw_review = () => {
   const line = points.map((_, i) => `${x(i)} ${y(i)}`).join('L')
   fill('plot', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50L${line}L100 50z" fill="#fff3ec" fill-opacity=".16"/><path d="M0 50H100" stroke="#dcbdb8" stroke-opacity=".5" vector-effect="non-scaling-stroke"/><path d="M${line}" fill="none" stroke="#fff3ec" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` +
     moments.map(i => `<i style="left:${x(i + 1)}%;top:${y(i + 1)}%"></i>`).join(''))
-  $('here').style.left = x(at) + '%'
+  $('here').style.left = x(at) + '%'; $('other').textContent = g.foe ? 'Opponent' : 'Computer'
   $('scrub').max = n; $('scrub').value = at
   const words = in_words(points[at])
   $('weight').textContent = `${at ? `${number(at - 1)} ${g.log[at - 1].san}: ` : 'Start: '}${words}`
@@ -737,16 +761,16 @@ const draw_review = () => {
 }
 /** Where trying again would start: before the player's move on show, or here if it is their turn. */
 const turn_back = () => review.at && own(review.at - 1) ? review.at - 1 : review.at < g.log.length && own(review.at) ? review.at : -1
-const close_review = () => { forget(); review = null; open() }
+const close_review = () => { forget(); review = null; if (g.foe) { g = g.before; save() } open() }
 $('review').onclick = $('recap').onclick = () => { start_review(); $('leave').focus({preventScroll: true}) }
 $('leave').onclick = () => { close_review(); to_board() }
 $('prev').onclick = () => go(review.at - 1)
 $('forth').onclick = () => go(review.at + 1)
 $('slip').onclick = () => { const s = review.slips; go((s.find(i => i + 1 > review.at) ?? s[0]) + 1) }
 $('retry').onclick = () => {
-  const k = turn_back(), {whole, ...played} = g
+  const k = turn_back(), {whole, ...played} = g, {foe, before, ...rest} = played
   if (k < 0) return
-  g = {...played, fens: g.fens.slice(0, k + 1), log: g.log.slice(0, k), paused: null, note: null, guide: null, whole: whole || played}
+  g = {...rest, fens: g.fens.slice(0, k + 1), log: g.log.slice(0, k), paused: null, note: null, guide: null, whole: whole || played}
   close_review(); save(); to_board()
 }
 $('whole').onclick = () => { forget(); g = g.whole; open(); save(); to_board() }
@@ -767,7 +791,7 @@ const find_puzzle = id => PUZZLES.find(p => p.id === id) || as_puzzle(mistakes.f
 const listed = () => done.tab === 'end' ? ENDGAMES.map(p => ({...p, theme: 'end'})) : done.tab === 'day' ? done.day.ids.map(find_puzzle).filter(Boolean) : done.theme === 'mine' ? mistakes.map(as_puzzle) : PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
 /** Whether a puzzle needs no more work for now. */
 const settled = p => done.tab === 'day' ? !!done.day.won[p.id] : p.theme === 'mine' ? !is_due(p) : !!done.won[p.id]
-const task = () => puzzle.theme === 'mine' ? `You played ${puzzle.san} here, ${puzzle.rating === 'blunder' ? 'a blunder' : 'a mistake'}. You are ${colour()}.` : `You are ${colour()}, and it's your move.`
+const task = () => puzzle.theme === 'mine' ? `You played ${puzzle.san} here${puzzle.foe ? ` against ${puzzle.foe}` : ''}, ${puzzle.rating === 'blunder' ? 'a blunder' : 'a mistake'}. You are ${colour()}.` : `You are ${colour()}, and it's your move.`
 
 /** Today's set, made when it's first asked for. */
 const deal = () => {
@@ -1061,6 +1085,7 @@ const open = async () => {
   $('side').value = g.side; $('level').value = g.level
   draw()
   if (!await look()) return
+  if (g.foe) { busy = false; return start_review() }
   if (view.status !== 'playing') return finish()
   if (g.paused) { busy = false; pause(); return draw() }
   if (mover() !== g.side) { tell('The computer is thinking'); return reply() }
@@ -1225,10 +1250,140 @@ const new_game = (side, guide = null) => {
   $('promo').hidden = true; save(); open()
 }
 
+// Games from elsewhere: see import.js for how they're fetched and read. They're checked one move at a time while the
+// player does something else. `found` is how many bad moves a game has, once that's known.
+let games = [], account = {site: 'lichess', name: ''}, unsure = null
+const save_games = () => { try { localStorage.setItem('chess-coach-games', JSON.stringify({...account, games})) } catch {} }
+/** The player's own game here, whatever is on the board. */
+const at_home = () => { let x = kept || g; if (x.whole?.foe) x = x.whole; return x.foe ? x.before : x }
+/** Plays a game's moves through the rules, as far as they are legal. */
+const replay = async x => {
+  const fens = [x.start || START], log = [], plain = san => san.replace(/[+#=x]/g, '')
+  for (const [i, san] of x.moves.entries()) {
+    const fen = fens.at(-1), v = await ask('view', fen), wanted = plain(san)
+    if (!v || v.error) break
+    // Some programs name the starting square when they needn't, as in Nge2.
+    const [, k, from, to] = wanted.match(/^([KQRBN]?)([a-h]?[1-8]?)([a-h][1-8])/) || [], on = pieces(fen)
+    const m = v.moves.find(m => plain(m.san) === wanted) || k && v.moves.find(m => m.squares.slice(2) === to && m.squares.slice(0, 2).includes(from) && on[m.squares.slice(0, 2)].toUpperCase() === k)
+    const r = m && await ask('play', fen, m.squares)
+    if (!r || r.error) break
+    fens.push(r.fen); log.push({squares: m.squares, san: r.san})
+    if (i % 8 === 7) await new Promise(r => setTimeout(r))   // lets the page breathe
+  }
+  return {fens, log}
+}
+let digging = false
+const dig = async () => {
+  if (digging) return
+  digging = true
+  let kept_back = 0
+  const before = mistakes.length
+  for (let x; x = games.find(x => x.found === undefined);) {
+    const {fens, log} = await replay(x), slips = []
+    let bad = 0
+    for (const [i, m] of log.entries()) {
+      if (fens[i].split(' ')[1] !== x.side) continue
+      const text = ['judge', fens[i], m.squares].join('\n')
+      let a = null
+      // Anything the player is waiting for goes first, and may push this off the list.
+      while (!(a = await think(text, true))) await new Promise(r => setTimeout(r, 150))
+      jobs.delete(text)
+      if (a.error || !a.bad) continue
+      bad++
+      const cost = chance(a.before) - chance(a.after)
+      if (cost >= 8) slips.push({fen: fens[i], san: m.san, a, cost})   // in a decided game, little is learned
+    }
+    for (const {fen, san, a} of slips.sort((a, b) => b.cost - a.cost).slice(0, 3)) {
+      if (mistakes.length < KEEP) collect(fen, san, a, false, x.side === 'w' ? x.black : x.white); else kept_back++
+    }
+    x.found = bad; x.length = log.length
+    save_games(); show_games()
+  }
+  digging = false
+  const more = mistakes.length - before
+  // A daily set that hasn't been started makes room for them.
+  if (more && !daily() && done.day && !Object.keys(done.day.won).length) { done.day = null; save() }
+  $('got').textContent = `All games checked. ${more ? `${count(more, 'new mistake')} to practise, in Daily and under Puzzles.` : 'No new mistakes to practise.'}${kept_back ? ` Your list is full at ${KEEP}, so ${kept_back} had to stay out.` : ''}`
+  show_mine(); show_guide()
+}
+const safe = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+const show_games = () => {
+  const left = games.filter(x => x.found === undefined).length
+  if (left) $('got').textContent = `Checked ${games.length - left} of ${count(games.length, 'game')}. You can play on meanwhile.`
+  $('clear').hidden = !games.length || !!left
+  fill('games', games.map((x, i) => {
+    const won = {'1-0': 'w', '0-1': 'b'}[x.result], how = won ? won === x.side ? 'Won' : 'Lost' : x.result === '*' ? 'Unfinished' : 'Drew'
+    const date = x.date && new Date(`${x.date}T12:00`).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})
+    return `<button type="button" data-i="${i}">${how} against ${safe(x.side === 'w' ? x.black : x.white)}<small>As ${x.side === 'w' ? 'White' : 'Black'}${date && date !== 'Invalid Date' ? `, ${date}` : ''}. ${x.found === undefined ? 'Waiting to be checked' : x.found ? count(x.found, 'mistake') : 'No mistakes'}.</small></button>`
+  }).join(''))
+}
+const add_games = all => {
+  const fresh = all.filter(x => !games.some(y => y.id === x.id))
+  games = [...fresh, ...games].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 2 * IMPORT.MOST)
+  save_games(); show_games()
+  if (!fresh.length) { if (!digging) $('got').textContent = all.length > 1 ? 'You already have these games.' : 'You already have this game.' }
+  else dig()
+  return fresh.length
+}
+const add_text = async text => {
+  $('who').hidden = true
+  const all = IMPORT.sort(IMPORT.parse(text), $('name').value.trim())
+  if (all.length === 1 && !all[0].start && (await replay(all[0])).log.length < 2 || !all.length) { $('got').textContent = 'I can\'t find a game of chess in that. It should look like this: 1. e4 e5 2. Nf3 Nc6'; return false }
+  if (all.every(x => x.side)) { add_games(all); return true }
+  if (all.length > 1) { $('got').textContent = 'I can\'t tell which player is you. Fill in your username above, as it is in the games, and try again.'; $('name').focus(); return false }
+  unsure = all[0]
+  $('got').textContent = 'Which side were you?'
+  $('who').innerHTML = `<div class="row"><button type="button" data-side="w">White${unsure.white === 'White' ? '' : `: ${safe(unsure.white)}`}</button><button type="button" data-side="b">Black${unsure.black === 'Black' ? '' : `: ${safe(unsure.black)}`}</button></div>`
+  $('who').hidden = false; $('who').querySelector('button').focus()
+  return true
+}
+$('who').onclick = e => {
+  const side = e.target.closest('button')?.dataset.side
+  if (side) { $('who').hidden = true; add_games([{...unsure, side}]); $('pgn').focus({preventScroll: true}) }
+}
+$('ask-site').onsubmit = async e => {
+  e.preventDefault()
+  const site = $('site').value, name = $('name').value.trim(), where = {lichess: 'Lichess', chesscom: 'Chess.com'}[site]
+  const wrong = text => { $('got').textContent = text; $('name').setAttribute('aria-invalid', 'true'); $('name').focus() }
+  if (!/^[\w-]{2,40}$/.test(name)) return wrong('A username has only letters, numbers, dashes and underscores.')
+  $('name').removeAttribute('aria-invalid'); $('who').hidden = true; $('get').disabled = true; $('got').textContent = `Asking ${where} for your games.`
+  try {
+    const all = IMPORT.sort(IMPORT.parse(await IMPORT.fetch(site, name)), name).filter(x => x.side)
+    account = {site, name}; save_games()
+    if (all.length) add_games(all); else $('got').textContent = `${where} has no recent games of standard chess by ${name}.`
+  } catch (x) {
+    if (x.message === 'missing') wrong(`${where} doesn't know a player called ${name}.`)
+    else $('got').textContent = x.message === 'busy' ? `${where} is busy. Try again in a minute.` : `I couldn't reach ${where}. Check your connection, or save your games to a file there and open it here.`
+  }
+  $('get').disabled = false
+}
+$('name').oninput = () => $('name').removeAttribute('aria-invalid')
+$('ask-text').onsubmit = async e => { e.preventDefault(); if (await add_text($('pgn').value)) $('pgn').value = '' }
+$('pgn-open').onclick = () => $('pgn-file').click()
+$('pgn-file').onchange = async () => {
+  const file = $('pgn-file').files[0]
+  $('pgn-file').value = ''
+  if (file) if (file.size > 5e6) $('got').textContent = 'That file is too big. Save fewer games to it and try again.'; else add_text(await file.text())
+}
+$('clear').onclick = () => { games = []; save_games(); show_games(); $('got').textContent = 'The list is empty. Your mistakes are still there to practise.'; $('name').focus() }
+$('own').onclick = () => { $('bring').open = true; $('bring').scrollIntoView({block: 'start'}); $('name').focus({preventScroll: true}) }
+$('games').onclick = async e => {
+  const x = games[e.target.closest('button')?.dataset.i]
+  if (!x) return
+  forget()
+  const t = ++turn, home = at_home(), {fens, log} = await replay(x)
+  if (t !== turn) return
+  if (!log.length) { $('got').textContent = 'That game has no moves I can show.'; return puzzle ? open_puzzle(puzzle.id) : open() }
+  kept = puzzle = review = null; choosing = false
+  g = {fens, log, side: x.side, level: home.level, flip: x.side === 'b', paused: null, note: null, guide: null, foe: x.side === 'w' ? x.black : x.white, before: home}
+  show_mode(); save(); open()
+  $('board').scrollIntoView({block: 'nearest'}); $('leave').focus({preventScroll: true})
+}
+
 // Backups: see backup.js for what a file holds and how it's checked.
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 $('write').onclick = async () => {
-  const text = BACKUP.write(kept || g, done, mistakes), name = `blood-chess-backup-${new Date().toLocaleDateString('sv')}.txt`
+  const text = BACKUP.write(at_home(), done, mistakes), name = `blood-chess-backup-${new Date().toLocaleDateString('sv')}.txt`
   const file = new File([text], name, {type: 'text/plain'})
   // On a phone, the share sheet offers to save the file or send it to another device.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({files: [file]})) {
@@ -1289,17 +1444,21 @@ const start = kept => {
   if (old && Array.isArray(old.fens) && old.fens.length === old.log?.length + 1) {
     g = {...g, ...old}
     // The page closed before the coach had spoken: put the move back rather than skip the advice.
-    if (g.log.length && !g.log.at(-1).rating && mover() !== g.side && !g.paused) { g.fens.pop(); g.log.pop() }
+    if (g.log.length && !g.log.at(-1).rating && mover() !== g.side && !g.paused && !g.foe) { g.fens.pop(); g.log.pop() }
   }
   try { done = {...done, ...JSON.parse(localStorage.getItem('chess-coach-puzzles'))} } catch {}
   if (!done.won || typeof done.won !== 'object') done.won = {}
   for (const k of ['lines', 'days', 'back']) if (!done[k] || typeof done[k] !== 'object') done[k] = {}
   if (!Array.isArray(done.day?.ids) || !done.day.won) done.day = null
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
+  try { const {games: all, site, name} = JSON.parse(localStorage.getItem('chess-coach-games')); if (Array.isArray(all)) { games = all; account = {site, name} } } catch {}
+  $('site').value = account.site; $('name').value = account.name
   show_mine()
+  show_games()
   $('theme').value = done.theme
   if (!$('theme').value) $('theme').value = done.theme = 'all'
   if (done.open) { open_puzzle(done[spot()]); show_mode() } else { show_due(); open() }
+  if (games.some(x => x.found === undefined)) dig()   // the page was closed before they were all checked
 }
 hot?.snapshot?.(() => kept || g)
 if (hot?.ready) hot.ready(start); else start(hot?.data)
