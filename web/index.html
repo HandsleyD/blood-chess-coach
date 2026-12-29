@@ -31,6 +31,11 @@ label{display:flex}
 #mode{display:flex;border:1px solid var(--line);border-radius:8px;background:var(--deep)}
 #mode button{border:0;min-height:42px;background:none}
 #mode button[aria-pressed=true]{background:var(--light);color:#190b0e}
+#to-day{position:relative}#to-day.due::after{content:"";position:absolute;top:5px;right:3px;width:8px;height:11px;background:var(--blood);clip-path:var(--drop)}
+@media(max-width:380px){#mode button{padding:8px 9px}}
+#week{display:flex;gap:4px;list-style:none;margin:10px 0 0;padding:0}
+#week li{width:44px;display:grid;justify-items:center;gap:4px;font-size:14px;line-height:1.2;color:var(--soft)}
+#week svg{width:24px;height:30px;fill:none;stroke:#a87a70;stroke-width:5}#week .won{color:var(--ink);font-weight:700}#week .won svg{fill:var(--blood);stroke:var(--blood)}
 #dots{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:10px 0 0;padding:0;max-height:244px;overflow:auto;position:relative}
 #backup summary{min-height:44px;padding:10px 0;font-weight:600;line-height:24px;color:var(--soft);cursor:pointer}#backup p{font-size:15px;color:var(--soft);max-width:60ch}#backup .row{margin:12px 0}
 #dots button{width:44px;padding:0;font-size:15px}
@@ -116,7 +121,7 @@ aside{display:grid;gap:16px;align-content:start}
 <main>
 <header>
   <h1><svg viewBox="0 0 100 120" aria-hidden="true"><path fill="currentColor" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z"/><g fill="#0c0909"><circle cx="50" cy="56" r="11"/><path d="M36 67h28v5H36zM43 72h14q1 14 9 21H34q8-7 9-21zM31 94h38v7H31z"/></g></svg>Blood Chess</h1>
-  <div id="mode" role="group" aria-label="What to do"><button type="button" id="to-play" aria-pressed="true">Play</button><button type="button" id="to-puzzles" aria-pressed="false">Puzzles</button><button type="button" id="to-end" aria-pressed="false">Endgames</button></div>
+  <div id="mode" role="group" aria-label="What to do"><button type="button" id="to-play" aria-pressed="true">Play</button><button type="button" id="to-day" aria-pressed="false">Daily</button><button type="button" id="to-puzzles" aria-pressed="false">Puzzles</button><button type="button" id="to-end" aria-pressed="false">Endgames</button></div>
   <form id="setup">
     <label><span class="sr">Your pieces</span><select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
     <label><span class="sr">Computer's strength</span><select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option><option value="4">Expert</option></select></label>
@@ -144,7 +149,7 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="keep">Play on</button>
       <button id="better">Show a better move</button>
     </div>
-    <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
+    <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button class="main" id="onward">Play a game</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
     <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
   </section>
@@ -155,10 +160,10 @@ aside{display:grid;gap:16px;align-content:start}
     <p id="weight"></p>
     <div id="key-moments"><h2>Key moments</h2><div id="moments"></div></div>
   </section>
-  <section id="progress" hidden><h2 id="tally"></h2><ol id="dots"></ol><div id="course"></div></section>
+  <section id="progress" hidden><h2 id="tally"></h2><div id="habit" hidden><p id="streak"></p><ol id="week" aria-label="The last seven days"></ol></div><ol id="dots"></ol><div id="course"></div></section>
   <section id="record"><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
   <details id="backup"><summary>Back up your progress</summary>
-    <p>Your game, solved puzzles, openings and mistakes are kept in this browser only. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
+    <p>Your game, solved puzzles, practice days, openings and mistakes are kept in this browser only. Save them to a file to keep them safe, or to carry them to another device. Loading a backup adds to what you have here.</p>
     <div class="row"><button type="button" id="write">Save a backup</button><button type="button" id="read">Load a backup</button><input type="file" id="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file" hidden></div>
     <p id="kept" role="status"></p>
   </details>
@@ -168,6 +173,7 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="puzzles.js"></script>
 <script src="openings.js"></script>
 <script src="endgames.js"></script>
+<script src="daily.js"></script>
 <script src="backup.js"></script>
 <script>
 {
@@ -291,8 +297,11 @@ let busy = true, chosen = null, focused = 'e2', arrows = [], hint = null, drag =
 // Puzzles borrow the board: `puzzle` is null in a normal game, and `kept` holds that game meanwhile.
 let puzzle = null, kept = null
 // Endgame lessons work the same way: `done.tab` is then 'end', and `done.last` names the lesson.
-let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: ''}
+// Daily practice is a third kind, with 'day' as its tab. `done.day` is the set in use: {date, ids, won}. `done.days`
+// has the dates that were finished, and `done.back` the puzzles that needed help and should return on another day.
+let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: ''}
 const ending = () => puzzle?.theme === 'end'
+const daily = () => !!puzzle && done.tab === 'day'
 
 // Looking back over a game: `at` counts the moves played on the board, `points` holds the player's score
 // after each. Null when not reviewing.
@@ -489,7 +498,8 @@ const draw = () => {
   $('solved').hidden = !puzzle?.over
   $('remove').hidden = puzzle?.theme !== 'mine'
   $('next').textContent = ending() ? 'Next lesson' : 'Next puzzle'
-  $('next').hidden = puzzle?.theme === 'mine' && !due().some(m => m.id !== puzzle.id)
+  $('next').hidden = daily() ? day_over() : puzzle?.theme === 'mine' && !due().some(m => m.id !== puzzle.id)
+  $('onward').hidden = !daily() || !day_over()
   if (puzzle) progress()
   show_guide()
   $('coach').classList.toggle('bad', !!g.paused && !g.paused.off)
@@ -752,10 +762,45 @@ addEventListener('keydown', e => {
 })
 
 const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', mate3: 'Find checkmate in three moves', win: 'Find the move that wins material', mine: 'Find a better move'}
-const listed = () => done.tab === 'end' ? ENDGAMES.map(p => ({...p, theme: 'end'})) : done.theme === 'mine' ? mistakes.map(m => ({...m, theme: 'mine', line: [m.best]})) : PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
+const as_puzzle = m => m && {...m, theme: 'mine', line: [m.best]}
+const find_puzzle = id => PUZZLES.find(p => p.id === id) || as_puzzle(mistakes.find(m => m.id === id))
+const listed = () => done.tab === 'end' ? ENDGAMES.map(p => ({...p, theme: 'end'})) : done.tab === 'day' ? done.day.ids.map(find_puzzle).filter(Boolean) : done.theme === 'mine' ? mistakes.map(as_puzzle) : PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
 /** Whether a puzzle needs no more work for now. */
-const settled = p => p.theme === 'mine' ? !is_due(p) : !!done.won[p.id]
+const settled = p => done.tab === 'day' ? !!done.day.won[p.id] : p.theme === 'mine' ? !is_due(p) : !!done.won[p.id]
 const task = () => puzzle.theme === 'mine' ? `You played ${puzzle.san} here, ${puzzle.rating === 'blunder' ? 'a blunder' : 'a mistake'}. You are ${colour()}.` : `You are ${colour()}, and it's your move.`
+
+/** Today's set, made when it's first asked for. */
+const deal = () => {
+  if (done.day?.date !== DAILY.date()) done.day = {date: DAILY.date(), ids: DAILY.pick({due: due(), back: done.back, puzzles: PUZZLES, won: done.won}), won: {}}
+  if (day_over()) done.days[done.day.date] = 1   // a mistake can drop off the list unsolved
+}
+const day_over = () => done.day.ids.every(id => done.day.won[id] || !find_puzzle(id))
+/** Counts a solved position towards today, wherever it was solved. `clean` means at once and without help.
+    Answers what to say about it, for daily practice. */
+const count_day = (id, clean) => {
+  const d = done.day
+  if (!d?.ids.includes(id) || !daily() && d.date !== DAILY.date()) return ''
+  const again = d.won[id], own = puzzle.theme === 'mine', over = day_over()
+  d.won[id] = 1
+  if (!again && !own) { if (clean) delete done.back[id]; else done.back[id] = 1 }
+  if (day_over()) done.days[d.date] = 1
+  show_due()
+  const why = again ? 'That was extra practice.' : own || clean ? '' : `You needed ${puzzle.helped ? 'help' : 'more than one try'}, so it comes back another day.`
+  const row = DAILY.streak(done.days)
+  return `${why} ${over || !day_over() ? '' : `That's your practice done for today. ${row > 1 ? `${row} days in a row!` : 'Five more are waiting tomorrow.'}`}`.trim()
+}
+const show_due = () => {
+  const left = !done.days[DAILY.date()]
+  $('to-day').classList.toggle('due', left); $('to-day').setAttribute('aria-label', left ? 'Daily, not done yet today' : 'Daily, done for today')
+}
+const show_habit = () => {
+  const row = DAILY.streak(done.days), today = done.days[DAILY.date()]
+  $('streak').textContent = row > 1 ? `${row} days in a row${today ? '' : ' so far'}.` : row ? today ? 'You practised today.' : 'You practised yesterday.' : 'Five short positions a day, your own mistakes first.'
+  fill('week', [6, 5, 4, 3, 2, 1, 0].map(ago => {
+    const date = DAILY.date(ago), at = new Date(`${date}T12:00`), won = done.days[date]
+    return `<li class="${won ? 'won' : ''}"><svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z"/></svg><span aria-hidden="true">${ago ? at.toLocaleDateString('en', {weekday: 'short'}) : 'Today'}</span><span class="sr">${at.toLocaleDateString('en', {weekday: 'long'})}: ${won ? 'done' : 'not done'}</span></li>`
+  }).join(''))
+}
 const show_mine = () => {
   const o = $('theme').querySelector('[value=mine]')
   o.disabled = !mistakes.length; o.textContent = mistakes.length ? 'My mistakes' : 'My mistakes (none yet)'
@@ -763,7 +808,8 @@ const show_mine = () => {
 const colour = () => g.side === 'w' ? 'White' : 'Black'
 
 const progress = () => {
-  $('dots').hidden = ending(); $('course').hidden = !ending()
+  $('dots').hidden = ending(); $('course').hidden = !ending(); $('habit').hidden = !daily()
+  if (daily()) show_habit()
   if (ending()) {
     const all = listed()
     $('tally').textContent = `${all.filter(settled).length} of ${all.length} lessons done`
@@ -771,25 +817,28 @@ const progress = () => {
     return
   }
   const all = listed(), won = all.filter(settled).length, known = all.filter(learned).length
-  $('tally').textContent = puzzle.theme === 'mine' ? `${all.length - won} to practise now, ${won - known} later, ${known} learned` : `${won} of ${all.length} solved`
-  fill('dots', all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${settled(p) ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${settled(p) ? p.theme === 'mine' ? ', nothing to do now' : ', solved' : ''}">${i + 1}</button></li>`).join(''))
+  $('tally').textContent = daily() ? `${won} of ${all.length} done today` : puzzle.theme === 'mine' ? `${all.length - won} to practise now, ${won - known} later, ${known} learned` : `${won} of ${all.length} solved`
+  fill('dots', all.map((p, i) => `<li><button type="button" data-id="${p.id}" class="${settled(p) ? 'won' : ''}" ${p.id === puzzle.id ? 'aria-current="true"' : ''} aria-label="Puzzle ${i + 1}${settled(p) ? daily() ? ', done' : p.theme === 'mine' ? ', nothing to do now' : ', solved' : ''}">${i + 1}</button></li>`).join(''))
   const d = $('dots'), b = d.querySelector('[aria-current]')
   if (b && d.dataset.at !== puzzle.id) { d.dataset.at = puzzle.id; d.scrollTop = b.offsetTop - d.clientHeight / 2 }
 }
 
+/** Where the place in each kind of practice is kept. */
+const spot = () => ({end: 'last', day: 'today'})[done.tab] || 'at'
 /** Opens a puzzle by id, or the first unsolved one of the chosen kind. */
 const open_puzzle = async id => {
   forget()
   review = null
   show_mine()
-  if (done.tab !== 'end' && done.theme === 'mine' && !mistakes.length) $('theme').value = done.theme = 'all'
+  if (done.tab === 'day') deal()
+  if (!done.tab && done.theme === 'mine' && !mistakes.length) $('theme').value = done.theme = 'all'
   const all = listed()
   const p = all.find(p => p.id === id) || all.find(p => !settled(p)) || all[0]
   const side = p.fen.split(' ')[1]
   if (!puzzle) kept = g
   puzzle = {...p, at: 0, helped: false, over: false}
   g = {fens: [p.fen], log: [], side, level: g.level, flip: side === 'b', paused: null, note: null, guide: null}
-  done[done.tab === 'end' ? 'last' : 'at'] = p.id
+  done[spot()] = p.id
   focused = side === 'w' ? 'e2' : 'e7'
   turn++; busy = true; chosen = hint = null; arrows = []
   view = {moves: [], check: false, status: 'playing'}
@@ -797,7 +846,7 @@ const open_puzzle = async id => {
   if (!await look()) return
   if (ending()) return begin_ending()
   busy = false
-  tell(TASKS[p.theme], task())
+  tell(TASKS[p.theme], task(), daily() && settled(p) ? 'You\'ve done this one today, so this is extra practice.' : '')
   save(); draw()
 }
 const win_puzzle = async (before, squares) => {
@@ -807,12 +856,13 @@ const win_puzzle = async (before, squares) => {
   busy = false; puzzle.over = true
   if (puzzle.theme === 'mine') return win_mine(e.answer)
   if (!puzzle.helped) done.won[puzzle.id] = 1
-  const left = listed().filter(p => !done.won[p.id]).length
+  const left = listed().filter(p => !done.won[p.id]).length, today = count_day(puzzle.id, !puzzle.helped && !puzzle.missed)
   tell(puzzle.helped ? 'That\'s the answer' : 'Solved!', e.answer,
-    puzzle.helped ? 'It doesn\'t count as solved yet. Try it again without help, or move on.' : left ? '' : 'That was the last one of this kind. Well done!')
+    daily() ? today : puzzle.helped ? 'It doesn\'t count as solved yet. Try it again without help, or move on.' : left ? '' : 'That was the last one of this kind. Well done!')
   save(); draw()
-  $('next').focus({preventScroll: true})
+  go_on()
 }
+const go_on = () => $(['next', 'onward', 'again'].find(id => !$(id).hidden)).focus({preventScroll: true})
 const win_mine = answer => {
   const m = mistakes.find(m => m.id === puzzle.id), clean = !puzzle.helped && !puzzle.missed
   let after = 'This will come back soon, since you needed more than one try.'
@@ -822,10 +872,10 @@ const win_mine = answer => {
     after = learned(m) ? 'That\'s three times right. You\'ve learned this one.' : m.box === 1 ? 'It comes back tomorrow, to make sure it sticks.' : `It comes back in ${WAITS[m.box - 1]} days.`
   } else after = 'That was extra practice, so it still comes back when planned.'
   save_mistakes()
-  const more = due().some(x => x !== m)
-  tell(puzzle.helped ? 'That\'s the answer' : 'Right!', answer, after + (more ? '' : ' Nothing else to practise now.'))
+  const more = due().some(x => x !== m), today = count_day(m.id, clean)
+  tell(puzzle.helped ? 'That\'s the answer' : 'Right!', answer, after + (daily() ? today && ` ${today}` : more ? '' : ' Nothing else to practise now.'))
   save(); draw()
-  $(more ? 'next' : 'again').focus({preventScroll: true})
+  go_on()
 }
 /** Plays the puzzle's own next move, then the opponent's answer if there is one. */
 const advance = async squares => {
@@ -960,12 +1010,21 @@ const leave_puzzles = () => {
   show_mode(); open(); save()
 }
 const show_mode = () => {
-  $('to-play').setAttribute('aria-pressed', !puzzle); $('to-puzzles').setAttribute('aria-pressed', !!puzzle && !ending()); $('to-end').setAttribute('aria-pressed', ending())
+  $('to-play').setAttribute('aria-pressed', !puzzle); $('to-day').setAttribute('aria-pressed', daily()); $('to-puzzles').setAttribute('aria-pressed', !!puzzle && !done.tab); $('to-end').setAttribute('aria-pressed', ending())
   $('setup').hidden = $('record').hidden = !!puzzle
-  $('progress').hidden = !puzzle; $('pick').hidden = !puzzle || ending()
+  $('progress').hidden = !puzzle; $('pick').hidden = !puzzle || !!done.tab
+  show_due()
   $('promo').hidden = true
 }
-$('to-puzzles').onclick = () => { if (!puzzle || ending()) { done.tab = ''; open_puzzle(done.at); show_mode() } }
+$('to-day').onclick = () => { if (!daily() || done.day.date !== DAILY.date()) { done.tab = 'day'; open_puzzle(); show_mode() } }
+// Left open overnight, the page moves on to the new day when it's looked at again.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return
+  if (daily() && done.day.date !== DAILY.date() && (puzzle.over || !g.log.length && !busy)) open_puzzle()
+  show_due()
+})
+$('onward').onclick = () => { leave_puzzles(); to_board() }
+$('to-puzzles').onclick = () => { if (!puzzle || done.tab) { done.tab = ''; open_puzzle(done.at); show_mode() } }
 $('to-end').onclick = () => { if (!ending()) { done.tab = 'end'; open_puzzle(done.last); show_mode() } }
 $('to-play').onclick = () => { if (puzzle) leave_puzzles() }
 $('pick').onsubmit = e => e.preventDefault()
@@ -1187,7 +1246,8 @@ $('file').onchange = async () => {
   const all = OPENINGS.flatMap(lines_of).map(l => l.key)
   const b = file.size < 5e6 && BACKUP.read(await file.text(), new Set([...PUZZLES, ...ENDGAMES].map(p => p.id)), new Set(all))
   if (!b) { $('kept').textContent = 'That file isn\'t a Blood Chess backup. Nothing was changed.'; return }
-  const solved = b.solved.filter(id => !done.won[id]), lines = b.lines.filter(id => !done.lines[id])
+  const days = b.days.filter(d => !done.days[d]), solved = b.solved.filter(id => !done.won[id]), lines = b.lines.filter(id => !done.lines[id])
+  for (const d of days) done.days[d] = 1
   for (const id of solved) done.won[id] = 1
   for (const id of lines) done.lines[id] = 1
   let more = 0
@@ -1213,10 +1273,10 @@ $('file').onchange = async () => {
     if (kept) kept = game
     else { forget(); choosing = false; review = null; g = game; $('level').value = g.level; $('promo').hidden = true; open() }
   } else game = null
-  show_mine(); save_mistakes(); save()
+  show_mine(); show_due(); save_mistakes(); save()
   if (puzzle) progress()
   if (!$('book').hidden) draw_book()
-  const got = [solved.length && count(solved.length, 'solved puzzle or lesson', 'solved puzzles and lessons'), lines.length && count(lines.length, 'opening line'), more && count(more, 'mistake to practise', 'mistakes to practise'), game && 'your game'].filter(Boolean)
+  const got = [solved.length && count(solved.length, 'solved puzzle or lesson', 'solved puzzles and lessons'), days.length && count(days.length, 'day of practice', 'days of practice'), lines.length && count(lines.length, 'opening line'), more && count(more, 'mistake to practise', 'mistakes to practise'), game && 'your game'].filter(Boolean)
   $('kept').textContent = got.length ? `Added ${got.join(', ')}.` : 'Everything in that backup is already here.'
 }
 // An installed copy asks the browser not to clear its progress when space runs short.
@@ -1233,12 +1293,13 @@ const start = kept => {
   }
   try { done = {...done, ...JSON.parse(localStorage.getItem('chess-coach-puzzles'))} } catch {}
   if (!done.won || typeof done.won !== 'object') done.won = {}
-  if (!done.lines || typeof done.lines !== 'object') done.lines = {}
+  for (const k of ['lines', 'days', 'back']) if (!done[k] || typeof done[k] !== 'object') done[k] = {}
+  if (!Array.isArray(done.day?.ids) || !done.day.won) done.day = null
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
   show_mine()
   $('theme').value = done.theme
   if (!$('theme').value) $('theme').value = done.theme = 'all'
-  if (done.open) { open_puzzle(done.tab === 'end' ? done.last : done.at); show_mode() } else open()
+  if (done.open) { open_puzzle(done[spot()]); show_mode() } else { show_due(); open() }
 }
 hot?.snapshot?.(() => kept || g)
 if (hot?.ready) hot.ready(start); else start(hot?.data)

@@ -294,13 +294,69 @@ const parts = {
     ok('the lessons fit a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
+  async daily() {
+    const p = await open()
+    const at = date => p.clock.setFixedTime(new Date(`${date}T10:00`)), tally = () => p.innerText('#tally')
+    const kept = name => p.evaluate(name => JSON.parse(localStorage.getItem(`chess-coach-${name}`)), name)
+    // Solves whatever is on the board: a puzzle by its line, a mistake by its best move.
+    const solve = async () => {
+      const line = await p.evaluate(() => { const id = document.querySelector('#dots [aria-current]').dataset.id
+        return PUZZLES.find(z => z.id === id)?.line || [JSON.parse(localStorage.getItem('chess-coach-mistakes')).find(m => m.id === id).best] })
+      await says(p, 'your move|Find a better move')
+      for (let i = 0; i < line.length; i += 2) { await move(p, line[i]); await says(p, i + 1 < line.length ? 'What now' : 'Solved|Right') }
+    }
+    await at('2026-03-27')
+    await p.evaluate(fen => localStorage.setItem('chess-coach-mistakes', JSON.stringify([{id: fen.split(' ').slice(0, 4).join(' '), fen, best: 'e2e4', san: 'g4', rating: 'blunder', box: 0, due: 5}])), FOOLS)
+    await p.reload(); await says(p, 'Your move first')
+    ok('the tab shows that today isn\'t done', await p.locator('#to-day.due').count() === 1 && /not done/.test(await p.getAttribute('#to-day', 'aria-label')))
+    await move(p, 'e2e4'); await says(p, 'Black played')
+    await p.click('#to-day'); await says(p, 'You played g4 here')
+    ok('a day starts with your own mistake', /^0 of 5/.test(await tally()) && await p.isHidden('#pick') && await p.locator('#dots button').count() === 5)
+    await solve(); await says(p, 'comes back tomorrow')
+    ok('solving it counts for both', /^1 of 5/.test(await tally()) && (await kept('mistakes'))[0].box === 1)
+    await p.click('#next'); await says(p, 'your move'); await p.click('#solve'); await says(p, 'comes back another day')
+    ok('one that needed help is done for today, but not solved', /^2 of 5/.test(await tally()) && !Object.keys((await kept('puzzles')).won).length)
+    const helped = Object.keys((await kept('puzzles')).back)[0], set = (await kept('puzzles')).day.ids.join()
+    await p.click('#next'); await says(p, 'your move'); await p.reload(); await says(p, 'your move')
+    ok('the set survives a reload', /^2 of 5/.test(await tally()) && (await kept('puzzles')).day.ids.join() === set)
+    // A puzzle from today's set counts when it's solved among the other puzzles, too.
+    const third = await p.evaluate(() => document.querySelector('#dots [aria-current]').dataset.id)
+    await p.click('#to-puzzles'); await says(p, 'your move'); await p.evaluate(id => document.querySelector(`#dots [data-id="${id}"]`).click(), third); await solve()
+    await p.click('#to-day'); await says(p, 'your move')
+    ok('puzzles solved elsewhere count too', /^3 of 5/.test(await tally()))
+    await solve(); await p.click('#next'); await solve(); await says(p, 'practice done for today')
+    ok('the day ends with all five', /^5 of 5/.test(await tally()) && await p.isHidden('#next') && await p.isVisible('#onward') && await p.locator('#to-day.due').count() === 0 && await p.locator('#week .won').count() === 1)
+    await p.click('#onward'); await says(p, 'Carry on')
+    ok('and leads back to the game', /e4/.test(await p.innerText('#moves')))
+    await p.click('#to-day'); await says(p, 'extra practice')
+    // The next day, with the page left open all night.
+    await at('2026-03-28'); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await p.waitForFunction(() => /^0 of 5/.test(document.getElementById('tally').innerText)); await says(p, 'your move|You played')
+    const ids = (await kept('puzzles')).day.ids
+    ok('a new day brings a new set by itself, with the one that needed help', ids.includes(helped) && ids.join() !== set && /practised yesterday/.test(await p.innerText('#streak')))
+    for (let i = 0; i < 5; i++) { await solve(); if (i < 4) await p.click('#next') }
+    await says(p, '2 days in a row')
+    ok('solved without help, it stops coming back', !(await kept('puzzles')).back[helped])
+    await at('2026-03-30'); await p.reload(); await says(p, 'your move|You played')
+    ok('a missed day ends the row', !/in a row/.test(await p.innerText('#streak')) && await p.locator('#week .won').count() === 2)
+    // A mistake can drop off the list. If it was the last one left, the day is finished.
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('chess-coach-puzzles')); d.day.ids[0] = 'gone'; for (const id of d.day.ids.slice(1)) d.day.won[id] = 1; localStorage.setItem('chess-coach-puzzles', JSON.stringify(d)) })
+    await p.reload(); await says(p, 'extra practice')
+    ok('a mistake that is gone doesn\'t leave the day unfinished', /^4 of 4/.test(await tally()) && await p.locator('#week .won').count() === 3 && await p.locator('#to-day.due').count() === 0)
+    const q = await open(PHONE)
+    for (const width of [390, 360, 320]) {
+      await q.setViewportSize({width, height: 740}); await q.tap('#to-day'); await says(q, 'your move')
+      ok(`daily practice fits a phone ${width} pixels wide`, await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth && new Set([...document.querySelectorAll('#mode button')].map(b => b.offsetTop)).size === 1))
+    }
+    ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
+  },
   async backup() {
     const p = await open()
     await move(p, 'e2e4'); await says(p, 'Black played')
     await p.evaluate(() => {
       const fen = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2'
       localStorage.setItem('chess-coach-mistakes', JSON.stringify([{id: fen.split(' ').slice(0, 4).join(' '), fen, best: 'e2e4', san: 'g4', rating: 'blunder', box: 1, due: 5}]))
-      localStorage.setItem('chess-coach-puzzles', JSON.stringify({won: {'mate1-1': 1, 'win-2': 1}, lines: {italian: 1}}))
+      localStorage.setItem('chess-coach-puzzles', JSON.stringify({won: {'mate1-1': 1, 'win-2': 1}, lines: {italian: 1}, days: {'2026-01-05': 1}}))
     })
     await p.reload(); await says(p, 'Carry on')
     await p.click('#backup summary')
@@ -315,13 +371,13 @@ const parts = {
     }
     const q = await open(PHONE)
     const all = await load(q, text)
-    ok(`another device gets all of it: ${all}`, /2 solved puzzles.*1 opening line.*1 mistake to practise.*your game/.test(all) && await has(q, 'e4') && await moves(q) === 1)
+    ok(`another device gets all of it: ${all}`, /2 solved puzzles.*1 day of practice.*1 opening line.*1 mistake to practise.*your game/.test(all) && await has(q, 'e4') && await moves(q) === 1)
     ok('loading it again adds nothing', /already here/.test(await load(q, text)))
     await q.reload(); await says(q, 'Carry on')
     await q.click('#to-puzzles'); await says(q, 'your move')
     ok('and it stays', /^2 of/.test(await q.innerText('#tally')))
     const evil = JSON.parse(text), fen = evil.mistakes[0].fen
-    evil.solved = ['mate1-3', '"><img src=x onerror=boom()>', '__proto__']; evil.lines = ['<b>']; evil.game.moves = [['e2e5', '<b>']]
+    evil.solved = ['mate1-3', '"><img src=x onerror=boom()>', '__proto__']; evil.lines = ['<b>']; evil.days = ['<b>', '2999-01-01', '2026-13-01', 5]; evil.game.moves = [['e2e5', '<b>']]
     evil.mistakes = [{...evil.mistakes[0], san: '<img src=x>'}, {...evil.mistakes[0], fen: fen.replace('pppp', '<b>p')}, {...evil.mistakes[0], fen: fen.replace(' w ', ' b '), best: 'a1a8'}, null]
     ok('a tampered file brings in only what is real', /^Added 1 solved puzzle or lesson\.$/.test(await load(q, JSON.stringify(evil))) && await q.locator('main img').count() === 0)
     ok('other files are turned away', /isn't a Blood Chess backup/.test(await load(q, 'hello')) && /isn't/.test(await load(q, 'null')) && /isn't/.test(await load(q, '{"app":"x"}')))
