@@ -11,6 +11,7 @@
 ///   reply  a level, then a seed                -> the computer's move
 ///   themes  the moves of a line, with spaces    -> the ideas in it, such as a fork
 ///   slip  a bad move                           -> the ideas it missed, and those it allowed
+///   climb  a step from 1 to 20, then a seed   -> the computer's move at that strength
 ///   study                                      -> nothing new, but thinks a little longer about the position each time
 ///
 /// The one question without a position is `table`, then q, r or p: a whole ending (see `endgame.table`).
@@ -102,7 +103,7 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
         return std.json.encode(View { check: chess.in_check(pos, pos.white), status: state, moves })
     }
     if word == "weigh" { return std.json.encode(Weighed { score: coach.weigh(pos) }) }
-    if word == "study" || word == "hint" || word == "reply" || word == "judge" || word == "slip" {
+    if word == "study" || word == "hint" || word == "reply" || word == "climb" || word == "judge" || word == "slip" {
         if memory.len() < engine.MEMORY {
             let own = engine.blank()
             return answer_with(question, mut own)
@@ -126,6 +127,11 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
         // Only the top level plays its best, so the others don't get to use what was found before.
         let own: Vec<u64> = if level >= 4 { [] } else { engine.blank() }
         let found = if level >= 4 { engine.reply(pos, level, seed, mut memory) } else { engine.reply(pos, level, seed, mut own) }
+        let .Some(m) = found else { return refuse("the game is over") }
+        return std.json.encode(choice(pos, m))
+    }
+    if word == "climb" && lines.len() >= 4 {
+        let found = engine.climb(pos, std.num.parse_u64(lines[2]) ?? 1, std.num.parse_u64(lines[3]) ?? 0, mut memory)
         let .Some(m) = found else { return refuse("the game is over") }
         return std.json.encode(choice(pos, m))
     }

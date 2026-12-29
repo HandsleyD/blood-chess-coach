@@ -30,6 +30,7 @@ problem and offers to take the move back.
 - **Reviews your games** with a graph of who was ahead, the key moments and better moves. You can try again from any point.
 - **Brings your mistakes back as puzzles** after a day and then three days, until you've got each one right three times.
 - **Learns from your own games.** Fetch your latest 20 from Lichess or Chess.com by username, or paste any game in PGN. The coach finds your worst mistakes, turns them into practice, and can review each game.
+- **Plays at your level.** The computer has 20 steps of strength. It moves up when you win and down when you lose, so games stay close. Or pick a fixed level.
 - **Gives you five positions a day.** Your own mistakes come first, then puzzles you needed help with, then new ones. It keeps count of your days in a row.
 - **Sets 470 puzzles**, by kind or by theme: hanging pieces, forks, pins, skewers, discovered attacks and more. Stockfish checked that each has one best answer.
 - **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
@@ -114,6 +115,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `web/openings.js` | The openings and their explanations |
 | `web/endgames.js` | The endgame lessons |
 | `web/daily.js` | Picking each day's five positions, and counting days in a row |
+| `web/level.js` | Matching the computer to the player |
 | `web/import.js` | Fetching games from Lichess and Chess.com, and reading PGN |
 | `web/backup.js` | Saving progress to a file, and checking files that come back |
 | `test.sh`, `test/` | All the tests, described below |
@@ -130,6 +132,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `blood test --release` | The rules, against [published move counts](https://www.chessprogramming.org/Perft_Results), and the advice |
 | `node test/daily.mjs` | Which positions daily practice picks, and that days in a row are counted right in any time zone |
 | `node test/import.mjs` | Games in PGN are read correctly, whatever else is in them |
+| `node test/level.mjs` | The computer's 20 steps get stronger, and it settles on the player's level |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |
 | `node test/offline.mjs` | The site without a connection, and updating to a new version |

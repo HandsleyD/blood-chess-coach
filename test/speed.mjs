@@ -47,6 +47,7 @@ time('replies on Easy', [5, 20], p => ask('reply', p.fen, 1, 7))
 time('replies on Medium', [8, 40], p => ask('reply', p.fen, 2, 7))
 time('replies on Hard', [15, 70], p => ask('reply', p.fen, 3, 7))
 time('replies on Expert', [180, 450], p => ask('reply', p.fen, 4, 7))
+time('replies on level 19 of 20, the slowest', [50, 160], p => ask('climb', p.fen, 19, 7))
 for (const [kind, name, limit] of [['q', 'queen', 200], ['r', 'rook', 140], ['p', 'pawn', 80]]) {
   const runs = [0, 0, 0].map(() => { const t = performance.now(); ask('table', kind); return performance.now() - t }).sort((a, b) => a - b)
   ok(`works out every ${name} ending: ${Math.round(runs[1])} ms, at most ${limit}`, runs[1] <= limit)

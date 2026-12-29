@@ -101,3 +101,19 @@ test "both bishops count for the side that has them" {
     assert aspect(pos, true, Aspect.Bishops) == 0 && aspect(pos, false, Aspect.Bishops) > 0
     assert aspect(pos, true, Aspect.Passed) == 0
 }
+
+test "every step of the ladder plays, and the higher ones see more" {
+    let memory = blank()
+    // Taking the queen loses to checkmate on the back rank.
+    let trap = chess.parse_fen("3r2k1/5ppp/8/q7/8/8/5PPP/R5K1 w - - 0 1")?
+    let fell: u64 = 0
+    for seed in 0..20u64 {
+        for at in 1..=STEPS { assert climb(trap, at, seed, mut memory) is .Some(_) }
+        if climb(trap, 1, seed, mut memory) is .Some(m) { if m.to == 32 { fell += 1 } }
+    }
+    assert fell > 0
+    for seed in 0..20u64 {
+        let .Some(m) = climb(trap, 15, seed, mut memory) else { fail NotFound {} }
+        assert m.to != 32
+    }
+}

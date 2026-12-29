@@ -713,3 +713,53 @@ pub fn reply(pos: chess.Pos, level: u64, seed: u64, mut memory: [u64]) -> Option
     if close.is_empty() { return .None }
     .Some(close[seed % close.len()])
 }
+
+/// A number that looks random but follows from `seed`.
+@overflow(wrap)
+priv fn shuffled(seed: u64) -> u64 {
+    let x = seed * 0x9E3779B97F4A7C15
+    x ^= x >> 32
+    x *= 0xD6E8FEB86659FD93
+    x ^ x >> 32
+}
+
+/// Picks a move for a player who looks `depth` half-moves ahead, in tenths, and who misjudges each move by up to
+/// `blur` centipawns. A depth of 25 looks two half-moves ahead one time and three the next.
+priv fn human(pos: chess.Pos, depth: u64, blur: i64, seed: u64, mut memory: [u64]) -> Option<chess.Move> {
+    let b = Brain.new()
+    let far = depth / 10 + (if shuffled(seed) % 10 < depth % 10 { 1 } else { 0 })
+    let best: Option<chess.Move> = .None
+    let top = -INFINITE
+    let n: u64 = 0
+    for m in chess.legal_moves(pos) {
+        n += 1
+        let off = (shuffled(seed + n * 7919) % 1024).to_i64() * blur / 1023
+        // A move that can't beat the best so far needs no exact score.
+        let floor = if top == -INFINITE { -INFINITE } else { top + off }
+        let next = chess.apply(pos, m)
+        let s = -search(mut b, mut memory, next, chess.in_check(next, next.white), far - 1, 1, -INFINITE, -floor)
+        // Even checkmate can be overlooked, by those who misjudge a lot. A quicker one is easier to see.
+        let near = 3000 - 20 * mate_in(s).to_i64()
+        let felt = (if s > MATE_ZONE { near } else if s < -MATE_ZONE { -near } else { std.num.clamp(s, -2500, 2500) }) - off
+        if felt > top || best is .None { top = felt; best = .Some(m) }
+    }
+    best
+}
+
+/// How far each step of the ladder looks ahead, in tenths of half-moves, and how much it misjudges.
+/// Matches between neighbours showed that each step beats the one below in about two games out of three.
+const LADDER: [[i64; 2]; 19] = [
+    [10, 1200], [10, 1040], [10, 760], [10, 590], [10, 430], [11, 290], [15, 310], [17, 290], [20, 265], [20, 210]
+    [21, 150], [23, 115], [27, 90], [30, 72], [34, 53], [39, 37], [47, 20], [54, 12], [62, 8]
+]
+/// The steps there are. The last one plays its best, like the top level of `reply`.
+pub const STEPS: u64 = 20
+
+/// The computer's move on a step of the ladder, from 1 to `STEPS`.
+pub fn climb(pos: chess.Pos, at: u64, seed: u64, mut memory: [u64]) -> Option<chess.Move> {
+    if at >= STEPS { return reply(pos, 4, seed, mut memory) }
+    let rung = LADDER[std.num.max(at, 1) - 1]
+    // The top step uses what was found while the player was thinking. That would be unfair here.
+    let own = blank()
+    human(pos, rung[0].to_u64(), rung[1], seed, mut own)
+}

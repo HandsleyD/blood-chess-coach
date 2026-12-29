@@ -351,6 +351,33 @@ const parts = {
     }
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
+  async level() {
+    const p = await open(PHONE), shown = () => p.evaluate(() => document.getElementById('level').selectedOptions[0].textContent)
+    const skill = () => p.evaluate(() => JSON.parse(localStorage.getItem('chess-coach-puzzles')).skill), mate = '6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1'
+    ok('a new player starts at a level of their own', await shown() === 'My level (6)' && /level 6 of 20/.test(await p.innerText('#coach')))
+    const mine = {level: 'me', step: 6, fair: true}
+    await set_up(p, mate, mine); await move(p, 'e1e8'); await says(p, 'You win!'); await says(p, 'That was level 6 of 20. Your next game is at level (9|10)')
+    const won = await skill()
+    ok('a win moves it up', won.at > 8 && won.games === 1)
+    await p.reload(); await says(p, 'That was level 6'); await p.click('#undo'); await says(p, 'Your move again'); await move(p, 'e1e8'); await says(p, 'You win!')
+    ok('a game counts once', (await skill()).games === 1)
+    await p.click('#new'); await says(p, 'at level (9|10) of 20')
+    await move(p, 'e2e4'); await says(p, 'Black played')
+    ok('the computer replies at that level', /My level \((9|10)\)/.test(await shown()))
+    // Giving up a lost game counts, but only a long one.
+    const lost = {...mine, log: Array.from({length: 20}, () => ({squares: 'a2a3', san: 'a3', rating: 'good'})), fens: Array.from({length: 21}, (_, i) => `qqq1k3/8/${i < 20 ? `${i % 8 || ''}P${7 - i % 8 || ''}` : '8'}/8/${i > 7 && i < 16 ? 'P7' : i > 15 && i < 20 ? '1P6' : '8'}/8/8/4K3 w - - 0 30`)}
+    await set_up(p, mate, lost); await p.click('#new'); await says(p, 'Your move first')
+    await p.waitForFunction(() => /My level \([1-7]\)/.test(document.getElementById('level').selectedOptions[0].textContent))
+    ok('giving up a lost game moves it down', true)
+    await set_up(p, mate, {...mine, level: '2'}); await move(p, 'e1e8'); await says(p, 'You win!')
+    ok('a fixed level leaves it alone', !/That was level/.test(await p.innerText('#coach')))
+    const q = await open({...PHONE, viewport: {width: 360, height: 740}})
+    ok('even level 20 fits a narrow phone on one row', await q.evaluate(() => {
+      document.getElementById('level').firstElementChild.textContent = 'My level (20)'
+      return document.documentElement.scrollWidth <= innerWidth && new Set([...document.querySelectorAll('#setup select, #setup button')].map(e => e.getBoundingClientRect().y)).size === 1
+    }))
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
   async themes() {
     const p = await open()
     await p.click('#to-puzzles'); await says(p, 'Find')

@@ -5,7 +5,7 @@
 // a new version. It downloads in the background and shows the next time the page is opened.
 const VERSION = 'local'
 const STORE = `blood-chess-${VERSION}`
-const FILES = ['./', 'coach-wasm.js', 'puzzles.js', 'openings.js', 'endgames.js', 'daily.js', 'themes.js', 'import.js', 'backup.js', 'manifest.json',
+const FILES = ['./', 'coach-wasm.js', 'puzzles.js', 'openings.js', 'endgames.js', 'daily.js', 'level.js', 'themes.js', 'import.js', 'backup.js', 'manifest.json',
   'fonts/anton.woff2', 'fonts/figtree.woff2', 'fonts/jetbrainsmono.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-mask-512.png']
 

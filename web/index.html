@@ -119,6 +119,7 @@ aside{display:grid;gap:16px;align-content:start}
 #moves{position:relative}
 #moves button{justify-content:start;justify-self:start;font:inherit;background:none;border:0;min-height:36px;padding:2px 8px;margin-left:-8px}
 #moves [aria-current]{background:var(--light);color:#190b0e}#moves [aria-current] b{color:#b3142d}
+@media(max-width:480px){#setup{gap:6px}#setup select{padding:8px 26px 8px 10px;background-position:right 9px center}#setup button{padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -129,7 +130,7 @@ aside{display:grid;gap:16px;align-content:start}
   <div id="mode" role="group" aria-label="What to do"><button type="button" id="to-play" aria-pressed="true">Play</button><button type="button" id="to-day" aria-pressed="false">Daily</button><button type="button" id="to-puzzles" aria-pressed="false">Puzzles</button><button type="button" id="to-end" aria-pressed="false">Endgames</button></div>
   <form id="setup">
     <label><span class="sr">Your pieces</span><select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
-    <label><span class="sr">Computer's strength</span><select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option><option value="4">Expert</option></select></label>
+    <label><span class="sr">Computer's strength</span><select id="level"><option value="me" selected>My level</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option><option value="4">Expert</option></select></label>
     <button id="new">New game</button>
   </form>
   <form id="pick" hidden>
@@ -196,6 +197,7 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="openings.js"></script>
 <script src="endgames.js"></script>
 <script src="daily.js"></script>
+<script src="level.js"></script>
 <script src="themes.js"></script>
 <script src="import.js"></script>
 <script src="backup.js"></script>
@@ -290,7 +292,7 @@ const think = (text, early = false) => {
 const forget = only_early => {
   for (const [k, j] of jobs) if (!j.sent && (j.early || !only_early)) { jobs.delete(k); j.done(null) }
 }
-const SLOW = ['table', 'judge', 'slip', 'hint', 'reply', 'study']
+const SLOW = ['climb', 'table', 'judge', 'slip', 'hint', 'reply', 'study']
 const ask = (...lines) => SLOW.includes(lines[0]) ? think(lines.join('\n')) : quick(lines.join('\n'))
 /** Thinks about the position on the board for `time` ms, in steps of a few milliseconds so that nothing more urgent
     has to wait. What it finds stays in the worker's memory and makes the next verdict, hint or reply better and quicker. */
@@ -313,7 +315,7 @@ const foresee = s => {
 }
 
 /** The whole game. `fens` has one more entry than `log`. This is what gets saved. */
-let g = {fens: [START], log: [], side: 'w', level: '2', flip: false, paused: null, note: null, guide: null}
+let g = {fens: [START], log: [], side: 'w', level: 'me', fair: true, flip: false, paused: null, note: null, guide: null}
 let view = {moves: [], check: false, status: 'playing'}
 let turn = 0          // goes up whenever the game changes, so that late answers are dropped
 let busy = true, chosen = null, focused = 'e2', arrows = [], hint = null, drag = null
@@ -323,7 +325,7 @@ let puzzle = null, kept = null
 // Endgame lessons work the same way: `done.tab` is then 'end', and `done.last` names the lesson.
 // Daily practice is a third kind, with 'day' as its tab. `done.day` is the set in use: {date, ids, won}. `done.days`
 // has the dates that were finished, and `done.back` the puzzles that needed help and should return on another day.
-let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: ''}
+let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}}
 const ending = () => puzzle?.theme === 'end'
 const daily = () => !!puzzle && done.tab === 'day'
 
@@ -584,12 +586,31 @@ const trouble = () => {
   tell('The coach stopped working', 'Your browser may block WebAssembly, or something went wrong. Reload the page to go on, or start a new game.')
   draw()
 }
+/** The computer's step on the ladder in this game, or the one for the next game. */
+const step_of = () => g.level === 'me' && g.step || LEVEL.step(done.skill)
+const show_level = () => { $('level').value = g.level; $('level').firstElementChild.textContent = `My level (${step_of()})` }
+/** Moves the player's level after a game that was played on it from the start. Each game counts once. */
+const count_game = result => {
+  if (!g.fair || g.counted || g.level !== 'me') return
+  const was = step_of()
+  done.skill = LEVEL.after(done.skill, was, result)
+  const next = LEVEL.step(done.skill)
+  g.counted = `That was level ${was} of ${LEVEL.TOP}. Your next game ${next === was ? 'stays there' : `is at level ${next}`}.`
+}
+/** A game that is given up still counts if it was as good as decided. */
+const give_up = async () => {
+  if (puzzle || review || !g.fair || g.counted || g.log.length < 20 || view.status !== 'playing') return
+  const mine = mover() === g.side, a = await ask('weigh', now())
+  if (a && Math.abs(a.score) >= 500) count_game(a.score > 0 === mine ? 1 : 0)
+}
 const finish = () => {
   busy = false
   if (view.status === 'checkmate') {
-    if (mover() === g.side) tell('Checkmate', 'The computer wins this one. Undo your last move to try again, or start a new game.')
-    else tell('Checkmate. You win!', 'Well played. Start a new game when you like.')
-  } else tell(...ENDS[view.status])
+    const lost = mover() === g.side
+    count_game(lost ? 0 : 1)
+    if (lost) tell('Checkmate', 'The computer wins this one. Undo your last move to try again, or start a new game.', g.counted)
+    else tell('Checkmate. You win!', 'Well played. Start a new game when you like.', g.counted)
+  } else { count_game(.5); tell(...ENDS[view.status], g.counted) }
   save(); draw()
 }
 /** A few drops where a piece was taken. */
@@ -616,9 +637,10 @@ const reply = async () => {
   const taught = lesson() && book_move(), book = taught && squares_of(taught[0])
   // The computer never moves at once, as that would be hard to follow. On Expert it uses the time to think.
   const pause = new Promise(r => setTimeout(r, book ? 450 : 250))
-  if (!book && g.level >= 4) await study(230)
+  const me = g.level === 'me', top = me ? step_of() === LEVEL.TOP : g.level >= 4
+  if (!book && top) await study(230)
   if (t !== turn) return
-  const [m] = await Promise.all([book ? {squares: book, san: taught[0]} : ask('reply', now(), g.level, Math.floor(Math.random() * 1e6)), pause])
+  const [m] = await Promise.all([book ? {squares: book, san: taught[0]} : ask(me ? 'climb' : 'reply', now(), me ? step_of() : g.level, Math.floor(Math.random() * 1e6)), pause])
   if (t !== turn) return
   if (!m || m.error) return trouble()
   if (!await step(m.squares)) return
@@ -795,7 +817,7 @@ $('slip').onclick = () => { const s = review.slips; go((s.find(i => i + 1 > revi
 $('retry').onclick = () => {
   const k = turn_back(), {whole, ...played} = g, {foe, before, ...rest} = played
   if (k < 0) return
-  g = {...rest, fens: g.fens.slice(0, k + 1), log: g.log.slice(0, k), paused: null, note: null, guide: null, whole: whole || played}
+  g = {...rest, fair: false, fens: g.fens.slice(0, k + 1), log: g.log.slice(0, k), paused: null, note: null, guide: null, whole: whole || played}
   close_review(); save(); to_board()
 }
 $('whole').onclick = () => { forget(); g = g.whole; open(); save(); to_board() }
@@ -1120,7 +1142,7 @@ $('solve').onclick = async () => {
 /** Shows the game as it stands: at the start, after a reload and after New game. */
 const open = async () => {
   turn++; busy = true; chosen = hint = null; arrows = []
-  $('side').value = g.side; $('level').value = g.level
+  $('side').value = g.side; show_level()
   draw()
   if (!await look()) return
   if (g.foe) { busy = false; return start_review() }
@@ -1129,7 +1151,7 @@ const open = async () => {
   if (mover() !== g.side) { tell('The computer is thinking'); return reply() }
   busy = false
   if (lesson() || finished()) teach()
-  else tell(g.log.length ? 'Your move' : 'Your move first', g.log.length ? 'Carry on where you left off.' : 'Drag a piece, or pick it and then pick a square. I\'ll comment on every move.')
+  else tell(g.log.length ? 'Your move' : 'Your move first', g.log.length ? 'Carry on where you left off.' : 'Drag a piece, or pick it and then pick a square. I\'ll comment on every move.', !g.log.length && g.level === 'me' ? `The computer is at level ${step_of()} of ${LEVEL.TOP}. It goes up when you win, and down when you lose.` : '')
   draw()
 }
 
@@ -1278,12 +1300,20 @@ const free = change => {
 }
 $('show').onclick = () => free(() => g.guide.quiet = false)
 $('stop').onclick = () => free(() => g.guide = null)
-$('level').onchange = () => { g.level = $('level').value; save() }
+$('level').onchange = () => {
+  g.level = $('level').value; g.step = LEVEL.step(done.skill)
+  g.fair = g.level === 'me' && !g.log.length   // a game that changes level halfway says little
+  show_level(); save()
+}
 $('setup').onsubmit = e => { e.preventDefault(); new_game($('side').value) }
-const new_game = (side, guide = null) => {
+const new_game = async (side, guide = null) => {
+  const level = $('level').value
   forget()
+  const t = ++turn
+  await give_up()
+  if (t !== turn) return
   choosing = false; review = null
-  g = {fens: [START], log: [], side, level: $('level').value, flip: side === 'b', paused: null, note: null, guide}
+  g = {fens: [START], log: [], side, level, step: LEVEL.step(done.skill), fair: level === 'me', flip: side === 'b', paused: null, note: null, guide}
   focused = side === 'w' ? 'e2' : 'e7'
   $('promo').hidden = true; save(); open()
 }
@@ -1442,6 +1472,7 @@ $('file').onchange = async () => {
   for (const d of days) done.days[d] = 1
   for (const id of solved) done.won[id] = 1
   for (const id of lines) done.lines[id] = 1
+  if (b.skill.games > done.skill.games) done.skill = b.skill
   let more = 0
   for (const m of b.mistakes) {
     // For one that both have, the later date is the more recent practice.
@@ -1463,7 +1494,7 @@ $('file').onchange = async () => {
     game = {side: b.game.side, level: b.game.level, flip: b.game.side === 'b', paused: null, note: null, guide: null, ...game}
     if (game.log.length && !game.log.at(-1).rating && game.fens.at(-1).split(' ')[1] !== game.side) { game.fens.pop(); game.log.pop() }
     if (kept) kept = game
-    else { forget(); choosing = false; review = null; g = game; $('level').value = g.level; $('promo').hidden = true; open() }
+    else { forget(); choosing = false; review = null; g = game; $('promo').hidden = true; open() }
   } else game = null
   show_mine(); show_due(); save_mistakes(); name_slips(); save()
   if (puzzle) progress()
@@ -1486,6 +1517,7 @@ const start = kept => {
   try { done = {...done, ...JSON.parse(localStorage.getItem('chess-coach-puzzles'))} } catch {}
   if (!done.won || typeof done.won !== 'object') done.won = {}
   for (const k of ['lines', 'days', 'back']) if (!done[k] || typeof done[k] !== 'object') done[k] = {}
+  done.skill = LEVEL.read(done.skill)
   if (!Array.isArray(done.day?.ids) || !done.day.won) done.day = null
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
   try { const {games: all, site, name} = JSON.parse(localStorage.getItem('chess-coach-games')); if (Array.isArray(all)) { games = all; account = {site, name} } } catch {}
