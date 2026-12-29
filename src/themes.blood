@@ -1,0 +1,162 @@
+/// Names the ideas behind a line of moves, such as a fork or a pin. An idea only counts when it pays: a fork, for
+/// example, must go on to take one of the pieces it attacked.
+namespace themes
+
+/// Every theme there is, by the name the page knows it by.
+pub const ALL: [str; 10] = ["fork", "pin", "skewer", "discovered", "defender", "trapped", "backrank", "free", "sacrifice", "queening"]
+/// What a line has to win, in centipawns, unless it is checkmate.
+const PAYS: i64 = 150
+
+priv fn between(a: u64, b: u64, sq: u64) -> bool {
+    let f = chess.file_of(b).to_i64() - chess.file_of(a).to_i64()
+    let r = chess.rank_of(b).to_i64() - chess.rank_of(a).to_i64()
+    if f != 0 && r != 0 && f != r && f != -r { return false }
+    let sf: i64 = if f > 0 { 1 } else if f < 0 { -1 } else { 0 }
+    let sr: i64 = if r > 0 { 1 } else if r < 0 { -1 } else { 0 }
+    let at = chess.step(a, sf, sr)
+    while at != b && at != chess.NONE {
+        if at == sq { return true }
+        at = chess.step(at, sf, sr)
+    }
+    false
+}
+
+priv fn long_range(k: u8) -> bool { k == chess.BISHOP || k == chess.ROOK || k == chess.QUEEN }
+
+/// Whether the piece on `sq` may not leave because its king stands behind it.
+priv fn pinned(pos: chess.Pos, sq: u64) -> bool {
+    let white = chess.is_white(pos.board[sq])
+    for from in 0..64u64 {
+        if chess.is_side(pos.board[from], !white) && coach.pin(pos, from) == Option<u64>.Some(sq) { return true }
+    }
+    false
+}
+
+/// Whether a defender would take back on `sq`, but can't because it is pinned.
+priv fn pin_guards(pos: chess.Pos, sq: u64) -> bool {
+    let free = false
+    let held = false
+    for from in 0..64u64 {
+        if !chess.is_side(pos.board[from], pos.white) || !chess.attacks(pos, from, sq) { continue }
+        let m = chess.Move { from, to: sq }
+        if chess.in_check(chess.apply(pos, m), pos.white) { if pinned(pos, from) { held = true } } else { free = true }
+    }
+    held && !free
+}
+
+/// Whether the piece on `sq` is lost wherever it goes. Its own side is to move.
+priv fn no_escape(pos: chess.Pos, sq: u64) -> bool {
+    for m in chess.legal_moves(pos) {
+        if m.from != sq { continue }
+        let got = engine.worth(chess.kind(pos.board[m.to]))
+        if engine.exchange(chess.apply(pos, m), m.to) - got < 100 { return false }
+    }
+    true
+}
+
+/// Checkmate along the back rank, by a king whose own men take away its way out.
+priv fn back_rank(pos: chess.Pos, m: chess.Move) -> bool {
+    let king = chess.king_square(pos, pos.white)
+    let home: u64 = if pos.white { 0 } else { 7 }
+    let up: i64 = if pos.white { 1 } else { -1 }
+    if chess.rank_of(king) != home || chess.rank_of(m.to) != home { return false }
+    if !chess.attacks(pos, m.to, king) || chess.kind(pos.board[m.to]) == chess.KING { return false }
+    let blocked: u64 = 0
+    for d in [-1i64, 0, 1] {
+        let sq = chess.step(king, d, up)
+        if sq != chess.NONE && chess.is_side(pos.board[sq], pos.white) { blocked += 1 }
+    }
+    blocked >= 2
+}
+
+/// The themes in a line that starts with a move by the side they are good for.
+pub fn find(start: chess.Pos, line: Vec<chess.Move>) -> Vec<str> {
+    if line.is_empty() { return [] }
+    let at: Vec<chess.Pos> = [start]
+    // The material won after each move.
+    let nets: Vec<i64> = [0]
+    for i in 0..line.len() {
+        let m = line[i]
+        let pos = at[i]
+        let kind = if !chess.is_capture(pos, m) { 0 } else if pos.board[m.to] == 0 { chess.PAWN } else { chess.kind(pos.board[m.to]) }
+        let gain = engine.worth(kind) + (if m.promo != 0 { engine.worth(m.promo) - 100 } else { 0 })
+        nets.push(nets[i] + (if i % 2 == 0 { gain } else { -gain }))
+        at.push(chess.apply(pos, m))
+    }
+    let end = at[line.len()]
+    let mate = line.len() % 2 == 1 && chess.in_check(end, end.white) && chess.legal_moves(end).is_empty()
+    let won = nets[line.len()]
+    if line.len() % 2 == 1 { won -= engine.exchange(end, line[line.len() - 1].to) }
+    if !mate && won < PAYS { return [] }
+
+    let has: [bool; 10] = [false; 10]
+    for i in 0..line.len() {
+        if i % 2 == 1 { continue }
+        let m = line[i]
+        let before = at[i]
+        let after = at[i + 1]
+        if m.promo != 0 { has[9] = true }
+        // Still behind after answering, so it wasn't just a trade.
+        if i >= 2 && nets[i + 1] <= -200 { has[8] = true }
+        // A check by a piece that didn't move.
+        if chess.in_check(after, after.white) {
+            let king = chess.king_square(after, after.white)
+            for sq in 0..64u64 {
+                if sq == m.to || !chess.is_side(after.board[sq], start.white) || !chess.attacks(after, sq, king) { continue }
+                if between(sq, king, m.from) { has[3] = true }
+            }
+        }
+        if !mate && pin_guards(after, m.to) && (chess.is_capture(before, m) || i + 2 < line.len()) { has[1] = true }
+        if i + 2 >= line.len() { continue }
+
+        let r = line[i + 1]
+        let n = line[i + 2]
+        let then = at[i + 2]
+        let last = mate && i + 3 == line.len()
+        let takes = chess.is_capture(then, n) && engine.exchange(then, n.to) >= 100
+        let stood = n.to != r.to
+        // The fork may have to wait for a check or two in between.
+        if !mate && takes && n.from == m.to && stood && coach.targets(after, m.to).contains(n.to) { has[0] = true }
+        if !mate && i + 4 < line.len() {
+            let late = line[i + 4]
+            let kept = n.from != m.to && n.to != late.to && line[i + 3].to != late.to && stood && r.to != late.to
+            if late.from == m.to && kept && engine.exchange(at[i + 4], late.to) >= 100 && coach.targets(after, m.to).contains(late.to) { has[0] = true }
+        }
+        if takes && !mate {
+            if stood && pinned(after, n.to) && engine.exchange(before, n.to) < 100 { has[1] = true }
+            // The front piece had to move, and uncovered what stood behind it.
+            if n.from == m.to && stood && long_range(chess.kind(then.board[n.from])) && between(n.from, n.to, r.from) {
+                let front = chess.kind(after.board[r.from])
+                if front == chess.KING || engine.worth(front) > engine.worth(chess.kind(then.board[n.to])) { has[2] = true }
+            }
+            // The piece that is taken had nowhere to go.
+            let sq = if stood { n.to } else { r.from }
+            let victim = chess.kind(after.board[sq])
+            if victim >= chess.KNIGHT && victim != chess.KING && chess.is_side(after.board[sq], after.white) {
+                let threat = chess.Pos { white: start.white, ep: chess.NONE, ..after }
+                if engine.exchange(threat, sq) >= 100 && engine.exchange(before, sq) < 100 && !chess.in_check(after, after.white) &&
+                    !pinned(after, sq) && no_escape(after, sq) { has[5] = true }
+            }
+        }
+        let queens = n.promo != 0 && engine.exchange(at[i + 3], n.to) == 0
+        if ((takes || queens) && !mate) || last {
+            if n.from != m.to && stood && long_range(chess.kind(then.board[n.from])) && between(n.from, n.to, m.from) { has[3] = true }
+            let early = !last && engine.exchange(before, n.to) >= 100
+            if stood && !early {
+                // A defender was taken, or had to leave its post.
+                let hit = before.board[m.to]
+                if hit != 0 && chess.kind(hit) != chess.KING && chess.attacks(before, m.to, n.to) && !chess.in_check(before, before.white) { has[4] = true }
+                let forced = r.to == m.to || chess.in_check(after, after.white)
+                if forced && (r.to == m.to || chess.kind(after.board[r.from]) != chess.KING) && chess.attacks(after, r.from, n.to) && !chess.attacks(then, r.to, n.to) {
+                    has[4] = true
+                }
+            }
+        }
+    }
+    let first = line[0]
+    if mate { has[6] = back_rank(end, line[line.len() - 1]) }
+    else if start.board[first.to] != 0 && engine.exchange(start, first.to) >= 200 { has[7] = true }
+    let out: Vec<str> = []
+    for i in 0..10u64 { if has[i] { out.push(ALL[i].clone()) } }
+    out
+}

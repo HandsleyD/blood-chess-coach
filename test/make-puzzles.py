@@ -2,7 +2,9 @@
 
 Every solver move must be the only good answer: the only mate (or the only fastest one), or the only move that wins.
 Needs the Python package `chess` and Stockfish. Prints one JSON object per line, without ids.
-Run: python make-puzzles.py /path/to/stockfish SECONDS SEED > new-puzzles.jsonl
+Run: python make-puzzles.py /path/to/stockfish SECONDS SEED [ideas] > new-puzzles.jsonl
+With `ideas` it passes over pieces that can simply be taken, and checkmates away from the back rank, as those are
+the most common by far. Then `node test/sort-puzzles.mjs new-puzzles.jsonl` adds what is needed.
 """
 import json, random, sys, time
 from multiprocessing import Pool
@@ -10,6 +12,8 @@ import chess, chess.engine
 
 VALUE = {1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 0}
 QUICK, MIDDLE, DEEP = (chess.engine.Limit(nodes=n) for n in (3000, 25_000, 400_000))
+
+IDEAS = 'ideas' in sys.argv
 
 def lead(b, side):
     return sum(VALUE[p.piece_type] * (1 if p.color == side else -1) for p in b.piece_map().values())
@@ -56,6 +60,16 @@ def wins(fish, b):
             return line[:-1]
     return None
 
+def plain(b, move, mate):
+    """Whether there is nothing to it: a piece simply taken, or a checkmate elsewhere than on the back rank."""
+    foe = not b.turn
+    if mate:
+        king, up = b.king(foe), -8 if b.turn else 8
+        front = [s for s in b.attacks(king) if (s - king) * up > 0 and abs(s - king) > 1]
+        return chess.square_rank(king) != (7 if b.turn else 0) or sum(b.color_at(s) == foe for s in front) < 2
+    hit = b.piece_type_at(move.to_square)
+    return bool(hit) and (not b.attackers(foe, move.to_square) or VALUE[hit] > VALUE[b.piece_type_at(move.from_square)] + 1)
+
 def work(job):
     seed, seconds = job
     rng, out, seen, stop = random.Random(seed), [], set(), time.time() + seconds
@@ -68,13 +82,13 @@ def work(job):
                     move, best, other = two(fish, b, QUICK)
                     sharp = other is not None and best.score(mate_score=9999) - other.score(mate_score=9999) > 150
                     mate = best.is_mate() and 0 < best.mate() <= 3
-                    if (sharp or mate) and ply - last > 5 and b.epd() not in seen:
+                    if (sharp or mate) and ply - last > 5 and b.epd() not in seen and not (IDEAS and plain(b, move, mate)):
                         seen.add(b.epd())
                         line = mates(fish, b) if mate else wins(fish, b) if best.score(mate_score=9999) < 1200 else None
                         if line:
                             last = ply
                             out.append({'theme': f'mate{(len(line) + 1) // 2}' if mate else 'win', 'fen': b.fen(), 'line': line})
-                if rng.random() < .12: b.push(rng.choice(list(b.legal_moves)))
+                if rng.random() < (.05 if IDEAS else .12): b.push(rng.choice(list(b.legal_moves)))
                 else: b.push(rng.choice(fish.analyse(b, QUICK, multipv=3))['pv'][0])
     return out
 

@@ -9,6 +9,8 @@
 ///   explain  a move                            -> a nudge towards it, and what it achieves
 ///   lesson  a move                             -> what it does in a simple ending, or how it goes wrong
 ///   reply  a level, then a seed                -> the computer's move
+///   themes  the moves of a line, with spaces    -> the ideas in it, such as a fork
+///   slip  a bad move                           -> the ideas it missed, and those it allowed
 ///   study                                      -> nothing new, but thinks a little longer about the position each time
 ///
 /// The one question without a position is `table`, then q, r or p: a whole ending (see `endgame.table`).
@@ -44,6 +46,12 @@ pub struct Studied { pub depth: u64, pub score: i64 }
 
 @derive(std.Json)
 pub struct Hinted { pub squares: str, pub nudge: str, pub answer: str }
+
+@derive(std.Json)
+pub struct Themed { pub themes: Vec<str> }
+
+@derive(std.Json)
+pub struct Slipped { pub missed: Vec<str>, pub allowed: Vec<str> }
 
 @derive(std.Json)
 pub struct Taught { pub idea: str, pub fault: str }
@@ -94,7 +102,7 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
         return std.json.encode(View { check: chess.in_check(pos, pos.white), status: state, moves })
     }
     if word == "weigh" { return std.json.encode(Weighed { score: coach.weigh(pos) }) }
-    if word == "study" || word == "hint" || word == "reply" || word == "judge" {
+    if word == "study" || word == "hint" || word == "reply" || word == "judge" || word == "slip" {
         if memory.len() < engine.MEMORY {
             let own = engine.blank()
             return answer_with(question, mut own)
@@ -122,6 +130,16 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
         return std.json.encode(choice(pos, m))
     }
     if lines.len() < 3 { return refuse("incomplete question") }
+    if word == "themes" {
+        let line: Vec<chess.Move> = []
+        let at = pos
+        for text in lines[2].split(" ") {
+            let .Some(m) = chess.find_move(at, text) else { return refuse("that move is not legal") }
+            line.push(m)
+            at = chess.apply(at, m)
+        }
+        return std.json.encode(Themed { themes: themes.find(pos, line) })
+    }
     let .Some(m) = chess.find_move(pos, lines[2]) else { return refuse("that move is not legal") }
     if word == "play" {
         return std.json.encode(Played { fen: chess.to_fen(chess.apply(pos, m)), san: chess.san(pos, m) })
@@ -132,6 +150,12 @@ pub fn answer_with(question: str, mut memory: [u64]) -> str {
         })
     }
     if word == "lesson" { return std.json.encode(Taught { idea: endgame.idea(pos, m), fault: endgame.fault(pos, m) }) }
+    if word == "slip" {
+        let brain = engine.Brain.recall(memory)
+        let known = engine.studied(pos, memory)
+        let s = coach.slip(mut brain, mut memory, pos, m, known)
+        return std.json.encode(Slipped { missed: s.missed.clone(), allowed: s.allowed.clone() })
+    }
     if word == "judge" {
         let brain = engine.Brain.recall(memory)
         let known = engine.studied(pos, memory)

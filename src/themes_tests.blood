@@ -1,0 +1,52 @@
+namespace themes
+
+priv fn told(fen: str, moves: str) -> str fails { chess.BadFen, NotFound } {
+    let pos = chess.parse_fen(fen)?
+    let line: Vec<chess.Move> = []
+    let at = pos
+    for text in moves.split(" ") {
+        let .Some(m) = chess.find_move(at, text) else { fail NotFound {} }
+        line.push(m)
+        at = chess.apply(at, m)
+    }
+    let out = ""
+    for t in find(pos, line) { out.push("$t ") }
+    out
+}
+
+test "a fork counts once it takes something" {
+    assert told("4k3/8/8/3r4/8/2N5/8/4K3 w - - 0 1", "Nxd5")? == "free "
+    assert told("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "Nc7+ Kd7 Nxa8")? == "fork "
+    // The rook escapes with a check of its own, so nothing is won.
+    assert told("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "Nc7+")? == ""
+}
+
+test "a fork may have to wait for a check" {
+    assert told("r2q2k1/pp4bp/3p1pp1/8/4PR1B/7P/PPPQ2P1/R5K1 b - - 0 20", "g5 Qd5+ Kh8 Rf2 gxh4")?.contains("fork")
+}
+
+test "pins, skewers and discovered attacks" {
+    assert told("4k3/8/4n3/8/3P4/8/8/R5K1 w - - 0 1", "Re1")? == ""
+    assert told("4k3/8/2n5/8/3P4/8/8/4KB2 w - - 0 1", "Bb5 Kd7 d5 Kd6 dxc6")?.contains("pin")
+    assert told("8/8/r7/8/8/k7/4K3/7R w - - 0 1", "Ra1+ Kb4 Rxa6")? == "skewer "
+    assert told("3qk3/8/8/8/3N4/8/8/3RK3 w - - 0 1", "Nc6 Kf7 Rxd8")?.contains("discovered")
+}
+
+test "a defender can be taken, or lured away" {
+    assert told("r1bqkb1r/4pp1p/p1p2np1/4p3/P1B5/2N5/1PP2PPP/R1BQK2R w KQkq - 0 10", "Bxf7+ Kxf7 Qxd8")? == "defender "
+    assert told("8/2P5/3K4/8/4p3/2r2kp1/R7/8 w - - 1 51", "Ra3 Rxa3 c8=Q")? == "queening "
+}
+
+test "a piece with nowhere to go is trapped" {
+    assert told("rnbqkbnr/pp4pp/2p1pp2/1N2N3/1B1P4/5Q2/P1P2PPP/1R2KB1R w Kkq - 0 13", "Qh5+ g6 Nxg6 hxg6 Qxh8 Bxb4+ Rxb4")?.contains("trapped")
+}
+
+test "back-rank checkmate needs a king boxed in by its own men" {
+    assert told("6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1", "Re8#")? == "backrank "
+    assert told("6k1/8/6K1/8/8/8/8/4R3 w - - 0 1", "Re8#")? == ""
+}
+
+test "a sacrifice gives something up, and a trade doesn't" {
+    assert told("r1b2rk1/ppp2ppp/2np4/3Q2B1/2B5/2P2N2/P1q3PP/4RK1R w - - 0 15", "Qxf7+ Rxf7 Re8#")?.contains("sacrifice")
+    assert !told("1r1k1r2/p2p1Bqp/bpnp4/4p3/6R1/2PP1Q2/PP3PP1/R1B1K3 b Q - 1 20", "Qxf7 Qxf7 Rxf7")?.contains("sacrifice")
+}

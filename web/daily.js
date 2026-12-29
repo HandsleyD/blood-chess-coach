@@ -12,13 +12,13 @@ const DAILY = {
     return n
   },
   /** Picks a day's positions: up to three mistakes that are due, up to two puzzles that needed help on an earlier
-      day, and then unsolved puzzles, from easier to harder. */
-  pick: ({due, back, puzzles, won}, random = Math.random) => {
+      day, and then unsolved puzzles, from easier to harder. Those that win material are on a theme from `weak`, if any. */
+  pick: ({due, back, puzzles, won, weak = []}, random = Math.random) => {
     const ids = [...due].sort((a, b) => a.due - b.due).slice(0, 3).map(m => m.id)
     ids.push(...puzzles.filter(p => back[p.id]).slice(0, Math.min(2, DAILY.SIZE - ids.length)).map(p => p.id))
-    for (const kind of ['mate1', 'win', 'mate2', 'win', 'mate3'].slice(0, DAILY.SIZE - ids.length)) {
+    for (const kind of ['mate1', weak[0] || 'win', 'mate2', weak[1] || 'win', 'mate3'].slice(0, DAILY.SIZE - ids.length)) {
       const left = puzzles.filter(p => !ids.includes(p.id)), fresh = left.filter(p => !won[p.id])
-      const from = [fresh.filter(p => p.theme === kind), fresh, left].find(all => all.length)
+      const from = [fresh.filter(p => p.theme === kind || p.also?.includes(kind)), fresh, left].find(all => all.length)
       ids.push(from[Math.floor(random() * from.length)].id)
     }
     return ids

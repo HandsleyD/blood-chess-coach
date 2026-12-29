@@ -351,6 +351,36 @@ const parts = {
     }
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
+  async themes() {
+    const p = await open()
+    await p.click('#to-puzzles'); await says(p, 'Find')
+    ok('themes are offered, with how many there are', await p.evaluate(() => [...document.querySelectorAll('#theme optgroup option')].every(o => / \(\d\d+\)$/.test(o.textContent)) && document.querySelectorAll('#theme optgroup option').length === 10))
+    ok('nothing in common without mistakes', await p.isHidden('#common') && await p.isHidden('#idea'))
+    await p.selectOption('#theme', 'fork'); await says(p, 'Find')
+    ok('a theme is explained', /two things at once/.test(await p.innerText('#idea')))
+    const fork = await p.evaluate(() => PUZZLES.find(z => z.also?.includes('fork')))
+    for (let i = 0; i < fork.line.length; i += 2) { await move(p, fork.line[i]); await says(p, i + 2 < fork.line.length ? 'Keep going' : 'Solved!') }
+    ok('and named once solved', /Themes?: .*fork/.test(await p.innerText('#coach')) && /^1 of/.test(await p.innerText('#tally')))
+    await p.reload(); await says(p, 'Find')
+    ok('the choice is kept', await p.inputValue('#theme') === 'fork')
+    // Three real mistakes from before themes existed: they are named in the background.
+    await p.evaluate(() => {
+      const fens = ['5rk1/1pq3p1/2np3p/p1p5/2PpNr2/PP1P3P/4B1P1/1R1Q1R1K w - - 5 26', 'r1b1kb1r/ppqnpp1p/2p5/3P4/3PP2B/P3nNP1/1P1N1P1P/R2QKB1R w KQk - 1 11', 'r1b2rk1/ppq1pp1p/2P4b/4P3/4P2B/P1Q1nNP1/1P1NBP1P/R3K2R w KQ - 5 16']
+      const rows = [[fens[1], 'f2e3', 'Qc1'], [fens[2], 'f2e3', 'h3'], ['4k3/8/8/3r4/8/2N5/8/4K3 w - - 0 1', 'c3d5', 'Kf1']]
+      localStorage.setItem('chess-coach-mistakes', JSON.stringify(rows.map(([fen, best, san]) => ({id: fen.split(' ').slice(0, 4).join(' '), fen, best, san, rating: 'blunder', box: 0, due: 1}))))
+      const d = JSON.parse(localStorage.getItem('chess-coach-puzzles')); d.day = null; localStorage.setItem('chess-coach-puzzles', JSON.stringify(d)); Storage.prototype.setItem = () => {}
+    })
+    await p.reload(); await p.waitForSelector('#habits button')
+    ok('it says what mistakes have in common', /Hanging pieces\s+In 3 of 3 mistakes\. You missed 3/.test(await p.innerText('#habits')))
+    await p.click('#to-day'); await says(p, 'Find a better move')
+    ok('the daily set leans that way', /extra practice on hanging pieces/.test(await p.innerText('#idea')))
+    await p.click('#habits button'); await says(p, 'Find')
+    ok('and leads to puzzles on it', await p.inputValue('#theme') === 'free' && /simply take it/.test(await p.innerText('#idea')) && await p.isVisible('#pick'))
+    const q = await open({...PHONE, viewport: {width: 360, height: 740}})
+    await q.tap('#to-puzzles'); await q.selectOption('#theme', 'backrank'); await says(q, 'checkmate')
+    ok('it fits a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
+  },
   async games() {
     const p = await open()
     const got = pattern => p.waitForFunction(x => new RegExp(x).test(document.getElementById('got').textContent), pattern, {timeout: 15000}).catch(async () => { throw Error(`expected "${pattern}", got: ${await p.textContent('#got')}`) })

@@ -50,12 +50,12 @@ priv fn listed(words: Vec<str>) -> str {
     out
 }
 
-/// The pieces that the piece on `sq` attacks together, if that is a real fork: at least two targets
+/// The squares that the piece on `sq` attacks together, if that is a real fork: at least two targets
 /// that are the king or can be won, by a piece that cannot simply be taken.
 /// The side to move is the side being forked.
-priv fn fork(pos: chess.Pos, sq: u64) -> Vec<str> {
+pub fn targets(pos: chess.Pos, sq: u64) -> Vec<u64> {
     if engine.exchange(pos, sq) > 0 { return [] }
-    let hits: Vec<str> = []
+    let hits: Vec<u64> = []
     // Passing leaves a checked king in check, so targets are compared by value instead.
     let mine = engine.worth(chess.kind(pos.board[sq]))
     for to in 0..64u64 {
@@ -63,13 +63,20 @@ priv fn fork(pos: chess.Pos, sq: u64) -> Vec<str> {
         if !chess.is_side(p, pos.white) || !chess.attacks(pos, sq, to) { continue }
         let k = chess.kind(p)
         let guarded = chess.attacked(pos, to, pos.white)
-        if k == chess.KING || engine.worth(k) > mine + 50 || (!guarded && k != chess.PAWN) { hits.push(name(p)) }
+        if k == chess.KING || engine.worth(k) > mine + 50 || (!guarded && k != chess.PAWN) { hits.push(to) }
     }
     if hits.len() >= 2 { hits } else { [] }
 }
 
+/// The names of the pieces it forks.
+priv fn fork(pos: chess.Pos, sq: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for to in targets(pos, sq) { out.push(name(pos.board[to])) }
+    out
+}
+
 /// The piece that the piece on `sq` pins to its king.
-priv fn pin(pos: chess.Pos, sq: u64) -> Option<u64> {
+pub fn pin(pos: chess.Pos, sq: u64) -> Option<u64> {
     let p = pos.board[sq]
     let k = chess.kind(p)
     for d in 0..8u64 {
@@ -301,6 +308,8 @@ priv fn harm(pos: chess.Pos, m: chess.Move, next: chess.Pos, answer: chess.Move)
 priv struct Line {
     /// The moves in standard notation, beginning with the one asked about.
     moves: Vec<str>
+    /// The same moves, but all the way when the line ends in checkmate.
+    path: Vec<chess.Move>
     /// What the first mover wins, less what they lose, in centipawns.
     net: i64
     /// How many pieces of each kind the first mover loses and wins, after taking out equal trades.
@@ -325,6 +334,7 @@ priv fn unsettled(pos: chess.Pos) -> bool {
 /// which makes this quick.
 priv fn follow(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, first: chess.Move) -> Line {
     let moves: Vec<str> = []
+    let path: Vec<chess.Move> = []
     // After each move: the balance so far, the kind taken and whether the first mover took it.
     let nets: Vec<i64> = []
     let taken: Vec<u8> = []
@@ -343,6 +353,7 @@ priv fn follow(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, first
             stuck = m.to != m.from + 2 && m.from != m.to + 2
         }
         moves.push(chess.san(at, m))
+        path.push(m)
         nets.push(net)
         taken.push(kind)
         at = chess.apply(at, m)
@@ -375,7 +386,8 @@ priv fn follow(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, first
         won[k] -= both
     }
     moves.truncate(end + 1)
-    Line { moves, net: nets[end], lost, won, stuck, checks, last: at }
+    if !chess.in_check(at, at.white) || !chess.legal_moves(at).is_empty() { path.truncate(end + 1) }
+    Line { moves, path, net: nets[end], lost, won, stuck, checks, last: at }
 }
 
 /// Pieces in words, the biggest first: "a rook and two pawns", or "" for none.
@@ -697,3 +709,16 @@ pub fn reveal(pos: chess.Pos, m: chess.Move) -> str { "Try ${chess.san(pos, m)}.
 
 /// Names a move and what it achieves, without looking ahead.
 pub fn praise(pos: chess.Pos, m: chess.Move) -> str { "${chess.san(pos, m)}.${because(pos, m)}" }
+
+/// The ideas behind a bad move: those it missed, and those it allowed the opponent.
+pub struct Slip { pub missed: Vec<str>, pub allowed: Vec<str> }
+
+pub fn slip(mut brain: engine.Brain, mut memory: [u64], pos: chess.Pos, m: chess.Move, studied: engine.Found) -> Slip {
+    let a = judge_with(mut brain, mut memory, pos, m, studied)
+    let missed: Vec<str> = if a.best is .Some(b) { themes.find(pos, follow(mut brain, mut memory, pos, b).path) } else { [] }
+    let next = chess.apply(pos, m)
+    let allowed: Vec<str> = if a.answer is .Some(r) { themes.find(next, follow(mut brain, mut memory, next, r).path) } else { [] }
+    if a.before > engine.MATE_ZONE { missed.push("mate") }
+    if a.after < -engine.MATE_ZONE { allowed.push("mate") }
+    Slip { missed, allowed }
+}

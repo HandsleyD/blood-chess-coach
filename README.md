@@ -31,7 +31,8 @@ problem and offers to take the move back.
 - **Brings your mistakes back as puzzles** after a day and then three days, until you've got each one right three times.
 - **Learns from your own games.** Fetch your latest 20 from Lichess or Chess.com by username, or paste any game in PGN. The coach finds your worst mistakes, turns them into practice, and can review each game.
 - **Gives you five positions a day.** Your own mistakes come first, then puzzles you needed help with, then new ones. It keeps count of your days in a row.
-- **Sets 300 puzzles**: checkmate in one, two or three, and winning material. Stockfish checked that each has one best answer.
+- **Sets 470 puzzles**, by kind or by theme: hanging pieces, forks, pins, skewers, discovered attacks and more. Stockfish checked that each has one best answer.
+- **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
 - **Teaches 11 endgames** against perfect defence. Blood works out each ending completely, so the move counts are exact.
 - **Keeps your progress yours.** It stays in your browser, and you can save it to a file to back it up or move it to another device.
 
@@ -100,6 +101,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `src/chess.blood` | Rules, legal moves, FEN and move notation |
 | `src/engine.blood` | Scores positions and picks the computer's moves |
 | `src/scores.blood` | What each piece is worth on each square |
+| `src/themes.blood` | Names the ideas in a line of moves, such as a fork or a pin |
 | `src/coach.blood` | Rates and explains moves |
 | `src/endgame.blood` | Works out simple endings completely |
 | `src/game.blood` | A game as text in, text out |
@@ -107,7 +109,8 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `src/web.blood` | What the browser can ask the coach |
 | `web/index.html` | The browser board |
 | `web/sw.js`, `web/manifest.json` | Offline use and installing |
-| `web/puzzles.js` | The puzzles |
+| `web/puzzles.js` | The puzzles, some of them from [Lichess's public-domain collection](https://database.lichess.org/#puzzles) |
+| `web/themes.js` | The themes in words, and what mistakes have in common |
 | `web/openings.js` | The openings and their explanations |
 | `web/endgames.js` | The endgame lessons |
 | `web/daily.js` | Picking each day's five positions, and counting days in a row |
@@ -135,7 +138,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `node test/fluid.mjs` | How fast the page responds and how smoothly it moves. Run it on its own too |
 
 The time limits suit an ordinary computer, so a slow one may miss them. `test/make-positions.py` makes a new set of
-graded positions, `test/make-puzzles.py` makes new puzzles, and `test/make-scores.py` fits the piece values.
+graded positions, `test/make-puzzles.py` makes new puzzles, `test/lichess-puzzles.mjs` picks some from Lichess's, `test/sort-puzzles.mjs` adds and labels them, and `test/make-scores.py` fits the piece values.
 All three need Stockfish.
 
 </details>

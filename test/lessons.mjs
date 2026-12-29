@@ -12,6 +12,7 @@ for (const p of PUZZLES) {
   }
   const status = ask('view', fen).status
   if (!why && p.theme.startsWith('mate') && (status !== 'checkmate' || p.line.length !== p.theme.at(-1) * 2 - 1)) why = `ends in ${status}`
+  if (!why && ask('themes', p.fen, p.line.join(' ')).themes.join() !== (p.also || []).join()) why = 'has the wrong themes: run test/sort-puzzles.mjs'
   if (why) { bad++; console.log(p.id, why) }
 }
 if (new Set(PUZZLES.map(p => p.id)).size !== PUZZLES.length) { bad++; console.log('duplicate ids') }

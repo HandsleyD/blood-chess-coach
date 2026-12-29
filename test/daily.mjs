@@ -31,3 +31,10 @@ for (let i = 0; i < 500; i++) for (const won of [{}, all, most]) {
   if (a.length !== 5 || new Set(a).size !== 5 || won === most && !(i % 2) && !a.includes('win-5')) right = false
 }
 ok('there are always five different ones, new ones as long as there are any', right)
+// Themes: what mistakes have in common, and a daily set that leans towards it.
+const common = load('themes.js', 'common'), THEMES = load('themes.js', 'THEMES')
+const slips = [['fork'], ['fork'], ['fork', 'pin'], ['pin'], []].map((missed, i) => ({ideas: {missed, allowed: i === 3 ? ['fork', 'pin'] : i ? [] : ['fork']}}))
+ok('a theme shows from three mistakes on, each counted once', JSON.stringify(common(slips)) === JSON.stringify([{id: 'fork', missed: 3, allowed: 2, all: 4}]) && common([{}, {}, {}]).length === 0)
+ok('every theme has puzzles, and a name', PUZZLES.every(p => (p.also || []).every(t => THEMES[t])) && Object.keys(THEMES).every(t => t === 'mate' || PUZZLES.filter(p => p.also?.includes(t)).length >= 12))
+const leaning = Array.from({length: 40}, () => DAILY.pick({due: [], back: {}, puzzles: PUZZLES, won: {}, weak: ['pin', 'fork']}))
+ok('the daily set has a puzzle on each weak spot', leaning.every(ids => new Set(ids).size === 5 && ['pin', 'fork'].every(t => ids.some(id => PUZZLES.find(p => p.id === id).also?.includes(t)))))

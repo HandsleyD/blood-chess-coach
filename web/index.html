@@ -40,7 +40,7 @@ label{display:flex}
 .extra form,.extra label{display:grid;gap:4px;justify-items:start}.extra form{gap:12px;margin:12px 0}.extra label{font-weight:600}
 .extra input,.extra textarea{font:400 16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--deep);border:1px solid #a87a70;border-radius:8px;min-height:44px;padding:9px 12px;width:min(100%,320px)}.extra textarea{width:100%;font:400 14px/1.5 var(--mono)}.extra label:has(textarea){width:100%}
 .extra input[aria-invalid=true]{border-color:#ff5f73;box-shadow:0 0 0 1px #ff5f73}
-#games{display:grid;gap:8px;margin:12px 0}#games button{display:block;text-align:start;width:100%}#games small{display:block;font:400 14px/1.4 Figtree,system-ui,sans-serif;margin-top:3px;color:var(--soft)}
+#games,#habits{display:grid;gap:8px;margin:12px 0}#games button,#habits button{display:block;text-align:start;width:100%}#games small,#habits small{display:block;font:400 14px/1.4 Figtree,system-ui,sans-serif;margin-top:3px;color:var(--soft)}
 #got:not(:empty){margin:12px 0;color:var(--ink)}.extra summary{min-height:44px;padding:10px 0;font-weight:600;line-height:24px;color:var(--soft);cursor:pointer}.extra p{font-size:15px;color:var(--soft);max-width:60ch}.extra .row{margin:12px 0}
 #dots button{width:44px;padding:0;font-size:15px}
 #dots .won{background:var(--light);color:#190b0e}
@@ -93,6 +93,7 @@ aside{display:grid;gap:16px;align-content:start}
 #book summary{min-height:44px;padding:10px 0;font-weight:800;font-size:16px;line-height:24px;cursor:pointer}#book summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #coach #book button,#course button{display:block;text-align:start}
 #course{margin-top:10px}#course .won,#course .won small{background:var(--light);color:#190b0e}#course [aria-current]{outline:3px solid var(--accent);outline-offset:-3px}
+#idea:empty{display:none}#idea{color:var(--soft);margin:6px 0 0}#common{margin-top:24px}
 #book small,#course small{display:block;font:400 14px/1.4 Figtree,system-ui,sans-serif;margin-top:3px}
 #coach :focus-visible{outline-color:#190b0e}
 #key{font-size:15px;color:#7a1f30}
@@ -164,7 +165,7 @@ aside{display:grid;gap:16px;align-content:start}
     <p id="weight"></p>
     <div id="key-moments"><h2>Key moments</h2><div id="moments"></div></div>
   </section>
-  <section id="progress" hidden><h2 id="tally"></h2><div id="habit" hidden><p id="streak"></p><ol id="week" aria-label="The last seven days"></ol></div><ol id="dots"></ol><div id="course"></div></section>
+  <section id="progress" hidden><h2 id="tally"></h2><p id="idea"></p><div id="habit" hidden><p id="streak"></p><ol id="week" aria-label="The last seven days"></ol></div><ol id="dots"></ol><div id="course"></div><div id="common" hidden><h2>What your mistakes have in common</h2><div id="habits"></div></div></section>
   <section id="record"><h2>Moves</h2><ol id="moves"></ol><p id="none">Your moves and the coach's marks will appear here.</p></section>
   <details id="bring" class="extra"><summary>Learn from your own games</summary>
     <p>The coach goes through games you played elsewhere, and turns your worst mistakes into practice.</p>
@@ -195,6 +196,7 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="openings.js"></script>
 <script src="endgames.js"></script>
 <script src="daily.js"></script>
+<script src="themes.js"></script>
 <script src="import.js"></script>
 <script src="backup.js"></script>
 <script>
@@ -288,7 +290,7 @@ const think = (text, early = false) => {
 const forget = only_early => {
   for (const [k, j] of jobs) if (!j.sent && (j.early || !only_early)) { jobs.delete(k); j.done(null) }
 }
-const SLOW = ['table', 'judge', 'hint', 'reply', 'study']
+const SLOW = ['table', 'judge', 'slip', 'hint', 'reply', 'study']
 const ask = (...lines) => SLOW.includes(lines[0]) ? think(lines.join('\n')) : quick(lines.join('\n'))
 /** Thinks about the position on the board for `time` ms, in steps of a few milliseconds so that nothing more urgent
     has to wait. What it finds stays in the worker's memory and makes the next verdict, hint or reply better and quicker. */
@@ -411,13 +413,36 @@ const save_mistakes = () => { try { localStorage.setItem('chess-coach-mistakes',
 const collect = (fen, san, a, anew, foe) => {
   const id = fen.split(' ').slice(0, 4).join(' '), old = mistakes.find(m => m.id === id)
   if (old && !anew) return
-  if (old) Object.assign(old, {san, rating: a.rating, box: 0, due: Date.now()})
+  if (old) Object.assign(old, {san, rating: a.rating, box: 0, due: Date.now(), ideas: null})
   else {
     if (mistakes.length >= KEEP) mistakes.splice(Math.max(0, mistakes.findIndex(learned)), 1)
     mistakes.push({id, fen, best: a.best, san, rating: a.rating, box: 0, due: Date.now(), ...foe && {foe}})
   }
   save_mistakes()
+  name_slips()
 }
+/** Works out in the background which ideas each mistake missed or allowed. */
+let naming = false
+const name_slips = async () => {
+  if (naming) return
+  naming = true
+  const none = !weak().length
+  for (let m; m = mistakes.find(m => !m.ideas);) {
+    const {fen, san} = m, text = ['slip', fen, san].join('\n')
+    let a
+    while (!(a = await think(text, true))) await new Promise(r => setTimeout(r, 150))
+    jobs.delete(text)
+    if (m.san === san) m.ideas = {missed: a.missed || [], allowed: a.allowed || []}
+  }
+  naming = false
+  save_mistakes()
+  if (none && weak().length) fresh_day()
+  if (puzzle) progress()
+}
+/** The themes the player slips on most, if there are puzzles for them. */
+const weak = () => common(mistakes.filter(m => !learned(m))).map(x => x.id).filter(id => PUZZLES.some(p => p.also?.includes(id))).slice(0, 2)
+/** Lets the daily set be picked anew, unless it's been started. */
+const fresh_day = () => { if (!daily() && done.day && !Object.keys(done.day.won).length) { done.day = null; save() } }
 
 const save = () => {
   try {
@@ -788,14 +813,17 @@ addEventListener('keydown', e => {
 const TASKS = {mate1: 'Find checkmate in one move', mate2: 'Find checkmate in two moves', mate3: 'Find checkmate in three moves', win: 'Find the move that wins material', mine: 'Find a better move'}
 const as_puzzle = m => m && {...m, theme: 'mine', line: [m.best]}
 const find_puzzle = id => PUZZLES.find(p => p.id === id) || as_puzzle(mistakes.find(m => m.id === id))
-const listed = () => done.tab === 'end' ? ENDGAMES.map(p => ({...p, theme: 'end'})) : done.tab === 'day' ? done.day.ids.map(find_puzzle).filter(Boolean) : done.theme === 'mine' ? mistakes.map(as_puzzle) : PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme)
+const listed = () => done.tab === 'end' ? ENDGAMES.map(p => ({...p, theme: 'end'})) : done.tab === 'day' ? done.day.ids.map(find_puzzle).filter(Boolean) : done.theme === 'mine' ? mistakes.map(as_puzzle) : PUZZLES.filter(p => done.theme === 'all' || p.theme === done.theme || p.also?.includes(done.theme))
 /** Whether a puzzle needs no more work for now. */
 const settled = p => done.tab === 'day' ? !!done.day.won[p.id] : p.theme === 'mine' ? !is_due(p) : !!done.won[p.id]
 const task = () => puzzle.theme === 'mine' ? `You played ${puzzle.san} here${puzzle.foe ? ` against ${puzzle.foe}` : ''}, ${puzzle.rating === 'blunder' ? 'a blunder' : 'a mistake'}. You are ${colour()}.` : `You are ${colour()}, and it's your move.`
 
 /** Today's set, made when it's first asked for. */
 const deal = () => {
-  if (done.day?.date !== DAILY.date()) done.day = {date: DAILY.date(), ids: DAILY.pick({due: due(), back: done.back, puzzles: PUZZLES, won: done.won}), won: {}}
+  if (done.day?.date !== DAILY.date()) {
+    const lean = weak(), ids = DAILY.pick({due: due(), back: done.back, puzzles: PUZZLES, won: done.won, weak: lean})
+    done.day = {date: DAILY.date(), ids, won: {}, lean: lean.filter(t => ids.some(id => PUZZLES.find(p => p.id === id)?.also?.includes(t)))}
+  }
   if (day_over()) done.days[done.day.date] = 1   // a mistake can drop off the list unsolved
 }
 const day_over = () => done.day.ids.every(id => done.day.won[id] || !find_puzzle(id))
@@ -834,6 +862,10 @@ const colour = () => g.side === 'w' ? 'White' : 'Black'
 const progress = () => {
   $('dots').hidden = ending(); $('course').hidden = !ending(); $('habit').hidden = !daily()
   if (daily()) show_habit()
+  const lean = done.day?.lean || [], habits = ending() ? [] : common(mistakes.filter(m => !learned(m))).slice(0, 4)
+  $('idea').textContent = ending() ? '' : daily() ? lean.length ? `Today has extra practice on ${lean.map(t => THEMES[t][0].toLowerCase()).join(' and ')}, where you slip most.` : '' : THEMES[done.theme]?.[2] || ''
+  $('common').hidden = !habits.length
+  fill('habits', habits.map(({id, all, missed, allowed}) => `<button type="button" data-theme="${id}">${THEMES[id][0]}<small>In ${all} of ${count(mistakes.filter(m => !learned(m)).length, 'mistake')}. ${[missed && `You missed ${missed === 1 ? 'one' : missed}`, allowed && `${missed ? '' : 'You '}allowed ${allowed === 1 ? 'one' : allowed}`].filter(Boolean).join(' and ')}.</small></button>`).join(''))
   if (ending()) {
     const all = listed()
     $('tally').textContent = `${all.filter(settled).length} of ${all.length} lessons done`
@@ -881,7 +913,7 @@ const win_puzzle = async (before, squares) => {
   if (puzzle.theme === 'mine') return win_mine(e.answer)
   if (!puzzle.helped) done.won[puzzle.id] = 1
   const left = listed().filter(p => !done.won[p.id]).length, today = count_day(puzzle.id, !puzzle.helped && !puzzle.missed)
-  tell(puzzle.helped ? 'That\'s the answer' : 'Solved!', e.answer,
+  tell(puzzle.helped ? 'That\'s the answer' : 'Solved!', puzzle.also ? `${e.answer} ${puzzle.also.length > 1 ? 'Themes' : 'Theme'}: ${puzzle.also.map(t => THEMES[t][1]).join(', ')}.` : e.answer,
     daily() ? today : puzzle.helped ? 'It doesn\'t count as solved yet. Try it again without help, or move on.' : left ? '' : 'That was the last one of this kind. Well done!')
   save(); draw()
   go_on()
@@ -1052,6 +1084,12 @@ $('to-puzzles').onclick = () => { if (!puzzle || done.tab) { done.tab = ''; open
 $('to-end').onclick = () => { if (!ending()) { done.tab = 'end'; open_puzzle(done.last); show_mode() } }
 $('to-play').onclick = () => { if (puzzle) leave_puzzles() }
 $('pick').onsubmit = e => e.preventDefault()
+$('habits').onclick = e => {
+  const id = e.target.closest('button')?.dataset.theme
+  if (!id) return
+  done.tab = ''; $('theme').value = done.theme = id === 'mate' ? 'mate1' : id
+  open_puzzle(); show_mode(); to_board()
+}
 $('theme').onchange = () => { done.theme = $('theme').value; open_puzzle() }
 $('dots').onclick = $('course').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (id) { $('promo').hidden = true; open_puzzle(id); to_board() } }
 $('next').onclick = () => {
@@ -1301,8 +1339,7 @@ const dig = async () => {
   }
   digging = false
   const more = mistakes.length - before
-  // A daily set that hasn't been started makes room for them.
-  if (more && !daily() && done.day && !Object.keys(done.day.won).length) { done.day = null; save() }
+  if (more) fresh_day()   // a daily set that hasn't been started makes room for them
   $('got').textContent = `All games checked. ${more ? `${count(more, 'new mistake')} to practise, in Daily and under Puzzles.` : 'No new mistakes to practise.'}${kept_back ? ` Your list is full at ${KEEP}, so ${kept_back} had to stay out.` : ''}`
   show_mine(); show_guide()
 }
@@ -1428,7 +1465,7 @@ $('file').onchange = async () => {
     if (kept) kept = game
     else { forget(); choosing = false; review = null; g = game; $('level').value = g.level; $('promo').hidden = true; open() }
   } else game = null
-  show_mine(); show_due(); save_mistakes(); save()
+  show_mine(); show_due(); save_mistakes(); name_slips(); save()
   if (puzzle) progress()
   if (!$('book').hidden) draw_book()
   const got = [solved.length && count(solved.length, 'solved puzzle or lesson', 'solved puzzles and lessons'), days.length && count(days.length, 'day of practice', 'days of practice'), lines.length && count(lines.length, 'opening line'), more && count(more, 'mistake to practise', 'mistakes to practise'), game && 'your game'].filter(Boolean)
@@ -1455,10 +1492,12 @@ const start = kept => {
   $('site').value = account.site; $('name').value = account.name
   show_mine()
   show_games()
+  $('theme').append(Object.assign(document.createElement('optgroup'), {label: 'By theme', innerHTML: Object.keys(THEMES).map(t => [t, PUZZLES.filter(p => p.also?.includes(t)).length]).filter(x => x[1]).map(([t, n]) => `<option value="${t}">${THEMES[t][0]} (${n})</option>`).join('')}))
   $('theme').value = done.theme
   if (!$('theme').value) $('theme').value = done.theme = 'all'
   if (done.open) { open_puzzle(done[spot()]); show_mode() } else { show_due(); open() }
   if (games.some(x => x.found === undefined)) dig()   // the page was closed before they were all checked
+  name_slips()
 }
 hot?.snapshot?.(() => kept || g)
 if (hot?.ready) hot.ready(start); else start(hot?.data)
