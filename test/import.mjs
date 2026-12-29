@@ -9,6 +9,9 @@ ok('comments, clocks, marks and side lines are left out',
   moves('1. e4! {[%clk 0:02:59.9]} 1... e5?! $6 {a (b) 1. d4} (1... c5 2. Nf3 (2. c3 d5) 2... d6) 2. Nf3 ; the rest of the line 2... f6\n2... Nc6+ 3. Bb5# *') === 'e4 e5 Nf3 Nc6 Bb5')
 ok('castling with zeros and letters, and promotions', moves('1. 0-0 O-O-O 2. 0-0-0+ e8=Q+ 3. exd8Q# 0-1') === 'O-O O-O-O O-O-O e8=Q exd8Q')
 ok('several games, with or without a result', moves('[White "A"]\n[Black "B"]\n\n1. e4 e5 1/2-1/2\n\n[White "C"]\n\n1. d4\n\n[White "D"]\n[Result "0-1"]\n\n1. c4 c5 0-1 1. g3 g6') === 'e4 e5 / d4 / c4 c5 / g3 g6')
+const timed = c => IMPORT.sort(IMPORT.parse(`[White "Ann"]\n[Black "Bob"]\n[TimeControl "${c}"]\n\n1. e4 {[%clk 0:03:00]} (1. d4 {[%clk 9:09:09]}) 1... e5 { [%eval 0.2] [%clk 0:02:59.9] } 2. Nf3 {nice} Nc6 {[%clk 1:00:01]} *`), 'Ann')[0]
+ok('clock times are read, also with gaps', JSON.stringify(timed('180+2').clocks) === '[180,179.9,null,3601]' && timed('180+2').control === '180+2')
+ok('games by post have no clock', !timed('1/86400').clocks && !timed('-').clocks)
 ok('unclosed or odd text does no harm', ['', '(', '{', '[White "', ') ) 1. e4', '[]', '\u0000\ufeff', '%'.repeat(9)].every(t => Array.isArray(IMPORT.parse(t))))
 let t = performance.now(); IMPORT.parse('[White "' + '\\"'.repeat(2e5)); IMPORT.parse('{'.repeat(3e4)); IMPORT.parse('1. e4 e5 '.repeat(1e5))
 ok(`nor does very long text: ${Math.round(performance.now() - t)} ms`, performance.now() - t < 3000)
@@ -28,5 +31,5 @@ answers[`${base}/2026/03`] = month(3, 8); answers[`${base}/2026/02`] = {games: [
 const got = (await IMPORT.fetch('chesscom', 'Ann')).split('\n\n')
 ok('Chess.com: the latest months, newest first, no further than needed', got.length === 20 && got[0] === '3.7' && got[8] === '2.14' && asked.length === 3)
 const fails = (site, name) => IMPORT.fetch(site, name).then(() => '', e => e.message)
-answers['https://lichess.org/api/games/user/busy?max=20&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence'] = {status: 429}
+answers['https://lichess.org/api/games/user/busy?max=20&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true'] = {status: 429}
 ok('unknown players and a busy site are told apart', await fails('chesscom', 'nobody') === 'missing' && await fails('lichess', 'nobody') === 'missing' && await fails('lichess', 'busy') === 'busy')

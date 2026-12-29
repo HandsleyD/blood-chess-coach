@@ -104,18 +104,20 @@ aside{display:grid;gap:16px;align-content:start}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(min-width:860px){main{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}header{grid-column:1/-1}h1{font-size:42px}h1 svg{width:32px;height:40px}#coach{min-height:210px}.frame{max-width:min(100%,calc(100dvh - 130px))}}
 #steps{gap:8px}
-#graph{position:relative;height:110px;background:var(--deep);border:1px solid var(--line);border-radius:8px;overflow:hidden;touch-action:pan-y;cursor:pointer}
+#graph,#spent{position:relative;height:110px;background:var(--deep);border:1px solid var(--line);border-radius:8px;overflow:hidden;touch-action:pan-y;cursor:pointer}
 #graph:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 #graph svg{position:absolute;inset:0;width:100%;height:100%}
-#graph>span{position:absolute;left:8px;font-size:13px;line-height:1;color:var(--soft);pointer-events:none}
+#graph>span,#spent>span{position:absolute;left:8px;font-size:13px;line-height:1;color:var(--soft);pointer-events:none}
 #graph i{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#ff4258;border:2px solid var(--deep)}
-#graph b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent)}
+#graph b,#spent b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent)}
 #scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 #weight{margin:8px 0 14px}
-#moments{display:grid;gap:8px;margin-bottom:4px}
-#moments button{justify-content:start;text-align:start;gap:12px}
-#moments b{font:700 15px/1.4 var(--mono);color:#ff5f73;flex:none}
-#moments small{font:400 15px/1.4 Figtree,system-ui,sans-serif}
+#spent{height:96px}#graph,#spent,.plot{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}#spent span{top:8px}#spent i{position:absolute;bottom:0;min-width:2px;max-width:12px;transform:translateX(-100%);border-radius:3px 3px 0 0;background:#dcbdb8}#spent .slip{background:#ff4258}
+#time-says{margin:8px 0 12px}#time-part{margin-bottom:14px}
+#moments,#thinks{display:grid;gap:8px;margin-bottom:4px}
+#moments button,#thinks button{justify-content:start;text-align:start;gap:12px}
+#moments b,#thinks b{font:700 15px/1.4 var(--mono);color:#ff5f73;flex:none}
+#thinks b.fine{color:var(--ink)}#moments small,#thinks small{font:400 15px/1.4 Figtree,system-ui,sans-serif}
 #moves{position:relative}
 #moves button{justify-content:start;justify-self:start;font:inherit;background:none;border:0;min-height:36px;padding:2px 8px;margin-left:-8px}
 #moves [aria-current]{background:var(--light);color:#190b0e}#moves [aria-current] b{color:#b3142d}
@@ -194,6 +196,7 @@ aside{display:grid;gap:16px;align-content:start}
     <h2>Who was ahead</h2>
     <div id="graph"><div id="plot"></div><span style="top:8px">You</span><span id="other" style="bottom:8px">Computer</span><b id="here"></b><input type="range" id="scrub" min="0" aria-label="Move of the game"></div>
     <p id="weight"></p>
+    <div id="time-part" hidden><h2>Where your time went</h2><div id="spent" aria-hidden="true"><div id="bars"></div><span id="most"></span><b id="here-too"></b></div><p id="time-says"></p><div id="thinks"></div></div>
     <div id="key-moments"><h2>Key moments</h2><div id="moments"></div></div>
   </section>
   <section id="progress" hidden><h2 id="tally"></h2><p id="idea"></p><div id="habit" hidden><p id="streak"></p><ol id="week" aria-label="The last seven days"></ol></div><ol id="dots"></ol><div id="course"></div><div id="common" hidden><h2>What your mistakes have in common</h2><div id="habits"></div></div></section>
@@ -727,8 +730,10 @@ const step = async (squares, rating) => {
   if (!r || r.error) { trouble(); return false }
   settle()
   if (t !== turn) return false   // too late
-  if (run) run.clock.left[run.side] += run.clock.add
-  g.fens.push(r.fen); g.log.push({squares, san: r.san, rating})
+  const c = g.clock, side = mover(), took = run && c.mark - c.left[side]
+  if (run) c.left[side] += c.add
+  g.fens.push(r.fen); g.log.push({squares, san: r.san, rating, ...took >= 0 && run && {ms: Math.round(took), left: Math.round(c.left[side])}})
+  if (c) c.mark = c.left[mover()]   // what the next move starts from
   if (r.san.includes('x')) splash(squares.slice(2, 4))
   chosen = null; hint = null; arrows = []
   return look()
@@ -902,16 +907,36 @@ const draw_review = () => {
   const line = points.map((_, i) => `${x(i)} ${y(i)}`).join('L')
   fill('plot', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50L${line}L100 50z" fill="#fff3ec" fill-opacity=".16"/><path d="M0 50H100" stroke="#dcbdb8" stroke-opacity=".5" vector-effect="non-scaling-stroke"/><path d="M${line}" fill="none" stroke="#fff3ec" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` +
     moments.map(i => `<i style="left:${x(i + 1)}%;top:${y(i + 1)}%"></i>`).join(''))
-  $('here').style.left = x(at) + '%'; $('other').textContent = g.foe ? 'Opponent' : 'Computer'
+  $('here').style.left = $('here-too').style.left = x(at) + '%'; $('other').textContent = g.foe ? 'Opponent' : 'Computer'
   $('scrub').max = n; $('scrub').value = at
   const words = in_words(points[at])
-  $('weight').textContent = `${at ? `${number(at - 1)} ${g.log[at - 1].san}: ` : 'Start: '}${words}`
+  $('weight').textContent = `${at ? `${number(at - 1)} ${g.log[at - 1].san}: ` : 'Start: '}${words}${at && g.log[at - 1].ms >= 0 ? ` ${own(at - 1) ? 'You' : rival()} took ${CLOCK.words(g.log[at - 1].ms)}, with ${CLOCK.show(g.log[at - 1].left)} left.` : ''}`
+  draw_times(x)
   $('scrub').setAttribute('aria-valuetext', $('weight').textContent)
   $('key-moments').hidden = !moments.length
   fill('moments', moments.map(i => { const m = g.log[i]; return `<button type="button" data-at="${i + 1}"><b>${number(i)} ${m.san} ${MARKS[m.rating]}</b><small>${m.seen.better.split(' is stronger')[0]} was better</small></button>` }).join(''))
   $('prev').disabled = !at; $('forth').disabled = at === n
   $('slip').disabled = !slips.length
   $('retry').disabled = turn_back() < 0
+}
+/** Where the player's time went, under the graph and on the same scale: a bar for each of their moves. */
+const draw_times = x => {
+  const base = g.clock ? parseInt(g.clock.id) * 60000 : g.base, bad = m => ['mistake', 'blunder'].includes(m.rating)
+  const all = base ? g.log.map((m, i) => ({...m, i, slip: bad(m)})).filter(m => m.ms >= 0 && own(m.i)) : [], s = CLOCK.study(all, base)
+  $('time-part').hidden = !s
+  if (!s) return
+  const most = Math.max(1000, ...all.map(m => m.ms)), wide = 140 / g.log.length, moved = i => parseInt(number(i))
+  fill('bars', all.map(m => `<i class="${m.slip ? 'slip' : ''}" style="left:${x(m.i + 1)}%;width:${wide}%;height:${Math.max(3, 74 * m.ms / most)}%"></i>`).join(''))
+  $('most').textContent = `${CLOCK.words(most)} at most`
+  const h = s.hasty.length, of = n => n === s.slips ? n === 1 ? 'Your one mistake was' : `All ${n} of your mistakes were` : `${n} of your ${s.slips} mistakes ${n === 1 ? 'was' : 'were'}`
+  $('time-says').textContent = [
+    `You usually took about ${CLOCK.words(s.usual)}.`, s.slips ? 'Red bars are mistakes.' : '',
+    h ? `${of(h)} played in half that or less, with time to spare.` : s.careful && !s.short?.slips ? 'You took your time over most of your mistakes, so rushing wasn\'t the problem.' : '',
+    s.short ? `From move ${moved(s.short.i)} on you were short of time${s.short.slips ? `, and made ${count(s.short.slips, 'mistake')} after that` : ''}.` : s.slips && s.left > base * .5 ? `You ended with ${CLOCK.show(s.left)} unused, so you could have thought longer.` : '',
+    g.flag === g.side ? 'Then your time ran out.' : '',
+  ].filter(Boolean).join(' ')
+  const show = [...s.hasty.slice(0, 3), ...s.long.filter(m => !s.hasty.includes(m))].sort((a, b) => a.i - b.i)
+  fill('thinks', show.map(m => `<button type="button" data-at="${m.i + 1}"><b class="${m.slip ? '' : 'fine'}">${number(m.i)} ${m.san}${m.slip ? ` ${MARKS[m.rating]}` : ''}</b><small>${s.hasty.includes(m) ? `Rushed: you took ${CLOCK.words(m.ms)}` : `Your ${m === [...s.long].sort((a, b) => b.ms - a.ms)[0] ? 'longest' : 'second longest'} think: ${CLOCK.words(m.ms)}`}</small></button>`).join(''))
 }
 /** Where trying again would start: before the player's move on show, or here if it is their turn. */
 const turn_back = () => review.at && own(review.at - 1) ? review.at - 1 : review.at < g.log.length && own(review.at) ? review.at : -1
@@ -922,17 +947,19 @@ $('prev').onclick = () => go(review.at - 1)
 $('forth').onclick = () => go(review.at + 1)
 $('slip').onclick = () => { const s = review.slips; go((s.find(i => i + 1 > review.at) ?? s[0]) + 1) }
 $('retry').onclick = () => {
-  const k = turn_back(), {whole, ...played} = g, {foe, before, clock, flag, ...rest} = played
+  const k = turn_back(), {whole, ...played} = g, {foe, before, clock, flag, base, ...rest} = played
   if (k < 0) return
   g = {...rest, fair: false, fens: g.fens.slice(0, k + 1), log: g.log.slice(0, k), paused: null, note: null, guide: null, whole: whole || played}
   close_review(); save(); to_board()
 }
 $('whole').onclick = () => { forget(); g = g.whole; open(); save(); to_board() }
-$('moments').onclick = $('moves').onclick = e => { const at = e.target.closest('[data-at]')?.dataset.at; if (at && review) go(+at) }
+$('moments').onclick = $('thinks').onclick = $('moves').onclick = e => { const at = e.target.closest('[data-at]')?.dataset.at; if (at && review) go(+at) }
 $('scrub').oninput = () => go(+$('scrub').value)
 const scrub = e => { const r = $('graph').getBoundingClientRect(), i = Math.round((e.clientX - r.left) / r.width * g.log.length); if (i !== review?.at) go(i) }
-$('graph').onpointerdown = e => { if (e.button) return; $('graph').setPointerCapture(e.pointerId); scrub(e) }
-$('graph').onpointermove = e => { if ($('graph').hasPointerCapture(e.pointerId)) scrub(e) }
+for (const area of [$('graph'), $('spent')]) {
+  area.onpointerdown = e => { if (e.button) return; area.setPointerCapture(e.pointerId); scrub(e) }
+  area.onpointermove = e => { if (area.hasPointerCapture(e.pointerId)) scrub(e) }
+}
 addEventListener('keydown', e => {
   if (!review?.points || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest?.('input, select')) return
   const to = {ArrowLeft: review.at - 1, ArrowRight: review.at + 1, Home: 0, End: g.log.length}[e.key]
@@ -1583,6 +1610,8 @@ const show_games = () => {
 }
 const add_games = all => {
   const fresh = all.filter(x => !games.some(y => y.id === x.id))
+  // Games from before the page read clock times get theirs now.
+  for (const x of all) { const y = x.clocks && games.find(y => y.id === x.id && !y.clocks); if (y) { y.clocks = x.clocks; y.control = x.control } }
   games = [...fresh, ...games].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 2 * IMPORT.MOST)
   save_games(); show_games()
   if (!fresh.length) { if (!digging) $('got').textContent = all.length > 1 ? 'You already have these games.' : 'You already have this game.' }
@@ -1639,7 +1668,8 @@ $('games').onclick = async e => {
   if (t !== turn) return
   if (!log.length) { $('got').textContent = 'That game has no moves I can show.'; return puzzle ? open_puzzle(puzzle.id) : open() }
   kept = puzzle = review = null; choosing = false
-  g = {fens, log, side: x.side, level: home.level, flip: x.side === 'b', paused: null, note: null, guide: null, foe: x.side === 'w' ? x.black : x.white, before: home}
+  if (x.clocks && x.control) CLOCK.spent(x.clocks, x.control).forEach((m, i) => { if (m && log[i]) Object.assign(log[i], m) })
+  g = {fens, log, side: x.side, level: home.level, flip: x.side === 'b', paused: null, note: null, guide: null, foe: x.side === 'w' ? x.black : x.white, before: home, ...x.clocks && {base: parseInt(x.control) * 1000}}
   show_mode(); save(); open()
   $('board').scrollIntoView({block: 'nearest'}); $('leave').focus({preventScroll: true})
 }

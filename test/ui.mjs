@@ -459,6 +459,34 @@ const parts = {
     ok('it fits a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     ok(`no errors ${p.errors} ${q.errors}`, !p.errors.length && !q.errors.length)
   },
+  async times() {
+    const p = await open(PHONE)
+    // A game from Lichess that rushes into a blunder, after one long think.
+    const san = 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4 Qc7 Bh6 gxh6'.split(' '), took = [0, 0, 5, 5, 6, 5, 5, 5, 6, 5, 5, 5, 40, 5, 5, 5, 6, 5, 5, 5, 5, 5, 1, 5]
+    const left = [180, 180], pgn = san.map((m, i) => { left[i % 2] -= took[i]; return `${i % 2 ? '' : `${i / 2 + 1}. `}${m} { [%clk 0:0${Math.floor(left[i % 2] / 60)}:${String(left[i % 2] % 60).padStart(2, '0')}] }` }).join(' ')
+    await p.click('#bring summary'); await p.fill('#name', 'Ann')
+    await p.fill('#pgn', `[White "Ann"]\n[Black "Bob"]\n[Result "0-1"]\n[TimeControl "180+0"]\n\n${pgn} 0-1`); await p.click('#ask-text [type=submit]')
+    await p.waitForFunction(() => /checked/.test(document.getElementById('got').textContent), null, {timeout: 20000})
+    await p.click('#games button'); await says(p, 'Your game against Bob')
+    const text = await p.innerText('#time-says')
+    ok(`the review says where the time went: ${text}`, /usually took about 5 seconds/.test(text) && /played in half that or less/.test(text))
+    ok('with a bar for each move, mistakes in red', await p.locator('#spent i').count() === 11 && await p.locator('#spent .slip').count() >= 1)
+    const thinks = await p.innerText('#thinks')
+    ok('the rushed mistake and the long think are listed', /Bh6 \?\??\s+Rushed: you took 1 second/.test(thinks) && /7\. Bb3\s+Your longest think: 40 seconds/.test(thinks))
+    await p.click('#thinks button >> nth=0'); await p.waitForFunction(() => /You took 40 seconds, with 1:59 left|You took 40 seconds/.test(document.getElementById('weight').textContent))
+    ok('each leads to its move', await p.evaluate(() => document.querySelector('#moves [aria-current]').textContent) === 'Bb3')
+    const box = await p.locator('#spent').boundingBox(); await p.touchscreen.tap(box.x + box.width * 23 / 24, box.y + 60)
+    await p.waitForFunction(() => /Bh6/.test(document.getElementById('weight').textContent)); ok('the bars can be tapped', true)
+    ok('it fits a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (process.env.SHOT) { await p.evaluate(() => document.getElementById('report').scrollIntoView()); await p.screenshot({path: process.env.SHOT}) }
+    // A game played here: each move's time is kept.
+    const q = await open()
+    await q.click('#timing'); await q.click('[data-time="5+3"]'); await move(q, 'e2e4'); await says(q, 'Black played'); await q.waitForTimeout(1100)
+    await move(q, 'd2d3'); await q.waitForFunction(() => JSON.parse(localStorage.getItem('chess-coach')).log.length === 4)
+    const log = await q.evaluate(() => JSON.parse(localStorage.getItem('chess-coach')).log)
+    ok(`moves keep the time they took: ${log.map(m => m.ms)}`, log[1].ms === undefined && log[2].ms >= 1000 && log[2].ms < 4000 && Math.abs(log[2].left - (303000 - log[2].ms)) < 50 && log[3].ms >= 200)
+    ok(`no errors ${p.errors} ${q.errors}`, !p.errors.length && !q.errors.length)
+  },
   async themes() {
     const p = await open()
     await p.click('#to-puzzles'); await says(p, 'Find')

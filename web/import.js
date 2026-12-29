@@ -4,13 +4,17 @@ const IMPORT = {
   MOST: 20,
   /** Reads the games in a PGN text, as [{tags, moves}]. Comments, clock times, marks and side lines are left out. */
   parse: text => {
-    const all = [], TOKEN = /\[\s*(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]|\{[^}]*(?:\}|$)|;[^\n]*|([()])|\$\d+|(1-0|0-1|1\/2-1\/2|\*)(?=\s|$|[[({;])|((?:O-O|0-0)(?:-[O0])?)|\d+\.*|([^\s(){};[\]$]+)|./gs
+    const all = [], TOKEN = /\[\s*(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]|\{([^}]*)(?:\}|$)|;[^\n]*|([()])|\$\d+|(1-0|0-1|1\/2-1\/2|\*)(?=\s|$|[[({;])|((?:O-O|0-0)(?:-[O0])?)|\d+\.*|([^\s(){};[\]$]+)|./gs
     let game = null, depth = 0
-    for (const [, tag, value, bracket, result, castles, word] of text.matchAll(TOKEN)) {
+    for (const [, tag, value, note, bracket, result, castles, word] of text.matchAll(TOKEN)) {
       if (tag && (depth = 0, !game || game.over || game.moves.length)) all.push(game = {tags: {}, moves: [], over: false})
       if (tag) game.tags[tag] = value.replace(/\\(.)/g, '$1')
       else if (bracket) depth = Math.max(0, depth + (bracket === '(' ? 1 : -1))
       else if (depth) continue
+      else if (note !== undefined) {
+        const [, h, m, s] = note.match(/\[%clk (\d{1,3}):(\d\d):(\d\d(?:\.\d+)?)\]/) || []
+        if (s && game?.moves.length) (game.clocks ??= [])[game.moves.length - 1] = h * 3600 + m * 60 + +s
+      }
       else if (result) { if (game) { game.over = true; game.tags.Result ??= result } }
       else if (castles || word) {
         if (!game || game.over) all.push(game = {tags: {}, moves: [], over: false})
@@ -26,12 +30,14 @@ const IMPORT = {
     const same = (a, b) => a.toLowerCase() === b.toLowerCase(), names = g => [g.tags.White || '', g.tags.Black || '']
     const common = parsed.length > 1 ? names(parsed[0]).filter(n => /[^?\s]/.test(n) && parsed.every(g => names(g).some(x => same(x, n)))) : []
     const me = parsed.some(g => names(g).some(n => name && same(n, name))) ? name : common.length === 1 ? common[0] : ''
-    return parsed.filter(g => /^(standard|from position|)$/i.test(g.tags.Variant || '')).map(({tags, moves}) => {
+    return parsed.filter(g => /^(standard|from position|)$/i.test(g.tags.Variant || '')).map(({tags, moves, clocks}) => {
       const [white, black] = [tags.White || 'White', tags.Black || 'Black'], date = (tags.UTCDate || tags.Date || '').replace(/\./g, '-')
       return {
         id: tags.GameId || tags.Link || [white, black, date, tags.UTCTime, ...moves].join(' '), white: white.slice(0, 40), black: black.slice(0, 40),
         side: me && same(white, me) ? 'w' : me && same(black, me) ? 'b' : '', result: tags.Result || '*', date: /^\d{4}-\d\d-\d\d$/.test(date) ? date : '',
         time: tags.UTCTime || '', start: tags.FEN || '', moves: moves.slice(0, 600),
+        // What the clock showed after each move, in seconds, if the game had one.
+        ...clocks && /^\d{1,5}(\+\d{1,3})?$/.test(tags.TimeControl) && {control: tags.TimeControl, clocks: Array.from(clocks.slice(0, 600), c => c ?? null)},
       }
     }).filter(g => g.side || !me).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, IMPORT.MOST)
   },
@@ -44,7 +50,7 @@ const IMPORT = {
       return r[kind]()
     }
     const who = encodeURIComponent(name)
-    if (site === 'lichess') return get(`https://lichess.org/api/games/user/${who}?max=${IMPORT.MOST}&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence`, 'text')
+    if (site === 'lichess') return get(`https://lichess.org/api/games/user/${who}?max=${IMPORT.MOST}&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true`, 'text')
     // Chess.com keeps a list for each month, so this goes back until there are enough.
     const {archives} = await get(`https://api.chess.com/pub/player/${who.toLowerCase()}/games/archives`, 'json'), found = []
     for (const url of archives.slice(-6).reverse()) {

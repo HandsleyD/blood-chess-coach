@@ -31,7 +31,7 @@ problem and offers to take the move back.
 - **Brings your mistakes back as puzzles** after a day and then three days, until you've got each one right three times.
 - **Learns from your own games.** Fetch your latest 20 from Lichess or Chess.com by username, or paste any game in PGN. The coach finds your worst mistakes, turns them into practice, and can review each game.
 - **Plays at your level.** The computer has 20 steps of strength. It moves up when you win and down when you lose, so games stay close. Or pick a fixed level.
-- **Plays with a clock**, from 3 to 15 minutes a side. The coach then keeps quiet until the game is over, as in a real one.
+- **Plays with a clock**, from 3 to 15 minutes a side. The coach then keeps quiet until the game is over, as in a real one. The review shows where your time went, also for games from Lichess and Chess.com.
 - **Gives you five positions a day.** Your own mistakes come first, then puzzles you needed help with, then new ones. It keeps count of your days in a row.
 - **Sets 470 puzzles**, by kind or by theme: hanging pieces, forks, pins, skewers, discovered attacks and more. Stockfish checked that each has one best answer.
 - **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
