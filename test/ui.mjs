@@ -417,6 +417,48 @@ const parts = {
     ok('it fits a small phone', await q.evaluate(() => { const d = document.getElementById('stats'); return d.scrollWidth <= d.clientWidth && document.documentElement.scrollWidth <= innerWidth }))
     ok(`no errors ${p.errors} ${q.errors}`, !p.errors.length && !q.errors.length)
   },
+  async clock() {
+    const p = await open(PHONE), START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    const left = () => p.evaluate(() => [...document.querySelectorAll('#clock b')].map(b => b.textContent)), hidden = id => p.locator(`#${id}`).isHidden(), secs = s => s.split(':').reduce((m, x) => m * 60 + +x, 0)
+    ok('without a clock there is none', await hidden('clock'))
+    await p.click('#timing'); await says(p, 'How much time'); await p.click('[data-time="3+2"]'); await says(p, 'The clock starts once')
+    ok('a clock can be picked', (await left()).join() === '3:00,3:00' && await p.innerText('#timing') === 'Clock: 3 min + 2 sec')
+    await p.waitForTimeout(400)
+    ok('it stands still before the first moves', (await left()).join() === '3:00,3:00')
+    await move(p, 'e2e4'); await says(p, 'Black played'); await p.waitForTimeout(1200)
+    ok('then the player\'s time runs', secs((await left())[0]) < 180 && await p.evaluate(() => document.querySelector('#clock .on b') === document.querySelector('#clock b')))
+    ok('there are no hints or take-backs', await hidden('hint') && await hidden('undo') && await hidden('review'))
+    await p.click('#to-stats'); const then = await left(); await p.waitForTimeout(1200)
+    ok('it stops while the player looks elsewhere', (await left()).join() === then.join())
+    await p.click('#stats-close'); await p.click('#to-puzzles'); await says(p, 'your move')
+    ok('puzzles have no clock', await hidden('clock')); await p.click('#to-play'); await says(p, 'Carry on')
+    ok('and the game keeps its time', Math.abs(secs((await left())[0]) - secs(then[0])) <= 1)
+    // Seconds are added with a move, and a blunder doesn't stop the game.
+    const clock = (you, them, add = 0) => ({id: '5+3', add, left: {w: you, b: them}}), row = (fen, n = 2) => ({fens: Array(n).fill(START).concat(fen), log: Array.from({length: n}, () => ({squares: 'a2a3', san: 'a3', rating: 'good'}))})
+    const BAD = 'rnbqkbnr/ppp2ppp/8/3pp3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3'
+    await set_up(p, BAD, {...row(BAD), clock: clock(100000, 100000, 3000)})
+    await move(p, 'd1h5'); await p.waitForFunction(() => /^1:4[0-3]$/.test(document.querySelector('#clock b').textContent))
+    await says(p, 'Black played'); await move(p, 'h5h7'); await says(p, 'Black played')
+    ok('seconds are added, and a blunder doesn\'t stop the game', await hidden('choices') && await p.locator('#moves b').count() === 0)
+    // Out of time.
+    await set_up(p, BAD, {...row(BAD), level: 'me', step: 6, fair: true, slips: 2, tried: 12, clock: clock(900, 60000)})
+    ok('it warns when time is short', await p.locator('#clock .low').count() === 1 && /10 seconds left/.test(await p.textContent('#clock-says')))
+    await says(p, 'Out of time[^]*I counted 2 mistakes in your 12 moves[^]*That was level 6')
+    ok('running out of time loses', (await left())[0] === '0:00.0' && await p.locator('.sq.mv').count() === 0)
+    await p.click('#recap'); await says(p, 'in review')
+    ok('the review follows, with the marks', await hidden('clock') && !await p.locator('#retry').isHidden())
+    await p.click('#leave'); await says(p, 'Out of time')
+    const EVEN = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'
+    await set_up(p, EVEN, {...row(EVEN), clock: clock(500, 60000)}); await says(p, 'A draw[^]*enough pieces left')
+    ok('it\'s a draw if the computer couldn\'t have won', true)
+    const THEIRS = '4k3/4p3/8/8/8/8/4P3/4K3 b - - 0 1'
+    await p.evaluate(() => 0); const q = await open(PHONE)
+    await q.evaluate(g => { localStorage.setItem('chess-coach', JSON.stringify(g)); Storage.prototype.setItem = () => {} }, {...row(THEIRS), side: 'w', level: '1', flip: false, paused: null, note: null, clock: clock(60000, 120)})
+    await q.reload(); await says(q, 'You win on time')
+    ok('the computer can run out too', true)
+    ok('it fits a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    ok(`no errors ${p.errors} ${q.errors}`, !p.errors.length && !q.errors.length)
+  },
   async themes() {
     const p = await open()
     await p.click('#to-puzzles'); await says(p, 'Find')

@@ -11,6 +11,7 @@ start 2-daily node test/daily.mjs
 start 2-import node test/import.mjs
 start 2-level node test/level.mjs
 start 2-stats node test/stats.mjs
+start 2-clock node test/clock.mjs
 start 3-accuracy node test/accuracy.mjs
 start 4-page node test/ui.mjs
 start 4-offline node test/offline.mjs

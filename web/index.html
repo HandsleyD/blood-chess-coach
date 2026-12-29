@@ -119,6 +119,12 @@ aside{display:grid;gap:16px;align-content:start}
 #moves{position:relative}
 #moves button{justify-content:start;justify-self:start;font:inherit;background:none;border:0;min-height:36px;padding:2px 8px;margin-left:-8px}
 #moves [aria-current]{background:var(--light);color:#190b0e}#moves [aria-current] b{color:#b3142d}
+#clock{display:flex;gap:8px;margin:0 0 10px -12px}
+#clock div{flex:1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;color:var(--soft);font-size:15px}
+#clock b{font:700 21px/1.4 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+#clock .on{background:var(--light);border-color:var(--light)}#clock .on,#clock .on b{color:#190b0e}#clock .on.low{background:var(--blood);border-color:var(--blood)}#clock .on.low,#clock .on.low b{color:#fff}
+.frame.timed{max-width:min(100%,calc(100dvh - 364px))}@media(min-width:860px){.frame.timed{max-width:min(100%,calc(100dvh - 184px))}}
+#times{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#coach #times [aria-pressed=true]{background:#190b0e;color:#fff8f2}
 #to-stats{gap:8px}#to-stats svg{width:16px;height:16px;flex:none;fill:var(--blood)}
 #stats{width:min(760px,100%);max-width:none;height:fit-content;max-height:min(100dvh,980px);padding:0 16px 24px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}
 #stats::backdrop{background:#0c0909d9;overflow:hidden;overscroll-behavior:contain}
@@ -160,7 +166,7 @@ aside{display:grid;gap:16px;align-content:start}
     <label><span class="sr">Kind of puzzle</span><select id="theme"><option value="all">All puzzles</option><option value="mate1">Checkmate in 1</option><option value="mate2">Checkmate in 2</option><option value="mate3">Checkmate in 3</option><option value="win">Win material</option><option value="mine">My mistakes</option></select></label>
   </form>
 </header>
-<div class="frame"><div id="wrap">
+<div class="frame"><div id="clock" hidden><div role="timer" aria-label="Your time"><span>You</span><b></b></div><div role="timer" aria-label="Computer's time"><span>Computer</span><b></b></div></div><p id="clock-says" class="sr" role="status"></p><div id="wrap">
   <div id="board" role="grid" aria-label="Chessboard"></div>
   <div id="ranks" aria-hidden="true"></div><div id="files" aria-hidden="true"></div>
   <svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
@@ -179,8 +185,9 @@ aside{display:grid;gap:16px;align-content:start}
       <button id="better">Show a better move</button>
     </div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button class="main" id="onward">Play a game</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
-    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="learn">Learn an opening</button><button id="timing">Play with a clock</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
+    <div id="times" role="group" aria-label="Time for each side" hidden></div>
   </section>
   <div class="row"><button id="hint">Hint</button><button id="undo">Undo</button><button id="solve" hidden>Show the answer</button><button id="flip">Flip board</button><button id="review">Review game</button><button id="whole">Back to the full game</button></div>
   <section id="report" hidden>
@@ -233,6 +240,7 @@ aside{display:grid;gap:16px;align-content:start}
 <script src="daily.js"></script>
 <script src="level.js"></script>
 <script src="stats.js"></script>
+<script src="clock.js"></script>
 <script src="themes.js"></script>
 <script src="import.js"></script>
 <script src="backup.js"></script>
@@ -360,7 +368,7 @@ let puzzle = null, kept = null
 // Endgame lessons work the same way: `done.tab` is then 'end', and `done.last` names the lesson.
 // Daily practice is a third kind, with 'day' as its tab. `done.day` is the set in use: {date, ids, won}. `done.days`
 // has the dates that were finished, and `done.back` the puzzles that needed help and should return on another day.
-let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}, past: []}
+let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}, past: [], clock: ''}
 const ending = () => puzzle?.theme === 'end'
 const daily = () => !!puzzle && done.tab === 'day'
 
@@ -426,16 +434,17 @@ const show_guide = () => {
     $('guide').innerHTML = `<svg viewBox="0 0 100 120" aria-hidden="true"><clipPath id="level-clip"><rect y="${top}" width="100" height="120"/></clipPath><path d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="none" stroke="#190b0e" stroke-width="7"/><path clip-path="url(#level-clip)" d="M50 4Q55 4 58 10C70 34 88 54 88 78A38 38 0 0 1 12 78C12 54 30 34 42 10Q45 4 50 4Z" fill="#dc1f3a"/></svg><span></span>`
     $('guide').lastElementChild.textContent = `${o.name}${n > l.from ? `, ${l.name.replace(': ', ' ')}` : ''}: ${made} of ${own} moves`
   }
-  $('learn').hidden = $('own').hidden = !(fresh && !choosing)
+  $('learn').hidden = $('own').hidden = $('timing').hidden = !(fresh && !choosing)
+  $('timing').textContent = g.clock ? `Clock: ${CLOCK.name(g.clock.id)}` : 'Play with a clock'
   $('recall').hidden = !end
   $('more').hidden = !end || learned_lines(o) === lines_of(o).length
-  $('practise').hidden = busy || !!puzzle || !!g.paused || choosing || !(fresh || review?.points || ['checkmate', 'stalemate', 'fifty', 'repetition', 'material'].includes(view.status)) || !due().length
+  $('practise').hidden = busy || !!puzzle || !!g.paused || choosing || !(fresh || review?.points || ['checkmate', 'stalemate', 'fifty', 'repetition', 'material', 'time'].includes(view.status)) || !due().length
   $('practise').textContent = `Practise my mistakes (${due().length})`
   $('recap').hidden = busy || !!puzzle || !!review || !!g.paused || view.status === 'playing' || view.status === 'error' || !g.log.length
   $('show').hidden = !(next && g.guide.quiet && !g.paused)
   $('stop').hidden = !(next && !g.paused)
   $('lesson').hidden = [...$('lesson').children].every(b => b.hidden)
-  $('book').hidden = !(fresh && choosing)
+  $('book').hidden = !(fresh && choosing === true); $('times').hidden = !(fresh && choosing === 'time')
 }
 
 // The player's own mistakes, to practise as puzzles: {id, fen, best, san, rating, box, due}. Each right answer
@@ -571,9 +580,9 @@ const draw = () => {
   $('better').hidden = !g.paused?.better
   $('hint').disabled = !mine()
   $('undo').disabled = !g.fens.slice(0, -1).some(f => f.split(' ')[1] === g.side)
-  $('undo').hidden = !!puzzle || !!review
-  $('hint').hidden = !!review
-  $('review').hidden = !!puzzle || !!review || !g.log.length
+  $('undo').hidden = !!puzzle || !!review || timed()
+  $('hint').hidden = !!review || timed()
+  $('review').hidden = !!puzzle || !!review || !g.log.length || quiet()
   $('review').disabled = busy || !!g.paused
   $('whole').hidden = !!puzzle || !!review || !g.whole
   draw_review()
@@ -594,7 +603,7 @@ const draw = () => {
   if (skip && g.log.length) rows.push(['…'])
   g.log.forEach((m, j) => {
     const i = j + skip
-    const text = m.san + (MARKS[m.rating] ? ` <b title="${m.rating}">${MARKS[m.rating]}</b>` : '')
+    const text = m.san + (MARKS[m.rating] && !quiet() ? ` <b title="${m.rating}">${MARKS[m.rating]}</b>` : '')
     const cell = review?.points ? `<button type="button" data-at="${j + 1}" ${review.at === j + 1 ? 'aria-current="true"' : ''}>${text}</button>` : text
     if (i % 2) rows.at(-1).push(cell); else rows.push([cell])
   })
@@ -605,6 +614,56 @@ const draw = () => {
   }
   $('none').hidden = rows.length > 0
   if (mine() && (!puzzle || puzzle.theme === 'mine')) study(2500)
+  settle()
+}
+
+// The clock. While it's on, the coach keeps quiet until the end of the game, and moves can't be taken back.
+const timed = () => !!g.clock && !puzzle
+const quiet = () => timed() && !review && view.status === 'playing'
+/** Whose time is running since when, or null while the clock stands still. */
+let run = null, beat = null, warned = 0
+/** Whose time should run now. It starts when both sides have moved, and stands still while the player is away. */
+const whose = () => quiet() && g.log.length >= 2 && !document.hidden && !$('stats').open ? mover() : null
+/** Charges the time since the last call, and shows the clock. */
+const settle = () => {
+  const at = performance.now()
+  // A computer that slept in between isn't held against the player.
+  if (run && run.clock === g.clock) run.clock.left[run.side] -= Math.min(1500, at - run.at)
+  const out = run && run.clock === g.clock && g.clock.left[run.side] <= 0 && quiet() ? run.side : null, side = out ? null : whose()
+  run = side && {clock: g.clock, side, at}
+  if (run) beat ??= setInterval(settle, 100); else { clearInterval(beat); beat = null }
+  show_clock()
+  if (!out) return
+  g.clock.left[out] = 0; g.flag = out
+  turn++; forget(); chosen = null; end_drag(); drag = null; $('promo').hidden = true
+  view = {...view, moves: [], status: 'time'}
+  finish()
+}
+const show_clock = () => {
+  const on = timed() && !review
+  $('clock').hidden = !on; $('clock').parentElement.classList.toggle('timed', on)
+  if (!on) return
+  ;[g.side, g.side === 'w' ? 'b' : 'w'].forEach((side, i) => {
+    const box = $('clock').children[i], text = CLOCK.show(g.clock.left[side]), b = box.lastElementChild, cls = `${run?.side === side ? 'on' : ''} ${g.clock.left[side] < 20000 ? 'low' : ''}`
+    if (b.textContent !== text) b.textContent = text
+    if (box.className !== cls) box.className = cls
+  })
+  const left = g.clock.left[g.side], now_at = left > 30000 ? 0 : left > 10000 ? 30 : 10
+  if (now_at !== warned) { warned = now_at; $('clock-says').textContent = now_at && run ? `${now_at} seconds left` : '' }
+}
+document.addEventListener('visibilitychange', () => { settle(); if (g.clock && document.hidden) save() })
+$('stats').addEventListener('close', settle)
+$('timing').onclick = () => {
+  choosing = 'time'
+  fill('times', ['', ...CLOCK.TIMES].map(id => `<button type="button" data-time="${id}" aria-pressed="${id === (g.clock?.id || '')}">${id ? CLOCK.name(id) : 'No clock'}</button>`).join(''))
+  tell('How much time?', 'Each side gets this long for the whole game. Seconds after the plus are added with every move. The coach keeps quiet until the game is over, and there are no hints or take-backs.')
+  draw(); $('times').querySelector('[aria-pressed=true]').focus({preventScroll: true})
+}
+$('times').onclick = e => {
+  const id = e.target.closest('button')?.dataset.time
+  if (id === undefined) return
+  choosing = false; done.clock = id; g.clock = id ? CLOCK.start(id) : null
+  greet(); save(); draw(); to_board()
 }
 
 /** Asks what is possible now. Answers whether this is still the current game. */
@@ -613,7 +672,7 @@ const look = async () => {
   const v = await ask('view', fens.at(-1), ...fens.slice(0, -1))
   if (t !== turn) return false
   if (!v || v.error) { trouble(); return false }
-  view = v
+  view = g.flag && !puzzle ? {...v, moves: [], status: 'time'} : v
   return true
 }
 const trouble = () => {
@@ -638,14 +697,20 @@ const give_up = async () => {
   const mine = mover() === g.side, a = await ask('weigh', now())
   if (a && Math.abs(a.score) >= 500) { const won = a.score > 0 === mine ? 1 : 0; note_game(won); count_game(won) } else note_game(null)
 }
+/** What the coach noticed in a game with a clock, now that it may speak. */
+const kept_count = () => g.slips ? `I counted ${count(g.slips, 'mistake')} in your ${count(g.tried, 'move')}. Review the game to see ${g.slips === 1 ? 'it' : 'them'}.` : 'I counted no mistakes. Well played!'
 const finish = () => {
   busy = false
   if (view.status === 'checkmate') {
     const lost = mover() === g.side
     note_game(lost ? 0 : 1); count_game(lost ? 0 : 1)
-    if (lost) tell('Checkmate', 'The computer wins this one. Undo your last move to try again, or start a new game.', g.counted)
-    else tell('Checkmate. You win!', 'Well played. Start a new game when you like.', g.counted)
-  } else { note_game(.5); count_game(.5); tell(...ENDS[view.status], g.counted) }
+    if (lost) tell('Checkmate', `The computer wins this one. ${g.clock ? kept_count() : 'Undo your last move to try again, or start a new game.'}`, g.counted)
+    else tell('Checkmate. You win!', g.clock ? kept_count() : 'Well played. Start a new game when you like.', g.counted)
+  } else if (view.status === 'time') {
+    const you = g.flag === g.side, even = !CLOCK.can_win(now(), g.flag === 'w' ? 'b' : 'w'), r = even ? .5 : you ? 0 : 1
+    note_game(r); count_game(r)
+    tell(even ? 'A draw' : you ? 'Out of time' : 'You win on time', `${even ? `${you ? 'Your time' : 'The computer\'s time'} ran out, but ${you ? 'the computer hasn\'t' : 'you haven\'t'} enough pieces left to checkmate. ` : you ? 'The computer wins this one. ' : ''}${kept_count()}`, g.counted)
+  } else { note_game(.5); count_game(.5); tell(ENDS[view.status][0], ENDS[view.status][1] + (g.clock ? ` ${kept_count()}` : ''), g.counted) }
   save(); draw()
 }
 /** A few drops where a piece was taken. */
@@ -660,6 +725,9 @@ const step = async (squares, rating) => {
   const t = turn, r = await ask('play', now(), squares)
   if (t !== turn) return false
   if (!r || r.error) { trouble(); return false }
+  settle()
+  if (t !== turn) return false   // too late
+  if (run) run.clock.left[run.side] += run.clock.add
   g.fens.push(r.fen); g.log.push({squares, san: r.san, rating})
   if (r.san.includes('x')) splash(squares.slice(2, 4))
   chosen = null; hint = null; arrows = []
@@ -671,7 +739,7 @@ const reply = async () => {
   const t = turn
   const taught = lesson() && book_move(), book = taught && squares_of(taught[0])
   // The computer never moves at once, as that would be hard to follow. On Expert it uses the time to think.
-  const pause = new Promise(r => setTimeout(r, book ? 450 : 250))
+  const pause = new Promise(r => setTimeout(r, book ? 450 : g.clock ? CLOCK.wait(g.clock, mover(), g.log.length) : 250))
   const me = g.level === 'me', top = me ? step_of() === LEVEL.TOP : g.level >= 4
   if (!book && top) await study(230)
   if (t !== turn) return
@@ -690,6 +758,8 @@ const reply = async () => {
 
 const play = async squares => {
   if (puzzle) return attempt_puzzle(squares)
+  settle()
+  if (g.flag) return
   const before = now(), taught = lesson(), wanted = taught && squares_of(taught[0])
   busy = true; chosen = null; choosing = false
   const t = ++turn
@@ -698,7 +768,7 @@ const play = async squares => {
     tell(`${taught[0]} is right`, taught[1]); g.note = null
     return reply()
   }
-  tell(`You played ${g.log.at(-1).san}`, 'Looking at your move.')
+  tell(`You played ${g.log.at(-1).san}`, g.clock ? 'The computer is thinking.' : 'Looking at your move.')
   draw()
   const a = await ask('judge', before, squares)
   if (t !== turn) return
@@ -707,6 +777,7 @@ const play = async squares => {
   g.tried = (g.tried || 0) + 1; if (a.bad) g.slips = (g.slips || 0) + 1
   if (a.bad) collect(before, g.log.at(-1).san, a, true)
   if (view.status !== 'playing') return finish()
+  if (g.clock) return reply()
   const cut = a.text.indexOf('. ')
   g.note = cut < 0 ? [a.text, ''] : [a.text.slice(0, cut), a.text.slice(cut + 2)]
   if (taught && !a.bad) {
@@ -733,7 +804,7 @@ const pause = () => {
 }
 
 const back = async () => {
-  if (puzzle) return
+  if (puzzle || g.clock) return
   let n = g.fens.length - 1
   while (n > 0 && g.fens[n - 1].split(' ')[1] !== g.side) n--
   if (n < 1) return
@@ -786,7 +857,7 @@ const start_review = async () => {
   const points = Array(n + 1).fill(null)
   for (const i of mine) { points[i] = g.log[i].seen.before; points[i + 1] = g.log[i].seen.after }
   if (status === 'checkmate') points[n] = theirs ? 1e5 : -1e5
-  else if (status !== 'playing') points[n] = 0
+  else if (status !== 'playing') points[n] = status !== 'time' || !CLOCK.can_win(now(), g.flag === 'w' ? 'b' : 'w') ? 0 : g.flag === g.side ? -1e5 : 1e5
   else if (points[n] === null) {
     const w = await ask('weigh', g.fens[n])
     if (t !== turn) return
@@ -851,7 +922,7 @@ $('prev').onclick = () => go(review.at - 1)
 $('forth').onclick = () => go(review.at + 1)
 $('slip').onclick = () => { const s = review.slips; go((s.find(i => i + 1 > review.at) ?? s[0]) + 1) }
 $('retry').onclick = () => {
-  const k = turn_back(), {whole, ...played} = g, {foe, before, ...rest} = played
+  const k = turn_back(), {whole, ...played} = g, {foe, before, clock, flag, ...rest} = played
   if (k < 0) return
   g = {...rest, fair: false, fens: g.fens.slice(0, k + 1), log: g.log.slice(0, k), paused: null, note: null, guide: null, whole: whole || played}
   close_review(); save(); to_board()
@@ -1187,7 +1258,7 @@ const open = async () => {
   if (mover() !== g.side) { tell('The computer is thinking'); return reply() }
   busy = false
   if (lesson() || finished()) teach()
-  else tell(g.log.length ? 'Your move' : 'Your move first', g.log.length ? 'Carry on where you left off.' : 'Drag a piece, or pick it and then pick a square. I\'ll comment on every move.', !g.log.length && g.level === 'me' ? `The computer is at level ${step_of()} of ${LEVEL.TOP}. It goes up when you win, and down when you lose.` : '')
+  else greet()
   draw()
 }
 
@@ -1279,6 +1350,9 @@ addEventListener('keydown', e => {
 
 const to_board = () => board.querySelector(`[data-s=${focused}]`).focus({preventScroll: true})
 $('retract').onclick = () => { to_board(); back() }
+const greet = () => {
+  tell(g.log.length ? 'Your move' : 'Your move first', g.log.length > 1 ? 'Carry on where you left off.' : g.clock ? 'The clock starts once both sides have moved. I\'ll keep quiet until the end.' : 'Drag a piece, or pick it and then pick a square. I\'ll comment on every move.', !g.log.length && g.level === 'me' ? `The computer is at level ${step_of()} of ${LEVEL.TOP}. It goes up when you win, and down when you lose.` : '')
+}
 $('undo').onclick = back
 $('keep').onclick = () => {
   g.paused = null; g.guide = finished() ? g.guide : null; arrows = []; turn++
@@ -1349,7 +1423,7 @@ const new_game = async (side, guide = null) => {
   await give_up()
   if (t !== turn) return
   choosing = false; review = null
-  g = {fens: [START], log: [], side, level, step: LEVEL.step(done.skill), fair: level === 'me', flip: side === 'b', paused: null, note: null, guide}
+  g = {fens: [START], log: [], side, level, step: LEVEL.step(done.skill), fair: level === 'me', flip: side === 'b', paused: null, note: null, guide, clock: done.clock && !guide ? CLOCK.start(done.clock) : null}
   focused = side === 'w' ? 'e2' : 'e7'
   $('promo').hidden = true; save(); open()
 }
@@ -1362,7 +1436,7 @@ const note_game = result => {
   const n = Math.max(g.tried || 0, judged.length), b = Math.max(g.slips || 0, judged.filter(m => MARKS[m.rating]?.[0] === '?' && m.rating !== 'inaccuracy').length)
   if (result === null && n < 10) return
   g.noted = true
-  done.past = STATS.merge(done.past, [{t: Date.now(), r: result, n, b, l: g.level, ...g.fair && g.level === 'me' && {s: step_of()}}])
+  done.past = STATS.merge(done.past, [{t: Date.now(), r: result, n, b, l: g.level, ...g.fair && g.level === 'me' && {s: step_of()}, ...g.clock && {c: g.clock.id}}])
 }
 const HOW = {1: 'Won', .5: 'Drew', 0: 'Lost', null: 'Left undecided'}, STRENGTH = {1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Expert', me: 'My level'}
 const day_name = x => new Date(x).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})
@@ -1405,7 +1479,7 @@ const show_stats = () => {
     const n = x.side === (x.start.split(' ')[1] || 'w') ? Math.ceil(x.length / 2) : x.length >> 1
     return {t: x.date ? +new Date(`${x.date}T${/^\d\d:\d\d:\d\d$/.test(x.time) ? x.time : '12:00:00'}Z`) || 0 : 0, r, n, b: Math.min(x.found, n), who: `Against ${foe}`, says: `${x.date ? `${day_name(`${x.date}T12:00`)}, ` : ''}${HOW[r].toLowerCase()} against ${foe}`}
   }).sort((a, b) => a.t - b.t)
-  const here = past.map(x => ({...x, who: x.s ? `Level ${x.s}` : STRENGTH[x.l], says: `${day_name(x.t)}, ${HOW[x.r].toLowerCase()} ${x.s ? `at level ${x.s}` : `on ${STRENGTH[x.l]}`}`}))
+  const here = past.map(x => ({...x, who: (x.s ? `Level ${x.s}` : STRENGTH[x.l]) + (x.c ? `, ${CLOCK.name(x.c)}` : ''), says: `${day_name(x.t)}, ${HOW[x.r].toLowerCase()} ${x.s ? `at level ${x.s}` : `on ${STRENGTH[x.l]}`}`}))
   const won = r => past.filter(x => x.r === r).length, over = past.filter(x => x.r !== null).length, known = mistakes.filter(learned).length, row = DAILY.streak(done.days)
   const all_lines = OPENINGS.flatMap(lines_of), solved = PUZZLES.filter(p => done.won[p.id]).length, ends = ENDGAMES.filter(p => done.won[p.id]).length, lines = all_lines.filter(l => done.lines[l.key]).length
   const practised = Object.keys(done.days).filter(d => done.days[d]).length
@@ -1637,13 +1711,14 @@ const start = kept => {
   if (old && Array.isArray(old.fens) && old.fens.length === old.log?.length + 1) {
     g = {...g, ...old}
     // The page closed before the coach had spoken: put the move back rather than skip the advice.
-    if (g.log.length && !g.log.at(-1).rating && mover() !== g.side && !g.paused && !g.foe) { g.fens.pop(); g.log.pop() }
+    if (g.log.length && !g.log.at(-1).rating && mover() !== g.side && !g.paused && !g.foe && !g.flag) { g.fens.pop(); g.log.pop() }
   }
   try { done = {...done, ...JSON.parse(localStorage.getItem('chess-coach-puzzles'))} } catch {}
   if (!done.won || typeof done.won !== 'object') done.won = {}
   for (const k of ['lines', 'days', 'back']) if (!done[k] || typeof done[k] !== 'object') done[k] = {}
   done.skill = LEVEL.read(done.skill)
   done.past = STATS.read(done.past)
+  if (!CLOCK.TIMES.includes(done.clock)) done.clock = ''
   if (!Array.isArray(done.day?.ids) || !done.day.won) done.day = null
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}
   try { const {games: all, site, name} = JSON.parse(localStorage.getItem('chess-coach-games')); if (Array.isArray(all)) { games = all; account = {site, name} } } catch {}

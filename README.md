@@ -31,6 +31,7 @@ problem and offers to take the move back.
 - **Brings your mistakes back as puzzles** after a day and then three days, until you've got each one right three times.
 - **Learns from your own games.** Fetch your latest 20 from Lichess or Chess.com by username, or paste any game in PGN. The coach finds your worst mistakes, turns them into practice, and can review each game.
 - **Plays at your level.** The computer has 20 steps of strength. It moves up when you win and down when you lose, so games stay close. Or pick a fixed level.
+- **Plays with a clock**, from 3 to 15 minutes a side. The coach then keeps quiet until the game is over, as in a real one.
 - **Gives you five positions a day.** Your own mistakes come first, then puzzles you needed help with, then new ones. It keeps count of your days in a row.
 - **Sets 470 puzzles**, by kind or by theme: hanging pieces, forks, pins, skewers, discovered attacks and more. Stockfish checked that each has one best answer.
 - **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
@@ -117,6 +118,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `web/endgames.js` | The endgame lessons |
 | `web/daily.js` | Picking each day's five positions, and counting days in a row |
 | `web/level.js` | Matching the computer to the player |
+| `web/clock.js` | The chess clock |
 | `web/stats.js` | What the progress page is worked out from |
 | `web/import.js` | Fetching games from Lichess and Chess.com, and reading PGN |
 | `web/backup.js` | Saving progress to a file, and checking files that come back |
@@ -135,6 +137,7 @@ Type moves as `e4`, `Nf3`, `O-O` or `g1f3`. The other commands are `hint`, `back
 | `node test/daily.mjs` | Which positions daily practice picks, and that days in a row are counted right in any time zone |
 | `node test/import.mjs` | Games in PGN are read correctly, whatever else is in them |
 | `node test/level.mjs` | The computer's 20 steps get stronger, and it settles on the player's level |
+| `node test/clock.mjs` | The chess clock, and that the computer never runs out of time |
 | `node test/stats.mjs` | The numbers on the progress page |
 | `node test/lessons.mjs` | Every puzzle and opening is legal and complete, and every endgame lesson works out as it says |
 | `node test/accuracy.mjs` | Verdicts against Stockfish's grades in `test/positions.json`. Add `--list` to see the ones it gets wrong |

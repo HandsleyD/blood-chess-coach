@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs'
 import {ok} from './lib.mjs'
 const web = f => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8')
-const {STATS, DAILY} = new Function(`${web('daily.js')};${web('level.js')};${web('stats.js')};return {STATS, DAILY}`)()
+const {STATS, DAILY} = new Function(`${web('daily.js')};${web('level.js')};${web('stats.js')};${web('clock.js')};return {STATS, DAILY}`)()
 const T = Date.now() - 1e9, game = (i, b = 2, n = 20) => ({t: T + i, r: 1, n, b, l: 'me', s: 6}), many = (...bs) => bs.map((b, i) => game(i, b))
 ok('good games are read as they were', JSON.stringify(STATS.read([game(1), {t: T, r: null, n: 12, b: 0, l: '2'}])) === JSON.stringify([game(1), {t: T, r: null, n: 12, b: 0, l: '2'}]))
 ok('nonsense is left out', STATS.read([null, 1, {}, {...game(1), b: 30}, {...game(1), r: 2}, {...game(1), t: 5}, {...game(1), s: 99}, {...game(1), l: '<b>'}, {...game(1), n: 1e9}]).length === 0 && STATS.read('x').length === 0)
