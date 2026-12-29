@@ -240,6 +240,7 @@ aside{display:grid;gap:16px;align-content:start}
         <label for="email">Email<input type="email" id="email" name="email" required autocomplete="username" spellcheck="false" enterkeyhint="next"></label>
         <label for="current-password">Password<input type="password" id="current-password" name="password" required minlength="8" autocomplete="current-password" enterkeyhint="done"></label>
         <label class="tick"><input type="checkbox" id="reveal">Show password</label>
+        <p id="promise" hidden>Your email is only used for signing in. Your account holds your progress and the games you add. Other players can't see it, and you can delete it all at any time.</p>
         <button type="submit" id="enter" class="main">Sign in</button>
         <div class="row"><button type="button" id="swap">Create an account</button><button type="button" id="forgot">Forgot password?</button></div>
       </form>
@@ -1988,7 +1989,7 @@ const swap = on => {
   joining = on
   const p = $('sign-in').password
   p.autocomplete = on ? 'new-password' : 'current-password'; p.id = p.autocomplete === 'new-password' ? 'chosen-password' : 'current-password'; p.parentElement.htmlFor = p.id
-  $('enter').textContent = on ? 'Create account' : 'Sign in'; $('swap').textContent = on ? 'I have an account' : 'Create an account'; $('forgot').hidden = on
+  $('enter').textContent = on ? 'Create account' : 'Sign in'; $('swap').textContent = on ? 'I have an account' : 'Create an account'; $('forgot').hidden = on; $('promise').hidden = !on
 }
 $('swap').onclick = () => { swap(!joining); sync_says(joining ? 'Choose a password of at least 8 characters.' : '') }
 $('reveal').onchange = e => { $('sign-in').password.type = e.target.checked ? 'text' : 'password' }
