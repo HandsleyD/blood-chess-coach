@@ -15,6 +15,28 @@ const SAFETY = {
     if (!right) { miss[why || 'alarm'] = (miss[why || 'alarm'] || 0) + 1; back.push({fen, move, at: n + 4}) }
     return {n, right: s.right + right, row: right ? s.row + 1 : 0, miss, back: back.slice(-20)}
   },
+  // The same question in the middle of a game. `n` counts moves that lost something and `saw` those the player noticed.
+  // `calm` counts safe moves that were asked about too, and `right` those they called safe. `last` has the latest
+  // twenty of the first kind, as 1 or 0.
+  GAME: {n: 0, saw: 0, calm: 0, right: 0, last: ''},
+  /** Whether to ask about a move. `s` is what `safety` says, `a` the coach's verdict, `can_take` whether anything of the
+      player's can be captured, `since` how many moves ago the last question was, and `luck` from 0 to 1. */
+  asks: (s, a, can_take, since, luck) => s.falls.length ? a.bad && s.falls.includes(a.answer.slice(2, 4))
+    : s.verdict === 'safe' && ['best', 'good'].includes(a.rating) && can_take && since > 2 && luck < .25,
+  /** Whether the answer is right: the square of a piece that falls, or '' for a safe move. */
+  hit: (falls, s) => falls.length ? falls.includes(s) : !s,
+  played: (s, danger, right) => danger ? {...s, n: s.n + 1, saw: s.saw + right, last: (s.last + +right).slice(-20)} : {...s, calm: s.calm + 1, right: s.right + right},
+  /** The score in games, in words, or '' before there is one. */
+  says: s => {
+    if (!s.n) return s.calm ? 'In your games with the safety check, none of your moves has lost a piece so far.' : ''
+    const late = s.last.slice(-10), got = [...late].filter(c => c === '1').length
+    return `In your games, you noticed ${s.saw} of the ${s.n} times your move lost something.${s.n > 10 ? ` Of the last 10, you noticed ${got}.` : ''}${s.calm > s.right ? ` You saw danger in ${s.calm - s.right} of ${s.calm} safe moves.` : ''}`
+  },
+  read_game: s => {
+    const is = v => Number.isInteger(v) && v >= 0
+    if (!s || ![s.n, s.saw, s.calm, s.right].every(is) || s.saw > s.n || s.right > s.calm || !/^[01]{0,20}$/.test(s.last)) return {...SAFETY.GAME}
+    return {n: s.n, saw: s.saw, calm: s.calm, right: s.right, last: s.last}
+  },
   due: s => s.back.find(b => b.at <= s.n),
   /** What stands out in the wrong answers, once there are enough of them. */
   habit: s => {

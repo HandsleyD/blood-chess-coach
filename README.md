@@ -33,7 +33,7 @@ problem and offers to take the move back.
 - **Plays at your level.** The computer has 20 steps of strength. It moves up when you win and down when you lose, so games stay close. Or pick a fixed level.
 - **Plays with a clock**, from 3 to 15 minutes a side. The coach then keeps quiet until the game is over, as in a real one. The review shows where your time went, also for games from Lichess and Chess.com.
 - **Gives you five positions a day.** Your own mistakes come first, then puzzles you needed help with, then new ones. It keeps count of your days in a row.
-- **Asks "Is it safe?"** It shows a move, often one from your own games, and you say whether it leaves a piece to be taken, and which.
+- **Asks "Is it safe?"** It shows a move, often one from your own games, and you say whether it leaves a piece to be taken, and which. Turn on the safety check, and it asks during your games too.
 - **Sets 470 puzzles**, by kind or by theme: hanging pieces, forks, pins, skewers, discovered attacks and more. Stockfish checked that each has one best answer.
 - **Finds your weak spots.** It names the themes that your mistakes have in common, and gives you more of those each day.
 - **Shows your progress.** Your level game by game, mistakes per 10 moves and whether they're getting fewer, your practice days, what you slip on most, and whether rushing costs you.

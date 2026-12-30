@@ -26,6 +26,8 @@ const SYNC = {
       past: STATS.merge(m.past, STATS.read(t?.past)),
       skill: LEVEL.read(SYNC.three(b?.skill, m.skill, t?.skill, (m, t) => t.games > m.games ? t : m)),
       safe: SAFETY.read(SYNC.three(b?.safe, m.safe, t?.safe, (m, t) => t.n > m.n ? t : m)),
+      // A page from before this existed knows nothing of it, which doesn't mean it's gone.
+      guard: SAFETY.read_game(!t?.guard ? m.guard : SYNC.three(b?.guard, m.guard, t.guard, (m, t) => t.n + t.calm > m.n + m.calm ? t : m)),
       day: SYNC.three(b?.day, m.day, t?.day, (m, t) => !m || !t ? m || t : t.date !== m.date ? t.date > m.date ? t : m
         : t.ids.join() === m.ids.join() ? {...m, won: {...t.won, ...m.won}} : Object.keys(t.won).length > Object.keys(m.won).length ? t : m) ?? null,
       // The later date is the more recent practice.

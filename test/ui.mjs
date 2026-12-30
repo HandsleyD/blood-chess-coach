@@ -683,6 +683,48 @@ const parts = {
     ok('the backup fits a phone', await q.evaluate(() => { document.getElementById('backup').open = true; return document.documentElement.scrollWidth <= innerWidth }))
     ok(`no errors ${[...p.errors, ...q.errors]}`, !p.errors.length && !q.errors.length)
   },
+  async checks() {
+    const p = await open(PHONE), said = () => p.innerText('#coach'), score = () => p.evaluate(() => JSON.parse(localStorage.getItem('chess-coach-puzzles')).guard)
+    const saved = () => p.evaluate(() => (JSON.parse(localStorage.getItem('chess-coach-mistakes')) || []).length)
+    ok('the safety check is off at first', await p.innerText('#watch') === 'Safety check: off')
+    if (process.env.SHOT) await p.screenshot({path: process.env.SHOT.replace('.png', '0.png')})
+    await p.click('#watch'); await says(p, 'Safety check is on'); await p.click('#new'); await says(p, 'Your move first')
+    ok('once on, it stays on for new games', await p.innerText('#watch') === 'Safety check: on')
+    // Nxe5 loses the knight to Nxe5.
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3', game = {fens: [fen], log: [], side: 'w', level: '1', flip: false, paused: null, note: null, check: true}
+    const begin = async (more = {}, luck = .9) => {
+      await p.evaluate(g => localStorage.setItem('chess-coach', JSON.stringify(g)), {...game, ...more})
+      await p.goto('about:blank'); await p.goto(PAGE); await says(p, 'Your move'); await p.evaluate(n => { Math.random = () => n }, luck)
+    }
+    await begin(); await move(p, 'f3e5'); await says(p, 'Is it safe')
+    ok('a losing move is asked about, and nothing gives it away', !/[?][?]|lose a|Blunder|Mistake/i.test((await said()).replace('you would lose', '') + await p.innerText('#moves')) && await p.isHidden('#retract') && await p.isVisible('#safe') && !await p.locator('#arrows *').count())
+    if (process.env.SHOT) await p.screenshot({path: process.env.SHOT})
+    await p.reload(); await says(p, 'Is it safe')
+    ok('it still asks after a reload', await p.isVisible('#safe'))
+    await p.click('[data-s=d8]')
+    ok('the computer\'s pieces are no answer', /Is it safe/.test(await said()))
+    await p.click('[data-s=e5]'); await says(p, 'You saw it')
+    if (process.env.SHOT) await p.screenshot({path: process.env.SHOT.replace('.png', '2.png')})
+    ok('noticing it counts', (await score()).n === 1 && (await score()).saw === 1 && /knight/.test(await said()) && await p.isVisible('#retract') && await p.isHidden('#safe'))
+    await p.click('#retract'); await says(p, 'Your move again')
+    ok('and taking the move back leaves nothing to practise', !await saved() && await has(p, 'f3'))
+    await move(p, 'f3e5'); await says(p, 'Is it safe'); await p.click('[data-s=e5]'); await says(p, 'You saw it'); await p.click('#keep'); await says(p, 'Black played')
+    ok('playing on after all does', await saved() === 1)
+    await begin(); await move(p, 'f3e5'); await says(p, 'Is it safe'); await p.click('#safe'); await says(p, 'Not safe')
+    ok('missing it counts too', (await score()).n === 3 && (await score()).saw === 2)
+    await begin(); await move(p, 'f3e5'); await says(p, 'Is it safe'); await p.click('[data-s=a1]'); await says(p, 'another piece')
+    const open_board = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 4'
+    await begin({fens: [open_board]}, .1); await move(p, 'f1b5'); await says(p, 'Is it safe'); await p.focus('#safe'); await p.keyboard.press('Enter'); await says(p, 'Right, it\'s safe'); await says(p, 'Black played')
+    ok('a safe move is asked about now and then, and the game goes on', (await score()).calm === 1 && (await score()).right === 1)
+    await begin({fens: [open_board]}, .1); await move(p, 'f1b5'); await says(p, 'Is it safe'); await p.click('[data-s=b5]'); await says(p, 'It was safe'); await says(p, 'Black played')
+    await begin({fens: [open_board]}); await move(p, 'f1b5'); await says(p, 'Black played')
+    ok('but not always', (await score()).calm === 2)
+    await begin({check: false}); await move(p, 'f3e5'); await says(p, 'take your move back')
+    ok('without it, the coach speaks up as before', (await score()).n === 4)
+    await p.click('#to-stats')
+    ok('the progress page has the score', /noticed 2 of the 4 times.*danger in 1 of 2 safe/.test(await p.innerText('#guard-says')))
+    ok(`no errors ${p.errors}`, !p.errors.length)
+  },
   async studied() {
     const p = await open(), fen = '5knr/pp1QnNpp/8/q2p4/B4P2/1p2P3/1r4PP/R2K3R w - - 0 1'
     await p.evaluate(fen => localStorage.setItem('chess-coach-mistakes', JSON.stringify([{id: fen.split(' ').slice(0, 4).join(' '), fen, best: 'd7e8', san: 'Qd8+', rating: 'blunder', box: 0, due: 1}])), fen)

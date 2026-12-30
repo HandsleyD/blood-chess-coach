@@ -10,6 +10,17 @@ ok('nothing changes the first score', S.NEW.n === 0 && !S.NEW.back.length)
 ok('a habit shows only with enough wrong answers', S.habit(s) === '' && /lose their guard/.test(S.habit({miss: {guard: 4, moved: 1}})) && /safe/.test(S.habit({miss: {alarm: 5}})) && S.habit({miss: {guard: 3, moved: 3}}) === '')
 ok('a saved score is checked', S.read(JSON.parse(JSON.stringify(s))).back.length === 1 && S.read({n: 1, right: 2, row: 0}).n === 0 && S.read(null).n === 0 && !S.read({n: 1, right: 0, row: 0, back: [{fen: '<b>', move: 'a1a2', at: 1}]}).back.length)
 
+let q = S.GAME
+for (let i = 0; i < 24; i++) q = S.played(q, true, i > 11)
+q = S.played(S.played(q, false, true), false, false)
+ok('in games, it counts what was noticed', q.n === 24 && q.saw === 12 && q.calm === 2 && q.right === 1 && q.last === '0'.repeat(8) + '1'.repeat(12) && S.GAME.n === 0)
+ok('and says so', /noticed 12 of the 24 times.*last 10, you noticed 10\..*danger in 1 of 2 safe/.test(S.says(q)) && S.says(S.GAME) === '')
+ok('a saved score from games is checked', S.read_game(JSON.parse(JSON.stringify(q))).saw === 12 && S.read_game({...q, saw: 99}).n === 0 && S.read_game({...q, last: '<b>'}).n === 0 && S.read_game(undefined).n === 0)
+const falls = {verdict: 'loses', falls: ['e5']}, calm = {verdict: 'safe', falls: []}, bad = {bad: true, answer: 'c6e5', rating: 'blunder'}, good = {bad: false, answer: 'a7a6', rating: 'good'}
+ok('it asks whenever something can be won, but not about a fair sacrifice', S.asks(falls, bad, true, 0, 1) && !S.asks(falls, {...bad, bad: false}, true, 9, 0) && !S.asks(falls, {...bad, answer: 'd8h4'}, true, 9, 0))
+ok('and now and then about a safe move', S.asks(calm, good, true, 3, .1) && !S.asks(calm, good, true, 2, .1) && !S.asks(calm, good, true, 3, .5) && !S.asks(calm, good, false, 3, .1) && !S.asks({verdict: 'unclear', falls: []}, good, true, 3, .1))
+ok('the answer has to name the piece', S.hit(['e5'], 'e5') && !S.hit(['e5'], '') && !S.hit(['e5'], 'a1') && S.hit([], '') && !S.hit([], 'e5'))
+
 const ask = await coach(), WORTH = {p: 100, n: 320, b: 330, r: 500, q: 900, k: 0}
 const at = (fen, sq) => { let f = 0; for (const c of fen.split(' ')[0].split('/')[8 - sq[1]]) { if (c > '0' && c < '9') f += +c; else if ('abcdefgh'[f++] === sq[0]) return c; if (f > 'abcdefgh'.indexOf(sq[0])) return '' } return '' }
 /** The most the side to move can win by captures on one square, trying every one of them. */

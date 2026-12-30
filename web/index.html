@@ -193,7 +193,7 @@ aside{display:grid;gap:16px;align-content:start}
     </div>
     <div class="row" id="answer" hidden><button class="main" id="safe">It's safe</button></div>
     <div class="row" id="solved" hidden><button class="main" id="next">Next puzzle</button><button class="main" id="onward">Play a game</button><button id="again">Try it again</button><button id="remove">Remove this one</button></div>
-    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="keep-safe" hidden>Save my progress</button><button id="learn">Learn an opening</button><button id="timing">Play with a clock</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
+    <div class="row" id="lesson" hidden><button class="main" id="recap">Review the game</button><button id="practise">Practise my mistakes</button><button id="keep-safe" hidden>Save my progress</button><button id="learn">Learn an opening</button><button id="timing">Play with a clock</button><button id="watch">Safety check: off</button><button id="own">Use my own games</button><button class="main" id="recall">Play it from memory</button><button id="more">Learn another line</button><button id="show">Show me the moves</button><button id="stop">Stop the guide</button></div>
     <div id="book" hidden></div>
     <div id="times" role="group" aria-label="Time for each side" hidden></div>
   </section>
@@ -266,6 +266,7 @@ aside{display:grid;gap:16px;align-content:start}
   <section id="away-part"><h3>Mistakes in games from elsewhere</h3><p id="away-says"></p><div id="away-plot"></div></section>
   <section><h3>How you use your time</h3><p id="habit-says"></p><dl id="kinds"></dl><p id="habit-more"></p></section>
   <section id="slips-part"><h3>What you slip on most</h3><p id="slips-says"></p><div id="slips"></div><div class="row"><button type="button" id="slips-go">Practise my mistakes</button><button type="button" id="safe-go">Is it safe? Practise not losing pieces</button></div></section>
+  <section><h3>Noticing danger in your games</h3><p id="guard-says"></p></section>
   <section><h3>Daily practice</h3><p id="weeks-says"></p><div id="weeks" role="img"></div><p id="weeks-from" aria-hidden="true"></p></section>
   <details class="extra" id="stats-list"><summary>All games as a list</summary><table><caption>The latest first</caption><thead><tr><th scope="col">Date</th><th scope="col">Game</th><th scope="col">Result</th><th scope="col">Mistakes</th></tr></thead><tbody id="stats-rows"></tbody></table></details>
 </dialog>
@@ -409,9 +410,11 @@ let puzzle = null, kept = null
 // Endgame lessons work the same way: `done.tab` is then 'end', and `done.last` names the lesson.
 // Daily practice is a third kind, with 'day' as its tab. `done.day` is the set in use: {date, ids, won}. `done.days`
 // has the dates that were finished, and `done.back` the puzzles that needed help and should return on another day.
-let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}, past: [], clock: '', safe: {...SAFETY.NEW}}
+let done = {won: {}, lines: {}, theme: 'all', at: '', tab: '', last: '', day: null, days: {}, back: {}, today: '', skill: {...LEVEL.NEW}, past: [], clock: '', check: false, safe: {...SAFETY.NEW}, guard: {...SAFETY.GAME}}
 const ending = () => puzzle?.theme === 'end'
 const guarding = () => puzzle?.theme === 'safe'
+/** Whether the coach is asking about the move just played (see `check`). */
+const checking = () => !puzzle && !review && !busy && !!g.paused?.check
 const daily = () => !!puzzle && done.tab === 'day'
 
 // Looking back over a game: `at` counts the moves played on the board, `points` holds the player's score
@@ -481,6 +484,8 @@ const show_guide = () => {
   }
   $('learn').hidden = $('own').hidden = $('timing').hidden = !(fresh && !choosing)
   $('timing').textContent = g.clock ? `Clock: ${CLOCK.name(g.clock.id)}` : 'Play with a clock'
+  $('watch').hidden = $('timing').hidden || !!g.clock
+  $('watch').textContent = `Safety check: ${g.check ? 'on' : 'off'}`
   $('recall').hidden = !end
   $('more').hidden = !end || learned_lines(o) === lines_of(o).length
   $('practise').hidden = busy || !!puzzle || !!g.paused || choosing || !(fresh || review?.points || ['checkmate', 'stalemate', 'fifty', 'repetition', 'material', 'time'].includes(view.status)) || !due().length
@@ -610,7 +615,7 @@ const draw = () => {
   const same_way = shown.flip === g.flip, slides = same_way ? slid(shown.on, on) : {}
   cells.forEach((b, i) => {
     const c = i % 8, r = i >> 3, f = g.flip ? 7 - c : c, n = g.flip ? r + 1 : 8 - r, s = 'abcdefgh'[f] + n, p = on[s] || ''
-    const go = goes.includes(s), can = free && (guarding() ? mine_at(on, s) : view.moves.some(m => m.squares.startsWith(s)))
+    const go = goes.includes(s), can = guarding() || checking() ? (free || checking()) && mine_at(on, s) : free && view.moves.some(m => m.squares.startsWith(s))
     const cls = ['sq', (f + n) % 2 ? 'd' : '', last.slice(0, 2) === s || last.slice(2, 4) === s ? 'last' : '', chosen === s ? 'sel' : '',
       king === s ? 'check' : '', go ? 'go' : '', p ? 'full' : '', can ? 'mv' : '', drag?.live && drag.from === s ? 'drag' : ''].filter(Boolean).join(' ')
     const label = `${s}, ${p ? (p < 'a' ? 'white ' : 'black ') + NAMES[p.toLowerCase()] : 'empty'}${go ? ', can move here' : ''}${king === s ? ', in check' : ''}`
@@ -626,7 +631,7 @@ const draw = () => {
   fill('ranks', label('87654321')); fill('files', label('abcdefgh'))
   if (had && document.activeElement.dataset.s !== focused) $('board').querySelector(`[data-s=${focused}]`).focus({preventScroll: true})
   fill('arrows', arrows.map(arrow).join(''))
-  $('choices').hidden = !g.paused
+  $('choices').hidden = !g.paused || !!g.paused.check
   $('better').hidden = !g.paused?.better
   $('hint').disabled = !mine()
   $('undo').disabled = !g.fens.slice(0, -1).some(f => f.split(' ')[1] === g.side)
@@ -637,8 +642,8 @@ const draw = () => {
   $('whole').hidden = !!puzzle || !!review || !g.whole
   draw_review()
   $('solve').hidden = !puzzle || ending() || guarding()
-  $('answer').hidden = !guarding() || puzzle.over || !puzzle.move
-  $('safe').disabled = !mine()
+  $('answer').hidden = !checking() && (!guarding() || puzzle.over || !puzzle.move)
+  $('safe').disabled = !mine() && !checking()
   $('again').hidden = guarding()
   $('solve').disabled = !mine()
   $('solved').hidden = !puzzle?.over
@@ -648,8 +653,8 @@ const draw = () => {
   $('onward').hidden = !daily() || !day_over()
   if (puzzle) progress()
   show_guide()
-  $('coach').classList.toggle('bad', !!g.paused && !g.paused.off)
-  $('drips').toggleAttribute('hidden', !g.paused || !!g.paused.off)
+  $('coach').classList.toggle('bad', !!g.paused && !g.paused.off && !g.paused.check)
+  $('drips').toggleAttribute('hidden', !g.paused || !!g.paused.off || !!g.paused.check)
   const rows = []
   const first = now() && g.fens[0].split(' ')
   const skip = first[1] === 'b' ? 1 : 0
@@ -711,6 +716,12 @@ $('timing').onclick = () => {
   fill('times', ['', ...CLOCK.TIMES].map(id => `<button type="button" data-time="${id}" aria-pressed="${id === (g.clock?.id || '')}">${id ? CLOCK.name(id) : 'No clock'}</button>`).join(''))
   tell('How much time?', 'Each side gets this long for the whole game. Seconds after the plus are added with every move. The coach keeps quiet until the game is over, and there are no hints or take-backs.')
   draw(); $('times').querySelector('[aria-pressed=true]').focus({preventScroll: true})
+}
+$('watch').onclick = () => {
+  g.check = done.check = !g.check
+  if (g.check) tell('Safety check is on', 'When a move of yours may lose something, I\'ll ask "Is it safe?" before the computer answers. I also ask about some safe moves, so look before you answer.')
+  else greet()
+  save(); draw()
 }
 $('times').onclick = e => {
   const id = e.target.closest('button')?.dataset.time
@@ -811,6 +822,31 @@ const reply = async () => {
   save(); draw()
 }
 
+/** Keeps the verdict on the last move. Answers whether it was a bad one. */
+const rate = a => {
+  g.log.at(-1).rating = a.rating; g.log.at(-1).seen = seen(a)
+  g.tried = (g.tried || 0) + 1; if (a.bad) g.slips = (g.slips || 0) + 1
+  return a.bad
+}
+/** The player's answer in a safety check: the square of a piece they'd lose, or '' if the move is safe. */
+const check = s => {
+  const {a, before, falls, text} = g.paused.check, right = SAFETY.hit(falls, s), {san} = g.log.at(-1)
+  if (s && !mine_at(pieces(now()), s)) return
+  turn++
+  done.guard = SAFETY.played(done.guard, !!falls.length, right)
+  rate(a)
+  if (!falls.length) {
+    g.paused = null; busy = true
+    g.note = [right ? 'Right, it\'s safe' : 'It was safe', text]
+    to_board(); tell(...g.note); return reply()
+  }
+  g.note = [right ? 'You saw it' : s ? 'It\'s another piece' : 'Not safe', text]
+  // Whoever notices and takes the move back has nothing to practise.
+  if (!right) collect(before, san, a, true)
+  g.paused = {better: a.best ? a.better : '', best: a.best, answer: a.answer, ...right && {saw: {before, a: {best: a.best, rating: a.rating}}}}
+  pause(); save(); draw(); $('retract').focus({preventScroll: true})
+}
+
 const play = async squares => {
   if (puzzle) return attempt_puzzle(squares)
   settle()
@@ -828,9 +864,18 @@ const play = async squares => {
   const a = await ask('judge', before, squares)
   if (t !== turn) return
   if (!a || a.error) return trouble()
-  g.log.at(-1).rating = a.rating; g.log.at(-1).seen = seen(a)
-  g.tried = (g.tried || 0) + 1; if (a.bad) g.slips = (g.slips || 0) + 1
-  if (a.bad) collect(before, g.log.at(-1).san, a, true)
+  if (g.check && !g.clock && !taught && view.status === 'playing') {
+    const s = await ask('safe', before, squares)
+    if (t !== turn) return
+    if (!s || s.error) return trouble()
+    g.since = (g.since ?? 2) + 1
+    if (SAFETY.asks(s, a, view.moves.some(m => m.san.includes('x')), g.since, Math.random())) {
+      g.since = 0; busy = false
+      g.paused = {check: {a, before, falls: s.falls, text: s.text}}
+      pause(); save(); return draw()
+    }
+  }
+  if (rate(a)) collect(before, g.log.at(-1).san, a, true)
   if (view.status !== 'playing') return finish()
   if (g.clock) return reply()
   const cut = a.text.indexOf('. ')
@@ -853,6 +898,7 @@ const play = async squares => {
   reply()
 }
 const pause = () => {
+  if (g.paused.check) return tell('Is it safe?', `You played ${g.log.at(-1).san}. Tap the piece you would lose, or say it's safe.`)
   if (g.paused.off) return tell(...g.note, 'Your move is playable too. Take it back to stay with the guide, or play on without it.')
   arrows = g.paused.answer ? [[g.paused.answer, '#ff4258']] : []
   tell(...g.note, g.paused.answer ? 'The red arrow is your opponent\'s best answer. Do you want to take your move back?' : 'Do you want to take your move back?')
@@ -1406,7 +1452,7 @@ const train = id => {
   done.tab = ''; $('theme').value = done.theme = id === 'mate' ? 'mate1' : id
   open_puzzle(); show_mode(); to_board()
 }
-$('safe').onclick = () => { if (mine()) judge_trial('') }
+$('safe').onclick = () => { if (checking()) check(''); else if (guarding() && mine()) judge_trial('') }
 $('to-safe').onclick = () => train('safe')
 $('safe-go').onclick = () => { $('stats').close(); train('safe') }
 $('theme').onchange = () => { done.theme = $('theme').value; open_puzzle() }
@@ -1472,6 +1518,7 @@ const attempt = (from, to) => {
 }
 const pick = s => {
   focused = s
+  if (checking()) return check(s)
   if (!mine()) return
   if (guarding()) return judge_trial(s)
   if (chosen && chosen !== s && attempt(chosen, s)) return
@@ -1547,6 +1594,8 @@ const greet = () => {
 }
 $('undo').onclick = back
 $('keep').onclick = () => {
+  const {saw} = g.paused
+  if (saw) collect(saw.before, g.log.at(-1).san, saw.a, true)
   g.paused = null; g.guide = finished() ? g.guide : null; arrows = []; turn++
   to_board(); tell(...g.note, 'Playing on. The computer is thinking.'); reply()
 }
@@ -1615,7 +1664,7 @@ const new_game = async (side, guide = null) => {
   await give_up()
   if (t !== turn) return
   choosing = false; review = null
-  g = {fens: [START], log: [], side, level, step: LEVEL.step(done.skill), fair: level === 'me', flip: side === 'b', paused: null, note: null, guide, clock: done.clock && !guide ? CLOCK.start(done.clock) : null}
+  g = {fens: [START], log: [], side, level, step: LEVEL.step(done.skill), fair: level === 'me', flip: side === 'b', paused: null, note: null, guide, check: !!done.check, clock: done.clock && !guide ? CLOCK.start(done.clock) : null}
   focused = side === 'w' ? 'e2' : 'e7'
   $('promo').hidden = true; save(); open()
 }
@@ -1703,6 +1752,7 @@ const show_stats = () => {
   $('slips-says').textContent = `Ideas in the ${count(open_ones.length, 'mistake')} you haven't learned yet. Pick one for puzzles on it.`
   fill('slips', habits.map(({id, all}) => `<button type="button" data-theme="${id}"><span>${THEMES[id][0]}</span><span>${all}</span><i style="width:${100 * all / habits[0].all}%"></i></button>`).join(''))
   $('slips-go').hidden = !due().length
+  $('guard-says').textContent = SAFETY.says(done.guard) || (done.check ? 'The safety check is on. Your score shows up here once you\'ve been asked.' : 'Turn on the safety check before your first move, and the coach asks "Is it safe?" during the game. This then shows how often you notice.')
   $('safe-go').hidden = !mistakes.some(m => m.ideas?.allowed.includes('free'))
   const today = new Date(), into = (today.getDay() + 6) % 7, cells = Array.from({length: 84}, (_, i) => 77 + into - i), lately = cells.filter(ago => ago >= 0 && done.days[DAILY.date(ago)]).length, longest = STATS.longest(done.days)
   $('weeks-says').textContent = practised ? `${row > 1 ? `${row} days in a row now. ` : ''}${longest > row ? `Your longest run is ${count(longest, 'day')}. ` : ''}You practised on ${count(lately, 'day')} in the last twelve weeks.` : 'Each day you finish your five positions fills a drop.'
@@ -1862,7 +1912,7 @@ const write_store = (k, x) => { try { if (x) localStorage.setItem(k, JSON.string
 let common_ground = null, timer = 0, syncing = null
 const by_id = all => Object.fromEntries(all.map(x => [x.id, x]))
 const DOC = {
-  progress: () => JSON.parse(JSON.stringify({won: done.won, lines: done.lines, days: done.days, back: done.back, past: done.past, skill: done.skill, safe: done.safe, day: done.day, mistakes: by_id(mistakes)})),
+  progress: () => JSON.parse(JSON.stringify({won: done.won, lines: done.lines, days: done.days, back: done.back, past: done.past, skill: done.skill, safe: done.safe, guard: done.guard, day: done.day, mistakes: by_id(mistakes)})),
   games: () => JSON.parse(JSON.stringify(by_id(games))),
 }
 /** Puts what came from the account in a list, keeping the objects that are there: some work in the background holds on to them. */
@@ -1959,7 +2009,7 @@ const come_in = async session => {
   if (!session.id) { const u = await SYNC.ask('/auth/v1/user', {token: session.access}); session = {...session, id: u.id, email: u.email} }
   if (common_ground && common_ground.user !== session.id) {
     if (!confirm('This browser holds the progress of another account. Replace it with yours?')) { sync_says('You weren\'t signed in, and nothing was changed.'); return false }
-    TAKE.progress({won: {}, lines: {}, days: {}, back: {}, past: [], skill: {...LEVEL.NEW}, safe: {...SAFETY.NEW}, day: null, mistakes: {}}); TAKE.games({})
+    TAKE.progress({won: {}, lines: {}, days: {}, back: {}, past: [], skill: {...LEVEL.NEW}, safe: {...SAFETY.NEW}, guard: {...SAFETY.GAME}, day: null, mistakes: {}}); TAKE.games({})
     common_ground = null
   }
   common_ground ||= {user: session.id}
@@ -2079,6 +2129,7 @@ $('file').onchange = async () => {
   for (const id of lines) done.lines[id] = 1
   if (b.skill.games > done.skill.games) done.skill = b.skill
   if (b.safe.n > done.safe.n) done.safe = b.safe
+  if (b.guard.n + b.guard.calm > done.guard.n + done.guard.calm) done.guard = b.guard
   const older = done.past.length
   done.past = STATS.merge(done.past, b.past)
   let more = 0
@@ -2127,7 +2178,7 @@ const start = kept => {
   for (const k of ['lines', 'days', 'back']) if (!done[k] || typeof done[k] !== 'object') done[k] = {}
   done.skill = LEVEL.read(done.skill)
   done.past = STATS.read(done.past)
-  done.safe = SAFETY.read(done.safe)
+  done.safe = SAFETY.read(done.safe); done.guard = SAFETY.read_game(done.guard)
   if (!CLOCK.TIMES.includes(done.clock)) done.clock = ''
   if (!Array.isArray(done.day?.ids) || !done.day.won) done.day = null
   try { const m = JSON.parse(localStorage.getItem('chess-coach-mistakes')); if (Array.isArray(m)) mistakes = m } catch {}

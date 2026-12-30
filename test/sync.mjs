@@ -6,13 +6,15 @@ import {ok} from './lib.mjs'
 const read = f => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8')
 const {SYNC, STATS, LEVEL, SAFETY} = new Function(`${['level.js', 'stats.js', 'clock.js', 'safety.js', 'sync.js'].map(read).join('\n')}; return {SYNC, STATS, LEVEL, SAFETY}`)()
 
-const none = {won: {}, lines: {}, days: {}, back: {}, past: [], skill: {...LEVEL.NEW}, safe: {...SAFETY.NEW}, day: null, mistakes: {}}
+const none = {won: {}, lines: {}, days: {}, back: {}, past: [], skill: {...LEVEL.NEW}, safe: {...SAFETY.NEW}, guard: {...SAFETY.GAME}, day: null, mistakes: {}}
 const m = SYNC.merge.progress, slip = (id, due, box = 0) => ({id, due, box})
 const a = {...none, won: {x: 1}, days: {'2026-01-01': 1}, mistakes: {p: slip('p', 5), q: slip('q', 5)}, back: {z: 1}}
 ok('the same in another order is the same', SYNC.flat({a: 1, b: {c: 2, d: 3}}) === SYNC.flat({b: {d: 3, c: 2}, a: 1}) && SYNC.flat([1, 2]) !== SYNC.flat([2, 1]))
 let r = m(undefined, a, {...none, won: {y: 1}, mistakes: {p: slip('p', 9, 1)}})
 ok('a first meeting keeps what both have', r.won.x && r.won.y && r.mistakes.q && r.mistakes.p.box === 1)
 ok('without anything in the account, nothing changes', SYNC.flat(m(undefined, a, undefined)) === SYNC.flat(a))
+const noticed = {...none, guard: SAFETY.played(SAFETY.GAME, true, true)}, {guard: _, ...older} = noticed
+ok('an account saved by an older page keeps the score from games', m(noticed, noticed, older).guard.saw === 1 && m(none, none, noticed).guard.saw === 1)
 r = m(a, {...a, mistakes: {p: a.mistakes.p}, won: {x: 1, y: 1}}, {...a, back: {}, won: {x: 1, w: 1}})
 ok('what one device took away stays away, and both add', !r.mistakes.q && !r.back.z && Object.keys(r.won).sort().join() === 'w,x,y')
 r = m(a, {...a, mistakes: {p: a.mistakes.p}}, {...a, mistakes: {...a.mistakes, q: slip('q', 99, 2)}})
