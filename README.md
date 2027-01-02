@@ -76,7 +76,7 @@ without a framework. The whole thing is about 240 KB to download, fonts included
 <details>
 <summary><b>Play in the terminal</b></summary>
 
-You need Blood 0.0.25 and Clang 16 or newer. On macOS or Linux, see
+You need Blood 0.0.30 and Clang 16 or newer. On macOS or Linux, see
 [Blood's install steps](https://github.com/anomalyco/blood#get-started).
 
 ```sh
